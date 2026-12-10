@@ -60,6 +60,11 @@ pip install hybrid-frame[ml]             # scikit-learn for ML export
 pip install hybrid-frame[all]            # Everything
 ```
 
+## Updates (v0.4.0)
+- Materialization to pandas now uses Arrow-backed dtypes by default (~3-4x faster, ~4x less memory on large frames). Pass `arrow_dtype=False` to `to_pandas()` for classic numpy/object dtypes. `pyarrow` is now a required dependency and `duckdb>=1.3` is required.
+- Schema metadata (`dtypes`/`shape`) is cached per relation
+- DuckDB operations migrated to the relational/Expression API with hardened SQL generation (quoted identifiers, whitelisted joins/casts/aggregations, parameterized file paths); `sql()` now registers the frame as literal `self`. — repeated metadata access is ~100x faster.
+
 ## Updates (v0.3.2)
 - Fixed `TypeError` in `diff()` on string columns for newer Pandas versions.
 
@@ -73,14 +78,16 @@ https://github.com/user-attachments/assets/b9724de1-17bc-4dc7-83ab-7371ee37cd05
 
 ## Why HybridFrame?
 
-| Operation | Pandas | HybridFrame | Speedup |
-|-----------|--------|-------------|---------|
-| Filter 1M rows | 19ms | 12ms | **1.5x** |
-| Sort + Head 5 | 78ms | 3ms | **26x** |
-| GroupBy Sum | 13ms | 17ms | 0.7x |
-| Head 5 | 0.01ms | 0.08ms | 0.1x |
+| Operation (100k rows) | Pandas | HybridFrame (from pandas) | HybridFrame (from parquet) |
+|-----------------------|--------|---------------------------|----------------------------|
+| Filter `age > 30` | 1.6ms | 10.5ms (DuckDB route) | 7.2ms |
+| GroupBy sum | 3.1ms | 11.6ms (at threshold -> DuckDB) | 3.6ms |
+| Head 5 | 0.011ms | 0.036ms | 2.3ms |
 
-*Benchmark on 1M rows, warm start, full round-trip including `.to_pandas()`*
+*Measured medians on Apple Silicon (duckdb 1.4.5, pandas 2.3.3, pyarrow 21).
+Reproduce: `python benchmarks/bench.py 100000`. At small sizes the pandas
+engine (with Rust parallel kernels for clip/cumsum/sort) wins; DuckDB wins
+on larger/out-of-core data — see `OPTIMIZATION_PLAN.md` for the routing policy.*
 
 **Where HybridFrame wins:**
 - Complex analytical queries (filter, sort, groupby, join)
@@ -271,6 +278,33 @@ HybridFrame.set_max_memory_gb(4.0)
 # Force materialization (bypass OOM check)
 hf.to_pandas(force=True)
 ```
+
+## Parallel Pandas Engine (Rust)
+
+Pandas operations are mostly single-threaded. HybridFrame's pandas engine
+therefore offloads large columnar work to Rust (rayon) kernels that release
+the GIL and run across all cores:
+
+- `clip`, `fillna`, `abs`, `round`, `diff` — parallel elementwise kernels
+- `cumsum`/`cumprod`/`cummin`/`cummax` — blocked parallel scans
+- `groupby_agg` (single key, float aggregations, >=250k rows) — hash-sharded parallel aggregation
+- `sort_values` (numeric keys) — parallel argsort
+
+Below per-operation size thresholds (tunable via
+`HYBRIDFRAME_PARALLEL_MIN_ELEMENTS`, `HYBRIDFRAME_PARALLEL_UNARY_MIN_ELEMENTS`,
+`HYBRIDFRAME_PARALLEL_GROUPBY_MIN_ROWS`) the engine stays on plain pandas,
+where threading overhead would exceed the gain. Large analytical work still
+routes to DuckDB, which parallelizes joins/groupbys/sorts natively.
+
+```python
+HybridFrame.set_pandas_threads(0)   # 0 = all cores (default), 1 = disable kernels
+HybridFrame.set_pandas_threads(4)   # or cap at 4 threads
+```
+
+Building from source with the Rust extension requires a Rust toolchain:
+`pip install maturin && maturin build --release`. Wheels per Python version
+carry the extension (`hybrid_frame._core`); without it the library falls
+back to pure-Python/pandas paths with identical semantics.
 
 ## Thread Safety
 

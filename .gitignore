@@ -12,3 +12,6 @@ build/
 .coverage
 htmlcov/
 .hypothesis/
+target/
+hybrid_frame/_core*.so
+*.abi3.so
