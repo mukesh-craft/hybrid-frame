@@ -21130,6 +21130,65 @@ fn memory_usage_total(
     Ok(total)
 }
 
+
+/// Row-major flat indices for MultiIndex codes (xarray grid scatter):
+/// negative codes wrap to `code + size` (NumPy fancy-index semantics,
+/// matching xarray's `data[codes_tuple] = values` assignment).
+/// `codes` is the per-level code arrays concatenated (level-major),
+/// `shape` the level sizes, `n` the row count.
+#[pyfunction]
+fn xr_flat_indices<'py>(
+    py: Python<'py>,
+    codes_obj: Bound<'py, PyAny>,
+    shape: Vec<i64>,
+    n: i64,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let levels = shape.len();
+    if levels == 0 || n < 0 {
+        return Err(PyValueError::new_err("xr_flat_indices: bad shape/n"));
+    }
+    let n_us = n as usize;
+    let buf = PyBuffer::<i64>::get_bound(&codes_obj)
+        .map_err(|_| PyValueError::new_err("xr_flat_indices: bad codes"))?;
+    if buf.shape().len() != 1 || buf.shape()[0] != levels * n_us {
+        return Err(PyValueError::new_err(
+            "xr_flat_indices: codes length mismatch",
+        ));
+    }
+    if shape.iter().any(|&s| s <= 0) {
+        if n_us == 0 {
+            return Ok(PyBytes::new_bound(py, &[]));
+        }
+        return Err(PyValueError::new_err("xr_flat_indices: bad shape"));
+    }
+    let mut strides = vec![1i64; levels];
+    for l in (0..levels - 1).rev() {
+        strides[l] = strides[l + 1] * shape[l + 1];
+    }
+    let ptr = buf.buf_ptr() as *const i64;
+    let mut out: Vec<i64> = Vec::with_capacity(n_us);
+    for i in 0..n_us {
+        let mut flat: i64 = 0;
+        for l in 0..levels {
+            let mut c = unsafe { *ptr.add(l * n_us + i) };
+            if c < 0 {
+                c += shape[l];
+            }
+            if !(0..shape[l]).contains(&c) {
+                return Err(PyValueError::new_err(
+                    "xr_flat_indices: code out of range",
+                ));
+            }
+            flat += c * strides[l];
+        }
+        out.push(flat);
+    }
+    let bytes: &[u8] = unsafe {
+        std::slice::from_raw_parts(out.as_ptr() as *const u8, out.len() * 8)
+    };
+    Ok(PyBytes::new_bound(py, bytes))
+}
+
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(select_engine, m)?)?;
@@ -21218,6 +21277,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(asof_positions_f64, m)?)?;
     m.add_function(wrap_pyfunction!(kde_eval, m)?)?;
     m.add_function(wrap_pyfunction!(memory_usage_total, m)?)?;
+    m.add_function(wrap_pyfunction!(xr_flat_indices, m)?)?;
     m.add_class::<EnsureEngine>()?;
     m.add_class::<WrappedMethod>()?;
     m.add_function(wrap_pyfunction!(parallel_quantile, m)?)?;

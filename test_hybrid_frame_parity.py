@@ -131,3 +131,106 @@ def test_copy_false_mutation_does_not_alias_caller():
     pd.testing.assert_frame_equal(
         df, pd.DataFrame({"a": [1, 2, 3], "b": [4.0, 5.0, 6.0]})
     )
+
+
+def test_to_xarray_edge_cases_native():
+    xr = pytest.importorskip("xarray")
+
+    def check(df):
+        hf = HybridFrame.from_pandas(df.copy(), copy=False)
+        native = hf._try_native_to_xarray()
+        assert native is not None  # no pandas delegation for this subset
+        xr.testing.assert_identical(df.to_xarray(), native)
+        xr.testing.assert_identical(df.to_xarray(), hf.to_xarray())
+
+    mi = pd.MultiIndex.from_tuples([("x", 1), ("x", 2), ("y", 1)], names=["a", "b"])
+    # single-index name collides with a column (column overwrites coord)
+    check(pd.DataFrame({"a": [1, 2, 3]}, index=pd.Index([10, 20, 30], name="a")))
+    # unnamed index with a column literally named "index"
+    check(pd.DataFrame({"index": [7, 8]}))
+    # MI level name collides with a column (column becomes 2-D coord)
+    check(pd.DataFrame({"a": [1.0, 2.0, 3.0], "v": [4.0, 5.0, 6.0]}, index=mi))
+    # MI duplicate level names (single dimension survives)
+    check(
+        pd.DataFrame(
+            {"v": [1.0, 2.0]},
+            index=pd.MultiIndex.from_tuples([("x", 1), ("y", 2)], names=["a", "a"]),
+        )
+    )
+    # MI with a missing (NaN) level entry: negative code wraps, as in xarray
+    check(
+        pd.DataFrame(
+            {"v": [1.0, 2.0, 3.0]},
+            index=pd.MultiIndex.from_arrays(
+                [["x", None, "y"], [1, 2, 1]], names=["L", "N"]
+            ),
+        )
+    )
+    # partial MI grids across dtypes + 3 levels
+    mi9 = pd.MultiIndex.from_tuples([("x", 1), ("y", 2)], names=["L", "N"])
+    check(
+        pd.DataFrame(
+            {
+                "b": [True, False],
+                "t": pd.to_datetime(["2024-01-01", "2024-01-02"]),
+                "o": ["p", "q"],
+                "i": [5, 6],
+                "f": [1.5, 2.5],
+                "m": pd.array([1, None], dtype="Int64"),
+                "c": [1 + 2j, 3 + 4j],
+            },
+            index=mi9,
+        )
+    )
+    check(
+        pd.DataFrame(
+            {"v": [1.0, 2.0]},
+            index=pd.MultiIndex.from_tuples(
+                [("x", 1, "p"), ("y", 2, "q")], names=["L", "N", "S"]
+            ),
+        )
+    )
+    # unused levels / categories are dropped like xarray's cleanup
+    check(
+        pd.DataFrame(
+            {"v": [1.0, 2.0]},
+            index=pd.MultiIndex(
+                levels=[["x", "y", "UNUSED"], [1, 2]],
+                codes=[[0, 1], [0, 1]],
+                names=["L", "N"],
+            ),
+        )
+    )
+
+
+def test_to_xarray_error_parity_native():
+    pytest.importorskip("xarray")
+    # duplicate columns: native raises xarray's exact ValueError
+    df = pd.DataFrame([[1, 2], [3, 4]], columns=["a", "a"])
+    hf = HybridFrame.from_pandas(df.copy(), copy=False)
+    with pytest.raises(ValueError, match="non-unique columns"):
+        hf.to_xarray()
+    # duplicate MI tuples
+    df2 = pd.DataFrame(
+        {"v": [1.0, 2.0]},
+        index=pd.MultiIndex.from_tuples([("x", 1), ("x", 1)], names=["L", "N"]),
+    )
+    hf2 = HybridFrame.from_pandas(df2.copy(), copy=False)
+    with pytest.raises(
+        ValueError, match="non-unique MultiIndex into xarray"
+    ):
+        hf2.to_xarray()
+
+
+def test_xr_flat_indices_kernel():
+    from hybrid_frame import _core
+
+    if not hasattr(_core, "xr_flat_indices"):
+        pytest.skip("Rust kernel unavailable")
+    codes = np.array([0, -1, 1, 0, 1, 0], dtype=np.int64)
+    flat = np.frombuffer(
+        _core.xr_flat_indices(codes, [2, 2], 3), dtype=np.int64
+    )
+    assert flat.tolist() == [0, 3, 2]
+    with pytest.raises(ValueError):
+        _core.xr_flat_indices(codes, [2, 2], 2)

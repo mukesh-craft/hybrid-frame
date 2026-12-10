@@ -19535,11 +19535,14 @@ class HybridFrame:
         return self.to_pandas(copy=False).to_xarray(**kwargs)
 
     def _try_native_to_xarray(self, **kwargs):
-        """Direct xarray.Dataset construction mirroring pandas'
-        to_xarray semantics (index coords become dimensions;
-        columns colliding with coord names are dropped).
-        None -> pandas route (also raises its ImportError when
-        xarray is absent)."""
+        """Direct xarray.Dataset construction mirroring
+        xr.Dataset.from_dataframe (what pandas' DataFrame.to_xarray
+        calls): index coords first, then per-column assignment (name
+        collisions overwrite coords exactly as in xarray), extension
+        columns last on single indexes / numpy-scattered on
+        MultiIndexes. MultiIndex grid positions come from the Rust
+        xr_flat_indices kernel. None -> pandas route (missing-xarray
+        ImportError parity, oversized grids)."""
         if kwargs:
             return None
         try:
@@ -19549,92 +19552,107 @@ class HybridFrame:
         _df = self.to_pandas(copy=False)
         if _df is None:
             return None
-        if _df.columns.duplicated().any():
-            return None
+        if not _df.columns.is_unique:
+            raise ValueError("cannot convert DataFrame with non-unique columns")
         _idx = _df.index
         if isinstance(_idx, pd.MultiIndex):
-            _dim_names = [
-                _nm if _nm is not None else f"level_{_i}"
-                for _i, _nm in enumerate(_idx.names)
-            ]
-            if len(set(_dim_names)) != len(_dim_names):
-                return None
-            if any(_nm in _df.columns for _nm in _dim_names):
-                return None
-            _codes_list = list(_idx.codes)
-            if any(bool((_c < 0).any()) for _c in _codes_list):
-                return None
-            # pandas drops unused level values (unstack semantics):
-            # remap codes to present values only.
-            _present_levels = []
-            _remapped = []
-            for _i, _cods in enumerate(_codes_list):
-                _present = np.unique(_cods)
-                _present_levels.append(_idx.levels[_i][_present])
-                _rank_map = np.empty(len(_idx.levels[_i]), dtype=np.int64)
-                _rank_map[_present] = np.arange(len(_present))
-                _remapped.append(_rank_map[_cods])
-            _shape = tuple(len(_lvl) for _lvl in _present_levels)
-            _prod = int(np.prod(_shape, dtype=np.int64)) if _shape else 1
-            if _prod > 8_000_000:
-                return None
-            _flat_codes = np.ravel_multi_index(
-                tuple(_remapped), _shape
-            ) if len(_df) else np.empty(0, dtype=np.int64)
-            if len(_df) and bool((np.bincount(_flat_codes, minlength=_prod) > 1).any()):
-                return None  # duplicate tuples: pandas raises
-            _coords_mi = {
-                _nm: _present_levels[_i] for _i, _nm in enumerate(_dim_names)
-            }
-            _codes_list = _remapped
-            _dims_tuple_mi = tuple(_dim_names)
-            _full = len(_df) == int(np.prod(_shape, dtype=np.int64)) if _shape else True
-            _data_vars_mi = {}
-            for _c in _df.columns:
-                _s = _df[_c]
-                if _full:
-                    _flat = np.empty(int(np.prod(_shape, dtype=np.int64)), dtype=_s.dtype)
-                    _flat[_flat_codes] = _s.to_numpy(copy=False)
-                elif _s.dtype.kind in "iuf":
-                    _flat = np.full(
-                        int(np.prod(_shape, dtype=np.int64)), np.nan, dtype=np.float64
-                    )
-                    _flat[_flat_codes] = _s.to_numpy(dtype=np.float64, copy=False)
-                elif _s.dtype.kind == "b":
-                    _flat = np.full(
-                        int(np.prod(_shape, dtype=np.int64)), np.nan, dtype=object
-                    )
-                    _flat[_flat_codes] = _s.to_numpy(copy=False)
-                elif _s.dtype.kind == "M":
-                    _flat = np.full(
-                        int(np.prod(_shape, dtype=np.int64)), pd.NaT, dtype=object
-                    )
-                    _flat[_flat_codes] = _s.to_numpy(dtype=object, copy=False)
-                else:
-                    _flat = np.full(
-                        int(np.prod(_shape, dtype=np.int64)), None, dtype=object
-                    )
-                    _flat[_flat_codes] = _s.to_numpy(dtype=object, copy=False)
-                _data_vars_mi[_c] = (_dims_tuple_mi, _flat.reshape(_shape))
-            try:
-                return xr.Dataset(data_vars=_data_vars_mi, coords=_coords_mi)
-            except Exception:
-                return None
-        _dim = _idx.name or "index"
-        if _dim in _df.columns:
-            # pandas lets the same-named column overwrite the coord.
-            return None
-        _dim_names = [_dim]
-        _coords = {_dim: _idx}
-        _dims_tuple = tuple(_dim_names)
-        _data_vars = {}
-        for _c in _df.columns:
-            _data_vars[_c] = (_dims_tuple, _df[_c].to_numpy(copy=False))
+            _idx = _idx.remove_unused_levels()
+            if not _idx.is_unique:
+                raise ValueError(
+                    "cannot convert a DataFrame with a non-unique MultiIndex into xarray"
+                )
+        elif isinstance(_idx, pd.CategoricalIndex):
+            _idx = _idx.remove_unused_categories()
+        from pandas.core.dtypes.base import ExtensionDtype as _ExtDtype
+
+        def _xr_promote(_dtype):
+            _dt = np.dtype(_dtype)
+            _k = _dt.kind
+            if _k in "iu":
+                return np.float64, np.nan
+            if _k == "b":
+                return object, np.nan
+            if _k == "M":
+                return _dt, np.datetime64("NaT")
+            if _k == "m":
+                return _dt, np.timedelta64("NaT")
+            if _k in "fc":
+                return _dt, np.nan
+            return object, np.nan
+
+        _np_arrays = []
+        _ea_arrays = []
+        for _k, _v in _df.items():
+            _is_ea = isinstance(_v.dtype, _ExtDtype) and not isinstance(
+                _v.array,
+                (pd.arrays.DatetimeArray, pd.arrays.TimedeltaArray),
+            )
+            if _is_ea:
+                _ea_arrays.append((_k, _v))
+            else:
+                _np_arrays.append((_k, np.asarray(_v)))
         try:
-            return xr.Dataset(data_vars=_data_vars, coords=_coords)
+            if isinstance(_idx, pd.MultiIndex):
+                _dims = tuple(
+                    _nm if _nm is not None else f"level_{_i}"
+                    for _i, _nm in enumerate(_idx.names)
+                )
+                _shape = tuple(len(_lvl) for _lvl in _idx.levels)
+                _prod = int(np.prod(_shape, dtype=np.int64)) if _shape else 1
+                if _prod > 8_000_000:
+                    return None
+                _coords = {}
+                for _dim, _lev in zip(_dims, _idx.levels):
+                    _coords[_dim] = _lev
+                _ds = xr.Dataset(coords=_coords)
+                _n = len(_df)
+                _flat = None
+                if _n:
+                    if HAS_RUST:
+                        try:
+                            _codes_cat = np.concatenate(
+                                [
+                                    np.ascontiguousarray(_c, dtype=np.int64)
+                                    for _c in _idx.codes
+                                ]
+                            )
+                            _flat = np.frombuffer(
+                                _core.xr_flat_indices(
+                                    _codes_cat, list(_shape), int(_n)
+                                ),
+                                dtype=np.int64,
+                            ).copy()
+                        except Exception:
+                            _flat = None
+                    if _flat is None:
+                        _wrapped = [
+                            np.mod(np.asarray(_c), _s)
+                            for _c, _s in zip(_idx.codes, _shape)
+                        ]
+                        _flat = np.ravel_multi_index(tuple(_wrapped), _shape)
+                _missing = _prod > _n
+                _all_np = _np_arrays + [
+                    (_k, np.asarray(_s)) for _k, _s in _ea_arrays
+                ]
+                for _name, _values in _all_np:
+                    if _missing:
+                        _dt, _fill = _xr_promote(_values.dtype)
+                        _data = np.full(_shape, _fill, _dt)
+                    else:
+                        _data = np.zeros(_shape, _values.dtype)
+                    if _n:
+                        _data.reshape(-1)[_flat] = _values
+                    _ds[_name] = (_dims, _data)
+            else:
+                _dim = _idx.name if _idx.name is not None else "index"
+                _ds = xr.Dataset(coords={_dim: _idx})
+                for _name, _values in _np_arrays:
+                    _ds[_name] = ((_dim,), _values)
+                for _name, _s in _ea_arrays:
+                    _ds[_name] = ((_dim,), _s)
+            return _ds[list(_df.columns)] if len(_df.columns) else _ds
         except Exception:
             return None
-
     def to_clipboard(self, sep: str = "\t", decimal: str = ".", encoding=None, line_terminator: str = "\n", quoting=None, index: bool = True, header: bool = True, index_label=None, **kwargs):
         _native = self._try_native_clipboard(
             sep, decimal, encoding, line_terminator, quoting, index, header, index_label, kwargs
