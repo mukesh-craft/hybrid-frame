@@ -1854,6 +1854,15 @@ class HybridFrame:
             raise HybridFrameError(f"Failed to read Parquet '{path}': {e}") from e
         hf._engine = Engine.DUCKDB_RELATION
         try:
+            import pyarrow.parquet as _pq
+
+            _pq_schema = _pq.read_schema(path)
+            hf._pq_null_columns = tuple(
+                _f.name for _f in _pq_schema if pa.types.is_null(_f.type)
+            )
+        except Exception:
+            hf._pq_null_columns = ()
+        try:
             _shape = hf._relation.shape
             hf._shape_rel = hf._relation
             hf._cached_shape = _shape
@@ -1885,6 +1894,10 @@ class HybridFrame:
         hf = cls(connection=connection)
         with MemoryTracker("from_pandas", f"shape={df.shape} copy={copy}"):
             hf._df = df.copy() if copy else df
+            # copy=False shares storage; detach (copy-on-write) before
+            # the first materializing/mutating op so in-place ops never
+            # mutate the caller's DataFrame.
+            hf._df_shared = not copy
             hf._rows_hint = int(df.shape[0])
             hf._engine = Engine.PANDAS_DATAFRAME
             logger.info("Wrapped Pandas DataFrame (shape=%s) in HybridFrame.", df.shape)
@@ -2209,11 +2222,32 @@ class HybridFrame:
         chunks = [c._df for c in self.fetch_chunked() if c._df is not None]
         return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
 
+    def _restore_pq_null_columns(self) -> None:
+        """Parquet null-typed columns (all-None object columns) come back
+        from DuckDB as INTEGER; pandas/pyarrow reads them as object
+        None. Restore object dtype on materialization."""
+        _null_cols = getattr(self, "_pq_null_columns", ()) or ()
+        if not _null_cols or self._df is None:
+            return
+        for _c in _null_cols:
+            if _c in self._df.columns:
+                _pos = list(self._df.columns).index(_c)
+                _vals = pd.Series(
+                    [None] * len(self._df), dtype=object, index=self._df.index
+                )
+                try:
+                    self._df.isetitem(_pos, _vals)
+                except Exception:
+                    self._df[_c] = _vals
+
     def _to_pandas(
         self, force: bool = False, arrow_dtype: bool = True
     ) -> "HybridFrame":
         self._flush_pending_sort()
         if self._engine is Engine.PANDAS_DATAFRAME:
+            if getattr(self, "_df_shared", False) and self._df is not None:
+                self._df = self._df.copy()
+                self._df_shared = False
             return self
         if self._relation is None:
             raise HybridFrameError("No data loaded in HybridFrame.")
@@ -2242,6 +2276,7 @@ class HybridFrame:
                 est, max_mem,
             )
             self._df = self._materialize_chunked_arrow(arrow_dtype=arrow_dtype)
+            self._restore_pq_null_columns()
             self._rows_hint = int(self._df.shape[0])
             self._relation = None
             self._schema_rel = None
@@ -2257,6 +2292,8 @@ class HybridFrame:
                 est,
             )
             self._df = _relation_to_pandas(self._relation, arrow_dtype=arrow_dtype)
+            self._df_shared = False
+            self._restore_pq_null_columns()
             self._rows_hint = int(self._df.shape[0])
         self._relation = None
         self._schema_rel = None
@@ -3647,6 +3684,14 @@ class HybridFrame:
                             f"COUNT(DISTINCT {_sql_identifier(col)})"
                         ).alias(alias)
                     )
+                elif str(f).strip().lower() == "sum":
+                    # pandas sum(min_count=0) is 0.0 for all-NA groups;
+                    # SQL SUM is NULL there.
+                    agg_exprs.append(
+                        duckdb.SQLExpression(
+                            f"COALESCE(SUM({_sql_identifier(col)}), 0)"
+                        ).alias(alias)
+                    )
                 else:
                     sql_func = _normalise_agg(str(f))
                     agg_exprs.append(
@@ -3656,7 +3701,11 @@ class HybridFrame:
                     )
         group_str = ", ".join(_sql_identifier(c) for c in by)
         try:
-            self._relation = self._relation.aggregate(agg_exprs, group_str)
+            # ORDER BY group keys (NULLs last in DuckDB ASC) matches the
+            # pandas route's sort=True deterministically.
+            self._relation = self._relation.aggregate(agg_exprs, group_str).order(
+                group_str
+            )
         except duckdb.Error as e:
             raise HybridFrameError(f"Group-by aggregation failed: {e}") from e
         return self
@@ -6789,13 +6838,44 @@ class HybridFrame:
         self._to_pandas()
         num_cols = self._get_numeric_columns()
         if num_cols:
+            # Emit pandas' deprecation warning exactly when pandas would
+            # (a non-leading NA in numeric data), from every route, and
+            # suppress the fallback's own copy to avoid double/emitted-
+            # only-on-some-paths warnings.
+            import warnings as _warnings_pc
+
+            _would_warn = False
+            for _c in num_cols:
+                _mask = np.asarray(self._df[_c].isna())
+                if len(_mask) == 0 or bool(_mask.all()):
+                    continue
+                _first = int(np.argmax(~_mask))
+                if bool(_mask[_first:].any()):
+                    _would_warn = True
+                    break
+            if _would_warn:
+                _warnings_pc.warn(
+                    "The default fill_method='pad' in DataFrame.pct_change "
+                    "is deprecated and will be removed in a future version. "
+                    "Either fill in any non-leading NA values prior to "
+                    "calling pct_change or specify 'fill_method=None' to "
+                    "not fill NA values.",
+                    FutureWarning,
+                    stacklevel=2,
+                )
             _handled = self._try_parallel_columnar(
                 10, num_cols,
                 params={c: (float(periods), float("nan")) for c in num_cols},
             )
             _rem = [c for c in num_cols if c not in _handled]
             if _rem:
-                self._df[_rem] = self._df[_rem].pct_change(periods=periods)
+                with _warnings_pc.catch_warnings():
+                    _warnings_pc.filterwarnings(
+                        "ignore",
+                        message=".*default fill_method='pad'.*pct_change.*",
+                        category=FutureWarning,
+                    )
+                    self._df[_rem] = self._df[_rem].pct_change(periods=periods)
         return self
 
     def rank(self, method: str = "average", ascending: bool = True, pct: bool = False) -> "HybridFrame":
@@ -9108,6 +9188,15 @@ class HybridFrame:
             if _native is not None:
                 return _native
         self._to_pandas()
+        if on is None and not isinstance(self._df.index, pd.DatetimeIndex):
+            # Parquet-sourced frames carry the stored index as a column;
+            # resample on it like the original DatetimeIndex.
+            for _cand in ("__index_level_0__", "index"):
+                if _cand in self._df.columns and getattr(
+                    self._df[_cand].dtype, "kind", None
+                ) == "M":
+                    on = _cand
+                    break
         if on is not None:
             resampler = self._df.set_index(on).resample(rule, **kwargs)
         else:
@@ -19957,7 +20046,10 @@ class HybridFrame:
             and dropna
         ):
             try:
-                result = self._relation.aggregate(
+                _vc_rel = self._relation.filter(
+                    f"{_sql_identifier(column)} IS NOT NULL"
+                )
+                result = _vc_rel.aggregate(
                     [
                         _column_expr(column),
                         duckdb.SQLExpression("COUNT(*)").alias("cnt"),
@@ -20098,13 +20190,13 @@ class HybridFrame:
         if self._engine is Engine.DUCKDB_RELATION:
             if self._relation is None:
                 return pd.DataFrame()
-            with _temp_view(self._conn, self._relation, "_hf_desc") as view:
-                try:
-                    result = self._conn.sql(f"SUMMARIZE {view}")
-                    self._materialise_safely(result, est=0.0)
-                    return _relation_to_pandas(result)
-                except duckdb.Error as e:
-                    raise HybridFrameError(f"Describe failed: {e}") from e
+            # Materialize and delegate to the pandas-shaped describe;
+            # DuckDB SUMMARIZE has a different schema than pandas.
+            self._to_pandas()
+            _native = self._try_native_describe(kwargs.get("percentiles"))
+            if _native is not None:
+                return _native
+            return self._df.describe(**kwargs)
         if self._df is not None:
             _native = self._try_native_describe(kwargs.get("percentiles"))
             if _native is not None:
