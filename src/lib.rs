@@ -21905,6 +21905,1457 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
+            59 => {
+                // LIST x40 <element>: datas = flattened present
+                // innermost PLAIN elements; offsets_list =
+                // [L40 (c40+1), L39 (c39+1), L38 (c38+1),
+                // L37 (c37+1), L36 (c36+1), L35 (c35+1),
+                // L34 (c34+1), L33 (c33+1), L32 (c32+1), L31 (c31+1),
+                // L30 (c30+1), L29 (c29+1), L28 (c28+1), L27 (c27+1),
+                // L26 (c26+1), L25 (c25+1), L24 (c24+1), L23 (c23+1),
+                // L22 (c22+1), L21 (c21+1), L20 (c20+1), L19 (c19+1),
+                // L18 (c18+1), L17 (c17+1), L16 (c16+1), L15 (c15+1),
+                // L14 (c14+1), L13 (c13+1), L12 (c12+1), L11 (c11+1),
+                // L10 (c10+1), L9 (c9+1), L8 (c8+1), L7 (c7+1),
+                // L6 (c6+1), L5 (c5+1), L4 (c4+1), L3 (c3+1),
+                // L2 (c2+1), L1 (n+1)]; codes = thirty-nine int64
+                // slot counts (c2..c40) + L2..L40 validity + element
+                // validity. Def: 0 null L1, 1 empty L1, then
+                // null/empty pairs per level (L2: 2/3, ...,
+                // L39: 76/77, L40: 78/79), 80 null scalar,
+                // 81 present scalar. Rep: 0 new row, 1 new L2,
+                // ..., 39 new L40, 40 subsequent scalar.
+                // Level packing is 6-bit rep / 7-bit def
+                // (valid through depth 63; see lean_specs).
+                let elem_kind = auxs[i] & 0xff;
+                let elem_width: usize = match elem_kind {
+                    0 => 1,
+                    1 | 2 => 8,
+                    4 | 6 => 4,
+                    3 => 0,
+                    7 => 4,
+                    _ => return Err(bad("quadragintuple list element kind")),
+                };
+                let codeb_all = bytes_of(&code_bufs[i]);
+                if codeb_all.len() < 312 {
+                    return Err(bad("quadragintuple list codes short"));
+                }
+                let rd_i64 = |off: usize| -> i64 {
+                    i64::from_le_bytes(codeb_all[off..off + 8].try_into().unwrap())
+                };
+                let (c2_raw, c3_raw, c4_raw, c5_raw, c6_raw, c7_raw, c8_raw, c9_raw, c10_raw, c11_raw, c12_raw, c13_raw, c14_raw, c15_raw, c16_raw, c17_raw, c18_raw, c19_raw, c20_raw, c21_raw, c22_raw, c23_raw, c24_raw, c25_raw, c26_raw, c27_raw, c28_raw, c29_raw, c30_raw, c31_raw, c32_raw, c33_raw, c34_raw, c35_raw, c36_raw, c37_raw, c38_raw, c39_raw, c40_raw) = (
+                    rd_i64(0),
+                    rd_i64(8),
+                    rd_i64(16),
+                    rd_i64(24),
+                    rd_i64(32),
+                    rd_i64(40),
+                    rd_i64(48),
+                    rd_i64(56),
+                    rd_i64(64),
+                    rd_i64(72),
+                    rd_i64(80),
+                    rd_i64(88),
+                    rd_i64(96),
+                    rd_i64(104),
+                    rd_i64(112),
+                    rd_i64(120),
+                    rd_i64(128),
+                    rd_i64(136),
+                    rd_i64(144),
+                    rd_i64(152),
+                    rd_i64(160),
+                    rd_i64(168),
+                    rd_i64(176),
+                    rd_i64(184),
+                    rd_i64(192),
+                    rd_i64(200),
+                    rd_i64(208),
+                    rd_i64(216),
+                    rd_i64(224),
+                    rd_i64(232),
+                    rd_i64(240),
+                    rd_i64(248),
+                    rd_i64(256),
+                    rd_i64(264),
+                    rd_i64(272),
+                    rd_i64(280),
+                    rd_i64(288),
+                    rd_i64(296),
+                    rd_i64(304),
+                );
+                if c2_raw < 0 || c3_raw < 0 || c4_raw < 0 || c5_raw < 0 || c6_raw < 0 || c7_raw < 0 || c8_raw < 0 || c9_raw < 0 || c10_raw < 0 || c11_raw < 0 || c12_raw < 0 || c13_raw < 0 || c14_raw < 0 || c15_raw < 0 || c16_raw < 0 || c17_raw < 0 || c18_raw < 0 || c19_raw < 0 || c20_raw < 0 || c21_raw < 0 || c22_raw < 0 || c23_raw < 0 || c24_raw < 0 || c25_raw < 0 || c26_raw < 0 || c27_raw < 0 || c28_raw < 0 || c29_raw < 0 || c30_raw < 0 || c31_raw < 0 || c32_raw < 0 || c33_raw < 0 || c34_raw < 0 || c35_raw < 0 || c36_raw < 0 || c37_raw < 0 || c38_raw < 0 || c39_raw < 0 || c40_raw < 0 {
+                    return Err(bad("quadragintuple list slot counts negative"));
+                }
+                let (c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31, c32, c33, c34, c35, c36, c37, c38, c39, c40) = (
+                    c2_raw as usize,
+                    c3_raw as usize,
+                    c4_raw as usize,
+                    c5_raw as usize,
+                    c6_raw as usize,
+                    c7_raw as usize,
+                    c8_raw as usize,
+                    c9_raw as usize,
+                    c10_raw as usize,
+                    c11_raw as usize,
+                    c12_raw as usize,
+                    c13_raw as usize,
+                    c14_raw as usize,
+                    c15_raw as usize,
+                    c16_raw as usize,
+                    c17_raw as usize,
+                    c18_raw as usize,
+                    c19_raw as usize,
+                    c20_raw as usize,
+                    c21_raw as usize,
+                    c22_raw as usize,
+                    c23_raw as usize,
+                    c24_raw as usize,
+                    c25_raw as usize,
+                    c26_raw as usize,
+                    c27_raw as usize,
+                    c28_raw as usize,
+                    c29_raw as usize,
+                    c30_raw as usize,
+                    c31_raw as usize,
+                    c32_raw as usize,
+                    c33_raw as usize,
+                    c34_raw as usize,
+                    c35_raw as usize,
+                    c36_raw as usize,
+                    c37_raw as usize,
+                    c38_raw as usize,
+                    c39_raw as usize,
+                    c40_raw as usize,
+                );
+                let data = bytes_of(&data_bufs[i]);
+                let offb = bytes_of(&off_bufs[i]);
+                if offb.len() != (c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 1 + c12 + 1 + c11 + 1 + c10 + 1 + c9 + 1 + c8 + 1 + c7 + 1 + c6 + 1 + c5 + 1 + c4 + 1 + c3 + 1 + c2 + 1 + n + 1) * 8 {
+                    return Err(bad("quadragintuple list offsets length mismatch"));
+                }
+                let mut offs_all: Vec<i64> =
+                    Vec::with_capacity(c40 + c39 + c38 + c37 + c36 + c35 + c34 + c33 + c32 + c31 + c30 + c29 + c28 + c27 + c26 + c25 + c24 + c23 + c22 + c21 + c20 + c19 + c18 + c17 + c16 + c15 + c14 + c13 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5 + c4 + c3 + c2 + n + 40);
+                for ch in offb.as_chunks::<8>().0 {
+                    offs_all.push(i64::from_le_bytes(*ch));
+                }
+                let l40_offs = &offs_all[..c40 + 1];
+                let l39_offs = &offs_all[c40 + 1..c40 + 2 + c39];
+                let l38_offs = &offs_all[c40 + 1 + c39 + 1..c40 + 1 + c39 + 2 + c38];
+                let l37_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1..c40 + 1 + c39 + 1 + c38 + 2 + c37];
+                let l36_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 2 + c36];
+                let l35_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 2 + c35];
+                let l34_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 2 + c34];
+                let l33_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 2 + c33];
+                let l32_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 2 + c32];
+                let l31_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 2 + c31];
+                let l30_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 2 + c30];
+                let l29_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 2 + c29];
+                let l28_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 2 + c28];
+                let l27_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 2 + c27];
+                let l26_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 2 + c26];
+                let l25_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 2 + c25];
+                let l24_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 2 + c24];
+                let l23_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 2 + c23];
+                let l22_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 2 + c22];
+                let l21_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 2 + c21];
+                let l20_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 2 + c20];
+                let l19_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 2 + c19];
+                let l18_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 2 + c18];
+                let l17_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 2 + c17];
+                let l16_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 2 + c16];
+                let l15_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 2 + c15];
+                let l14_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 2 + c14];
+                let l13_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 2 + c13];
+                let l12_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 1..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 2 + c12];
+                let l11_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 2 + c12..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 3 + c12 + c11];
+                let l10_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 3 + c12 + c11..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 4 + c12 + c11 + c10];
+                let l9_offs =
+                    &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 4 + c12 + c11 + c10..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 5 + c12 + c11 + c10 + c9];
+                let l8_offs = &offs_all
+                    [c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 5 + c12 + c11 + c10 + c9..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 6 + c12 + c11 + c10 + c9 + c8];
+                let l7_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 6 + c12 + c11 + c10 + c9 + c8
+                    ..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 7 + c12 + c11 + c10 + c9 + c8 + c7];
+                let l6_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 7 + c12 + c11 + c10 + c9 + c8 + c7
+                    ..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 8 + c12 + c11 + c10 + c9 + c8 + c7 + c6];
+                let l5_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 8 + c12 + c11 + c10 + c9 + c8 + c7 + c6
+                    ..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 9 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5];
+                let l4_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 9 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5
+                    ..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 10 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5 + c4];
+                let l3_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 10 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5 + c4
+                    ..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 11 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5 + c4 + c3];
+                let l2_offs = &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 11 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5 + c4 + c3
+                    ..c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 12 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5 + c4 + c3 + c2];
+                let l1_offs =
+                    &offs_all[c40 + 1 + c39 + 1 + c38 + 1 + c37 + 1 + c36 + 1 + c35 + 1 + c34 + 1 + c33 + 1 + c32 + 1 + c31 + 1 + c30 + 1 + c29 + 1 + c28 + 1 + c27 + 1 + c26 + 1 + c25 + 1 + c24 + 1 + c23 + 1 + c22 + 1 + c21 + 1 + c20 + 1 + c19 + 1 + c18 + 1 + c17 + 1 + c16 + 1 + c15 + 1 + c14 + 1 + c13 + 12 + c12 + c11 + c10 + c9 + c8 + c7 + c6 + c5 + c4 + c3 + c2..];
+                if *l13_offs.first().unwrap_or(&-1) != 0
+                || *l14_offs.first().unwrap_or(&-1) != 0
+                || *l15_offs.first().unwrap_or(&-1) != 0
+                || *l16_offs.first().unwrap_or(&-1) != 0
+                || *l17_offs.first().unwrap_or(&-1) != 0
+                || *l18_offs.first().unwrap_or(&-1) != 0
+                || *l19_offs.first().unwrap_or(&-1) != 0
+                || *l20_offs.first().unwrap_or(&-1) != 0
+                || *l21_offs.first().unwrap_or(&-1) != 0
+                || *l22_offs.first().unwrap_or(&-1) != 0
+                || *l23_offs.first().unwrap_or(&-1) != 0
+                || *l24_offs.first().unwrap_or(&-1) != 0
+                || *l25_offs.first().unwrap_or(&-1) != 0
+                || *l26_offs.first().unwrap_or(&-1) != 0
+                || *l27_offs.first().unwrap_or(&-1) != 0
+                || *l28_offs.first().unwrap_or(&-1) != 0
+                || *l29_offs.first().unwrap_or(&-1) != 0
+                || *l30_offs.first().unwrap_or(&-1) != 0
+                || *l31_offs.first().unwrap_or(&-1) != 0
+                || *l32_offs.first().unwrap_or(&-1) != 0
+                || *l33_offs.first().unwrap_or(&-1) != 0
+                || *l34_offs.first().unwrap_or(&-1) != 0
+                || *l35_offs.first().unwrap_or(&-1) != 0
+                || *l36_offs.first().unwrap_or(&-1) != 0
+                || *l37_offs.first().unwrap_or(&-1) != 0
+                || *l38_offs.first().unwrap_or(&-1) != 0
+                || *l39_offs.first().unwrap_or(&-1) != 0
+                || *l40_offs.first().unwrap_or(&-1) != 0
+                    || *l12_offs.first().unwrap_or(&-1) != 0
+                    || *l11_offs.first().unwrap_or(&-1) != 0
+                    || *l10_offs.first().unwrap_or(&-1) != 0
+                    || *l9_offs.first().unwrap_or(&-1) != 0
+                    || *l8_offs.first().unwrap_or(&-1) != 0
+                    || *l7_offs.first().unwrap_or(&-1) != 0
+                    || *l6_offs.first().unwrap_or(&-1) != 0
+                    || *l5_offs.first().unwrap_or(&-1) != 0
+                    || *l4_offs.first().unwrap_or(&-1) != 0
+                    || *l3_offs.first().unwrap_or(&-1) != 0
+                    || *l2_offs.first().unwrap_or(&-1) != 0
+                    || *l1_offs.first().unwrap_or(&-1) != 0
+                    || l13_offs.windows(2).any(|w| w[1] < w[0])
+                    || l14_offs.windows(2).any(|w| w[1] < w[0])
+                    || l15_offs.windows(2).any(|w| w[1] < w[0])
+                    || l16_offs.windows(2).any(|w| w[1] < w[0])
+                    || l17_offs.windows(2).any(|w| w[1] < w[0])
+                    || l18_offs.windows(2).any(|w| w[1] < w[0])
+                    || l19_offs.windows(2).any(|w| w[1] < w[0])
+                    || l20_offs.windows(2).any(|w| w[1] < w[0])
+                    || l21_offs.windows(2).any(|w| w[1] < w[0])
+                    || l22_offs.windows(2).any(|w| w[1] < w[0])
+                    || l23_offs.windows(2).any(|w| w[1] < w[0])
+                    || l24_offs.windows(2).any(|w| w[1] < w[0])
+                    || l25_offs.windows(2).any(|w| w[1] < w[0])
+                    || l26_offs.windows(2).any(|w| w[1] < w[0])
+                    || l27_offs.windows(2).any(|w| w[1] < w[0])
+                    || l28_offs.windows(2).any(|w| w[1] < w[0])
+                    || l29_offs.windows(2).any(|w| w[1] < w[0])
+                    || l30_offs.windows(2).any(|w| w[1] < w[0])
+                    || l31_offs.windows(2).any(|w| w[1] < w[0])
+                    || l32_offs.windows(2).any(|w| w[1] < w[0])
+                    || l33_offs.windows(2).any(|w| w[1] < w[0])
+                    || l34_offs.windows(2).any(|w| w[1] < w[0])
+                    || l35_offs.windows(2).any(|w| w[1] < w[0])
+                    || l36_offs.windows(2).any(|w| w[1] < w[0])
+                    || l37_offs.windows(2).any(|w| w[1] < w[0])
+                    || l38_offs.windows(2).any(|w| w[1] < w[0])
+                    || l39_offs.windows(2).any(|w| w[1] < w[0])
+                    || l40_offs.windows(2).any(|w| w[1] < w[0])
+                    || l12_offs.windows(2).any(|w| w[1] < w[0])
+                    || l11_offs.windows(2).any(|w| w[1] < w[0])
+                    || l10_offs.windows(2).any(|w| w[1] < w[0])
+                    || l9_offs.windows(2).any(|w| w[1] < w[0])
+                    || l8_offs.windows(2).any(|w| w[1] < w[0])
+                    || l7_offs.windows(2).any(|w| w[1] < w[0])
+                    || l6_offs.windows(2).any(|w| w[1] < w[0])
+                    || l5_offs.windows(2).any(|w| w[1] < w[0])
+                    || l4_offs.windows(2).any(|w| w[1] < w[0])
+                    || l3_offs.windows(2).any(|w| w[1] < w[0])
+                    || l2_offs.windows(2).any(|w| w[1] < w[0])
+                    || l1_offs.windows(2).any(|w| w[1] < w[0])
+                    || *l39_offs.last().unwrap_or(&-1) != c40 as i64
+                    || *l38_offs.last().unwrap_or(&-1) != c39 as i64
+                    || *l37_offs.last().unwrap_or(&-1) != c38 as i64
+                    || *l36_offs.last().unwrap_or(&-1) != c37 as i64
+                    || *l35_offs.last().unwrap_or(&-1) != c36 as i64
+                    || *l34_offs.last().unwrap_or(&-1) != c35 as i64
+                    || *l33_offs.last().unwrap_or(&-1) != c34 as i64
+                    || *l32_offs.last().unwrap_or(&-1) != c33 as i64
+                    || *l31_offs.last().unwrap_or(&-1) != c32 as i64
+                    || *l30_offs.last().unwrap_or(&-1) != c31 as i64
+                    || *l29_offs.last().unwrap_or(&-1) != c30 as i64
+                    || *l28_offs.last().unwrap_or(&-1) != c29 as i64
+                    || *l27_offs.last().unwrap_or(&-1) != c28 as i64
+                    || *l26_offs.last().unwrap_or(&-1) != c27 as i64
+                    || *l25_offs.last().unwrap_or(&-1) != c26 as i64
+                    || *l24_offs.last().unwrap_or(&-1) != c25 as i64
+                    || *l23_offs.last().unwrap_or(&-1) != c24 as i64
+                    || *l22_offs.last().unwrap_or(&-1) != c23 as i64
+                    || *l21_offs.last().unwrap_or(&-1) != c22 as i64
+                    || *l20_offs.last().unwrap_or(&-1) != c21 as i64
+                    || *l19_offs.last().unwrap_or(&-1) != c20 as i64
+                    || *l18_offs.last().unwrap_or(&-1) != c19 as i64
+                    || *l17_offs.last().unwrap_or(&-1) != c18 as i64
+                    || *l16_offs.last().unwrap_or(&-1) != c17 as i64
+                    || *l15_offs.last().unwrap_or(&-1) != c16 as i64
+                    || *l14_offs.last().unwrap_or(&-1) != c15 as i64
+                    || *l13_offs.last().unwrap_or(&-1) != c14 as i64
+                    || *l12_offs.last().unwrap_or(&-1) != c13 as i64
+                    || *l11_offs.last().unwrap_or(&-1) != c12 as i64
+                    || *l10_offs.last().unwrap_or(&-1) != c11 as i64
+                    || *l9_offs.last().unwrap_or(&-1) != c10 as i64
+                    || *l8_offs.last().unwrap_or(&-1) != c9 as i64
+                    || *l7_offs.last().unwrap_or(&-1) != c8 as i64
+                    || *l6_offs.last().unwrap_or(&-1) != c7 as i64
+                    || *l5_offs.last().unwrap_or(&-1) != c6 as i64
+                    || *l4_offs.last().unwrap_or(&-1) != c5 as i64
+                    || *l3_offs.last().unwrap_or(&-1) != c4 as i64
+                    || *l2_offs.last().unwrap_or(&-1) != c3 as i64
+                    || *l1_offs.last().unwrap_or(&-1) != c2 as i64
+                {
+                    return Err(bad("quadragintuple list offsets out of range"));
+                }
+                let total_elems = *l40_offs.last().unwrap_or(&0) as usize;
+                let codeb = &codeb_all[312..];
+                if codeb.len() != c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + c11 + c12 + c13 + c14 + c15 + c16 + c17 + c18 + c19 + c20 + c21 + c22 + c23 + c24 + c25 + c26 + c27 + c28 + c29 + c30 + c31 + c32 + c33 + c34 + c35 + c36 + c37 + c38 + c39 + c40 + total_elems {
+                    return Err(bad("quadragintuple list codes length mismatch"));
+                }
+                let (l2_valid, rest1) = codeb.split_at(c2);
+                let (l3_valid, rest2) = rest1.split_at(c3);
+                let (l4_valid, rest3) = rest2.split_at(c4);
+                let (l5_valid, rest4) = rest3.split_at(c5);
+                let (l6_valid, rest5) = rest4.split_at(c6);
+                let (l7_valid, rest6) = rest5.split_at(c7);
+                let (l8_valid, rest7) = rest6.split_at(c8);
+                let (l9_valid, rest8) = rest7.split_at(c9);
+                let (l10_valid, rest9) = rest8.split_at(c10);
+                let (l11_valid, rest10) = rest9.split_at(c11);
+                let (l12_valid, rest11) = rest10.split_at(c12);
+                let (l13_valid, rest12) = rest11.split_at(c13);
+                let (l14_valid, rest13) = rest12.split_at(c14);
+                let (l15_valid, rest14) = rest13.split_at(c15);
+                let (l16_valid, rest15) = rest14.split_at(c16);
+                let (l17_valid, rest16) = rest15.split_at(c17);
+                let (l18_valid, rest17) = rest16.split_at(c18);
+                let (l19_valid, rest18) = rest17.split_at(c19);
+                let (l20_valid, rest19) = rest18.split_at(c20);
+                let (l21_valid, rest20) = rest19.split_at(c21);
+                let (l22_valid, rest21) = rest20.split_at(c22);
+                let (l23_valid, rest22) = rest21.split_at(c23);
+                let (l24_valid, rest23) = rest22.split_at(c24);
+                let (l25_valid, rest24) = rest23.split_at(c25);
+                let (l26_valid, rest25) = rest24.split_at(c26);
+                let (l27_valid, rest26) = rest25.split_at(c27);
+                let (l28_valid, rest27) = rest26.split_at(c28);
+                let (l29_valid, rest28) = rest27.split_at(c29);
+                let (l30_valid, rest29) = rest28.split_at(c30);
+                let (l31_valid, rest30) = rest29.split_at(c31);
+                let (l32_valid, rest31) = rest30.split_at(c32);
+                let (l33_valid, rest32) = rest31.split_at(c33);
+                let (l34_valid, rest33) = rest32.split_at(c34);
+                let (l35_valid, rest34) = rest33.split_at(c35);
+                let (l36_valid, rest35) = rest34.split_at(c36);
+                let (l37_valid, rest36) = rest35.split_at(c37);
+                let (l38_valid, rest37) = rest36.split_at(c38);
+                let (l39_valid, rest38) = rest37.split_at(c39);
+                let (l40_valid, elem_valid) = rest38.split_at(c40);
+                let present_count: usize =
+                    elem_valid.iter().filter(|&&b| b != 0).count();
+                let expected_len = if elem_kind == 0 {
+                    present_count.div_ceil(8)
+                } else {
+                    present_count * elem_width
+                };
+                if elem_kind != 3 && data.len() != expected_len {
+                    return Err(bad("quadragintuple list data length mismatch"));
+                }
+                if elem_kind == 3 {
+                    let mut pos = 0usize;
+                    let mut seen = 0usize;
+                    while pos < data.len() {
+                        if pos + 4 > data.len() {
+                            return Err(bad("quadragintuple list string truncated"));
+                        }
+                        let ln = i32::from_le_bytes(
+                            data[pos..pos + 4].try_into().unwrap(),
+                        );
+                        if ln < 0 || pos + 4 + ln as usize > data.len() {
+                            return Err(bad("quadragintuple list string length range"));
+                        }
+                        pos += 4 + ln as usize;
+                        seen += 1;
+                    }
+                    if seen != present_count {
+                        return Err(bad("quadragintuple list string count mismatch"));
+                    }
+                }
+                let mut def_levels: Vec<u8> = Vec::new();
+                let mut rep_levels: Vec<u8> = Vec::new();
+                for row in 0..n {
+                    if valid[row] == 0 {
+                        def_levels.push(0);
+                        rep_levels.push(0);
+                    } else if l1_offs[row + 1] == l1_offs[row] {
+                        def_levels.push(1);
+                        rep_levels.push(0);
+                    } else {
+                        let mut first2 = true;
+                        for j2 in
+                            l1_offs[row] as usize..l1_offs[row + 1] as usize
+                        {
+                            if l2_valid[j2] == 0 {
+                                def_levels.push(2);
+                                rep_levels.push(if first2 { 0 } else { 1 });
+                            } else if l2_offs[j2 + 1] == l2_offs[j2] {
+                                def_levels.push(3);
+                                rep_levels.push(if first2 { 0 } else { 1 });
+                            } else {
+                                let mut first3 = true;
+                                for j3 in
+                                    l2_offs[j2] as usize
+                                        ..l2_offs[j2 + 1] as usize
+                                {
+                                    let rep3: u8 = if first2 && first3 {
+                                        0
+                                    } else if first3 {
+                                        1
+                                    } else {
+                                        2
+                                    };
+                                    if l3_valid[j3] == 0 {
+                                        def_levels.push(4);
+                                        rep_levels.push(rep3);
+                                    } else if l3_offs[j3 + 1] == l3_offs[j3] {
+                                        def_levels.push(5);
+                                        rep_levels.push(rep3);
+                                    } else {
+                                        let mut first4 = true;
+                                        for j4 in l3_offs[j3] as usize
+                                            ..l3_offs[j3 + 1] as usize
+                                        {
+                                            let rep4: u8 = if first4 {
+                                                rep3
+                                            } else {
+                                                3
+                                            };
+                                            if l4_valid[j4] == 0 {
+                                                def_levels.push(6);
+                                                rep_levels.push(rep4);
+                                            } else if
+                                                l4_offs[j4 + 1] == l4_offs[j4]
+                                            {
+                                                def_levels.push(7);
+                                                rep_levels.push(rep4);
+                                            } else {
+                                                let mut first5 = true;
+                                                for j5 in
+                                                    l4_offs[j4] as usize
+                                                        ..l4_offs[j4 + 1] as usize
+                                                {
+                                                    let rep5: u8 = if first5 {
+                                                        rep4
+                                                    } else {
+                                                        4
+                                                    };
+                                                    if l5_valid[j5] == 0 {
+                                                        def_levels.push(8);
+                                                        rep_levels.push(rep5);
+                                                    } else if
+                                                        l5_offs[j5 + 1]
+                                                            == l5_offs[j5]
+                                                    {
+                                                        def_levels.push(9);
+                                                        rep_levels.push(rep5);
+                                                    } else {
+                                                        let mut first6 = true;
+                                                        for j6 in
+                                                            l5_offs[j5] as usize
+                                                                ..l5_offs[j5 + 1]
+                                                                    as usize
+                                                        {
+                                                            let rep6: u8 =
+                                                                if first6 {
+                                                                    rep5
+                                                                } else {
+                                                                    5
+                                                                };
+                                                            if l6_valid[j6] == 0 {
+                                                                def_levels.push(10);
+                                                                rep_levels.push(rep6);
+                                                            } else if
+                                                                l6_offs[j6 + 1]
+                                                                    == l6_offs[j6]
+                                                            {
+                                                                def_levels.push(11);
+                                                                rep_levels.push(rep6);
+                                                            } else {
+                                                                let mut first7 =
+                                                                    true;
+                                                                for j7 in
+                                                                    l6_offs[j6]
+                                                                        as usize
+                                                                        ..l6_offs
+                                                                            [j6 + 1]
+                                                                            as usize
+                                                                {
+                                                                    let rep7: u8 =
+                                                                        if first7 {
+                                                                            rep6
+                                                                        } else {
+                                                                            6
+                                                                        };
+                                                                    if l7_valid[j7] == 0 {
+                                                                        def_levels.push(12);
+                                                                        rep_levels.push(rep7);
+                                                                    } else if
+                                                                        l7_offs[j7 + 1]
+                                                                            == l7_offs[j7]
+                                                                    {
+                                                                        def_levels.push(13);
+                                                                        rep_levels.push(rep7);
+                                                                    } else {
+                                                                        let mut first8 =
+                                                                            true;
+                                                                        for j8 in
+                                                                            l7_offs[j7]
+                                                                                as usize
+                                                                                ..l7_offs
+                                                                                    [j7 + 1]
+                                                                                    as usize
+                                                                        {
+                                                                            let rep8: u8 =
+                                                                                if first8 {
+                                                                                    rep7
+                                                                                } else {
+                                                                                    7
+                                                                                };
+                                                                            if l8_valid[j8] == 0 {
+                                                                                def_levels.push(14);
+                                                                                rep_levels.push(rep8);
+                                                                            } else if
+                                                                                l8_offs[j8 + 1]
+                                                                                    == l8_offs[j8]
+                                                                            {
+                                                                                def_levels.push(15);
+                                                                                rep_levels.push(rep8);
+                                                                            } else {
+                                                                                let mut first9 =
+                                                                                    true;
+                                                                                for j9 in
+                                                                                    l8_offs[j8]
+                                                                                        as usize
+                                                                                        ..l8_offs
+                                                                                            [j8 + 1]
+                                                                                            as usize
+                                                                                {
+                                                                                    let rep9: u8 =
+                                                                                        if first9 {
+                                                                                            rep8
+                                                                                        } else {
+                                                                                            8
+                                                                                        };
+                                                                                    if l9_valid[j9] == 0 {
+                                                                                        def_levels.push(16);
+                                                                                        rep_levels.push(rep9);
+                                                                                    } else if
+                                                                                        l9_offs[j9 + 1]
+                                                                                            == l9_offs[j9]
+                                                                                    {
+                                                                                        def_levels.push(17);
+                                                                                        rep_levels.push(rep9);
+                                                                                    } else {
+                                                                                        let mut first10 =
+                                                                                            true;
+                                                                                        for j10 in
+                                                                                            l9_offs[j9]
+                                                                                                as usize
+                                                                                                ..l9_offs
+                                                                                                    [j9 + 1]
+                                                                                                    as usize
+                                                                                        {
+                                                                                            let rep10: u8 =
+                                                                                                if first10 {
+                                                                                                    rep9
+                                                                                                } else {
+                                                                                                    9
+                                                                                                };
+                                                                                            if l10_valid[j10] == 0 {
+                                                                                                def_levels.push(18);
+                                                                                                rep_levels.push(rep10);
+                                                                                            } else if
+                                                                                                l10_offs[j10 + 1]
+                                                                                                    == l10_offs[j10]
+                                                                                            {
+                                                                                                def_levels.push(19);
+                                                                                                rep_levels.push(rep10);
+                                                                                            } else {
+                                                                                                let mut first11 =
+                                                                                                    true;
+                                                                                                for j11 in
+                                                                                                    l10_offs[j10]
+                                                                                                        as usize
+                                                                                                        ..l10_offs
+                                                                                                            [j10 + 1]
+                                                                                                            as usize
+                                                                                                {
+                                                                                                    let rep11: u8 =
+                                                                                                        if first11 {
+                                                                                                            rep10
+                                                                                                        } else {
+                                                                                                            10
+                                                                                                        };
+                                                                                                    if l11_valid[j11] == 0 {
+                                                                                                        def_levels.push(20);
+                                                                                                        rep_levels.push(rep11);
+                                                                                                    } else if
+                                                                                                        l11_offs[j11 + 1]
+                                                                                                            == l11_offs[j11]
+                                                                                                    {
+                                                                                                        def_levels.push(21);
+                                                                                                        rep_levels.push(rep11);
+                                                                                                    } else {
+                                                                                                        let mut first12 =
+                                                                                                            true;
+                                                                                                        for j12 in
+                                                                                                            l11_offs[j11]
+                                                                                                                as usize
+                                                                                                                ..l11_offs
+                                                                                                                    [j11 + 1]
+                                                                                                                    as usize
+                                                                                                        {
+                                                                                                            let rep12: u8 =
+                                                                                                                if first12 {
+                                                                                                                    rep11
+                                                                                                                } else {
+                                                                                                                    11
+                                                                                                                };
+                                                                                                            if l12_valid[j12] == 0 {
+                                                                                                                def_levels.push(22);
+                                                                                                                rep_levels.push(rep12);
+                                                                                                            } else if
+                                                                                                                l12_offs[j12 + 1]
+                                                                                                                    == l12_offs[j12]
+                                                                                                            {
+                                                                                                                def_levels.push(23);
+                                                                                                                rep_levels.push(rep12);
+                                                                                                            } else {
+                                                                                                                let mut first13 =
+                                                                                                                    true;
+                                                                                                                for j13 in
+                                                                                                                    l12_offs[j12]
+                                                                                                                        as usize
+                                                                                                                        ..l12_offs
+                                                                                                                            [j12 + 1]
+                                                                                                                            as usize
+                                                                                                                {
+                                                                                                                    let rep13: u8 =
+                                                                                                                        if first13 {
+                                                                                                                            rep12
+                                                                                                                        } else {
+                                                                                                                            12
+                                                                                                                        };
+                                                                                                                    if l13_valid[j13] == 0 {
+                                                                                                                        def_levels.push(24);
+                                                                                                                        rep_levels.push(rep13);
+                                                                                                                    } else if
+                                                                                                                        l13_offs[j13 + 1]
+                                                                                                                            == l13_offs[j13]
+                                                                                                                    {
+                                                                                                                        def_levels.push(25);
+                                                                                                                        rep_levels.push(rep13);
+                                                                                                                    } else {
+                                                                                                                        let mut first14 =
+                                                                                                                            true;
+                                                                                                                        for j14 in
+                                                                                                                            l13_offs[j13]
+                                                                                                                                as usize
+                                                                                                                                ..l13_offs
+                                                                                                                                    [j13 + 1]
+                                                                                                                                    as usize
+                                                                                                                        {
+                                                                                                                            let rep14: u8 = if first14 {
+                                                                                                                                rep13
+                                                                                                                            } else {
+                                                                                                                                13
+                                                                                                                            };
+                                                                                                                            if l14_valid[j14] == 0 {
+                                                                                                                                def_levels.push(26);
+                                                                                                                                rep_levels.push(rep14);
+                                                                                                                            } else if
+                                                                                                                                l14_offs[j14 + 1]
+                                                                                                                                    == l14_offs[j14]
+                                                                                                                            {
+                                                                                                                                def_levels.push(27);
+                                                                                                                                rep_levels.push(rep14);
+                                                                                                                            } else {
+                                                                                                                                let mut first15 =
+                                                                                                                                    true;
+                                                                                                                                for j15 in
+                                                                                                                                    l14_offs[j14]
+                                                                                                                                        as usize
+                                                                                                                                        ..l14_offs
+                                                                                                                                            [j14 + 1]
+                                                                                                                                            as usize
+                                                                                                                                {
+                                                                                                                                    let rep15: u8 = if first15 {
+                                                                                                                                        rep14
+                                                                                                                                    } else {
+                                                                                                                                        14
+                                                                                                                                    };
+                                                                                                                                    if l15_valid[j15] == 0 {
+                                                                                                                                        def_levels.push(28);
+                                                                                                                                        rep_levels.push(rep15);
+                                                                                                                                    } else if
+                                                                                                                                        l15_offs[j15 + 1]
+                                                                                                                                            == l15_offs[j15]
+                                                                                                                                    {
+                                                                                                                                        def_levels.push(29);
+                                                                                                                                        rep_levels.push(rep15);
+                                                                                                                                    } else {
+                                                                                                                                        let mut first16 =
+                                                                                                                                            true;
+                                                                                                                                        for j16 in
+                                                                                                                                            l15_offs[j15]
+                                                                                                                                                as usize
+                                                                                                                                                ..l15_offs
+                                                                                                                                                    [j15 + 1]
+                                                                                                                                                    as usize
+                                                                                                                                        {
+                                                                                                                                            let rep16: u8 = if first16 {
+                                                                                                                                                rep15
+                                                                                                                                            } else {
+                                                                                                                                                15
+                                                                                                                                            };
+                                                                                                                                            if l16_valid[j16] == 0 {
+                                                                                                                                                def_levels.push(30);
+                                                                                                                                                rep_levels.push(rep16);
+                                                                                                                                            } else if
+                                                                                                                                                l16_offs[j16 + 1]
+                                                                                                                                                    == l16_offs[j16]
+                                                                                                                                            {
+                                                                                                                                                def_levels.push(31);
+                                                                                                                                                rep_levels.push(rep16);
+                                                                                                                                            } else {
+                                                                                                                                                let mut first17 =
+                                                                                                                                                    true;
+                                                                                                                                                for j17 in
+                                                                                                                                                    l16_offs[j16]
+                                                                                                                                                        as usize
+                                                                                                                                                        ..l16_offs
+                                                                                                                                                            [j16 + 1]
+                                                                                                                                                            as usize
+                                                                                                                                                {
+                                                                                                                                                    let rep17: u8 = if first17 {
+                                                                                                                                                        rep16
+                                                                                                                                                    } else {
+                                                                                                                                                        16
+                                                                                                                                                    };
+                                                                                                                                                    if l17_valid[j17] == 0 {
+                                                                                                                                                        def_levels.push(32);
+                                                                                                                                                        rep_levels.push(rep17);
+                                                                                                                                                    } else if
+                                                                                                                                                        l17_offs[j17 + 1]
+                                                                                                                                                            == l17_offs[j17]
+                                                                                                                                                    {
+                                                                                                                                                        def_levels.push(33);
+                                                                                                                                                        rep_levels.push(rep17);
+                                                                                                                                                    } else {
+                                                                                                                                                        let mut first18 =
+                                                                                                                                                            true;
+                                                                                                                                                        for j18 in
+                                                                                                                                                            l17_offs[j17]
+                                                                                                                                                                as usize
+                                                                                                                                                                ..l17_offs
+                                                                                                                                                                    [j17 + 1]
+                                                                                                                                                                    as usize
+                                                                                                                                                        {
+                                                                                                                                                            let rep18: u8 = if first18 {
+                                                                                                                                                                rep17
+                                                                                                                                                            } else {
+                                                                                                                                                                17
+                                                                                                                                                            };
+                                                                                                                                                            if l18_valid[j18] == 0 {
+                                                                                                                                                                def_levels.push(34);
+                                                                                                                                                                rep_levels.push(rep18);
+                                                                                                                                                            } else if
+                                                                                                                                                                l18_offs[j18 + 1]
+                                                                                                                                                                    == l18_offs[j18]
+                                                                                                                                                            {
+                                                                                                                                                                def_levels.push(35);
+                                                                                                                                                                rep_levels.push(rep18);
+                                                                                                                                                            } else {
+                                                                                                                                                                let mut first19 =
+                                                                                                                                                                    true;
+                                                                                                                                                                for j19 in
+                                                                                                                                                                    l18_offs[j18]
+                                                                                                                                                                        as usize
+                                                                                                                                                                        ..l18_offs
+                                                                                                                                                                            [j18 + 1]
+                                                                                                                                                                            as usize
+                                                                                                                                                                {
+                                                                                                                                                                    let rep19: u8 = if first19 {
+                                                                                                                                                                        rep18
+                                                                                                                                                                    } else {
+                                                                                                                                                                        18
+                                                                                                                                                                    };
+                                                                                                                                                                    if l19_valid[j19] == 0 {
+                                                                                                                                                                        def_levels.push(36);
+                                                                                                                                                                        rep_levels.push(rep19);
+                                                                                                                                                                    } else if
+                                                                                                                                                                        l19_offs[j19 + 1]
+                                                                                                                                                                            == l19_offs[j19]
+                                                                                                                                                                    {
+                                                                                                                                                                        def_levels.push(37);
+                                                                                                                                                                        rep_levels.push(rep19);
+                                                                                                                                                                    } else {
+                                                                                                                                                                        let mut first20 =
+                                                                                                                                                                            true;
+                                                                                                                                                                        for j20 in
+                                                                                                                                                                            l19_offs[j19]
+                                                                                                                                                                                as usize
+                                                                                                                                                                                ..l19_offs
+                                                                                                                                                                                    [j19 + 1]
+                                                                                                                                                                                    as usize
+                                                                                                                                                                        {
+                                                                                                                                                                            let rep20: u8 = if first20 {
+                                                                                                                                                                                rep19
+                                                                                                                                                                            } else {
+                                                                                                                                                                                19
+                                                                                                                                                                            };
+                                                                                                                                                                            if l20_valid[j20] == 0 {
+                                                                                                                                                                                def_levels.push(38);
+                                                                                                                                                                                rep_levels.push(rep20);
+                                                                                                                                                                            } else if
+                                                                                                                                                                                l20_offs[j20 + 1]
+                                                                                                                                                                                    == l20_offs[j20]
+                                                                                                                                                                            {
+                                                                                                                                                                                def_levels.push(39);
+                                                                                                                                                                                rep_levels.push(rep20);
+                                                                                                                                                                            } else {
+                                                                                                                                                                                let mut first21 =
+                                                                                                                                                                                    true;
+                                                                                                                                                                                for j21 in
+                                                                                                                                                                                    l20_offs[j20]
+                                                                                                                                                                                        as usize
+                                                                                                                                                                                        ..l20_offs
+                                                                                                                                                                                            [j20 + 1]
+                                                                                                                                                                                            as usize
+                                                                                                                                                                                {
+                                                                                                                                                                                    let rep21: u8 = if first21 {
+                                                                                                                                                                                        rep20
+                                                                                                                                                                                    } else {
+                                                                                                                                                                                        20
+                                                                                                                                                                                    };
+                                                                                                                                                                                    if l21_valid[j21] == 0 {
+                                                                                                                                                                                        def_levels.push(40);
+                                                                                                                                                                                        rep_levels.push(rep21);
+                                                                                                                                                                                    } else if
+                                                                                                                                                                                        l21_offs[j21 + 1]
+                                                                                                                                                                                            == l21_offs[j21]
+                                                                                                                                                                                    {
+                                                                                                                                                                                        def_levels.push(41);
+                                                                                                                                                                                        rep_levels.push(rep21);
+                                                                                                                                                                                    } else {
+                                                                                                                                                                                        let mut first22 =
+                                                                                                                                                                                            true;
+                                                                                                                                                                                        for j22 in
+                                                                                                                                                                                            l21_offs[j21]
+                                                                                                                                                                                                as usize
+                                                                                                                                                                                                ..l21_offs
+                                                                                                                                                                                                    [j21 + 1]
+                                                                                                                                                                                                    as usize
+                                                                                                                                                                                        {
+                                                                                                                                                                                            let rep22: u8 = if first22 {
+                                                                                                                                                                                                rep21
+                                                                                                                                                                                            } else {
+                                                                                                                                                                                                21
+                                                                                                                                                                                            };
+                                                                                                                                                                                            if l22_valid[j22] == 0 {
+                                                                                                                                                                                                def_levels.push(42);
+                                                                                                                                                                                                rep_levels.push(rep22);
+                                                                                                                                                                                            } else if
+                                                                                                                                                                                                l22_offs[j22 + 1]
+                                                                                                                                                                                                    == l22_offs[j22]
+                                                                                                                                                                                            {
+                                                                                                                                                                                                def_levels.push(43);
+                                                                                                                                                                                                rep_levels.push(rep22);
+                                                                                                                                                                                            } else {
+                                                                                                                                                                                                let mut first23 =
+                                                                                                                                                                                                    true;
+                                                                                                                                                                                                for j23 in
+                                                                                                                                                                                                    l22_offs[j22]
+                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                        ..l22_offs
+                                                                                                                                                                                                            [j22 + 1]
+                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                {
+                                                                                                                                                                                                    let rep23: u8 = if first23 {
+                                                                                                                                                                                                        rep22
+                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                        22
+                                                                                                                                                                                                    };
+                                                                                                                                                                                                    if l23_valid[j23] == 0 {
+                                                                                                                                                                                                        def_levels.push(44);
+                                                                                                                                                                                                        rep_levels.push(rep23);
+                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                        l23_offs[j23 + 1]
+                                                                                                                                                                                                            == l23_offs[j23]
+                                                                                                                                                                                                    {
+                                                                                                                                                                                                        def_levels.push(45);
+                                                                                                                                                                                                        rep_levels.push(rep23);
+                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                        let mut first24 =
+                                                                                                                                                                                                            true;
+                                                                                                                                                                                                        for j24 in
+                                                                                                                                                                                                            l23_offs[j23]
+                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                ..l23_offs
+                                                                                                                                                                                                                    [j23 + 1]
+                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                        {
+                                                                                                                                                                                                            let rep24: u8 = if first24 {
+                                                                                                                                                                                                                rep23
+                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                23
+                                                                                                                                                                                                            };
+                                                                                                                                                                                                            if l24_valid[j24] == 0 {
+                                                                                                                                                                                                                def_levels.push(46);
+                                                                                                                                                                                                                rep_levels.push(rep24);
+                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                l24_offs[j24 + 1]
+                                                                                                                                                                                                                    == l24_offs[j24]
+                                                                                                                                                                                                            {
+                                                                                                                                                                                                                def_levels.push(47);
+                                                                                                                                                                                                                rep_levels.push(rep24);
+                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                let mut first25 =
+                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                for j25 in
+                                                                                                                                                                                                                    l24_offs[j24]
+                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                        ..l24_offs
+                                                                                                                                                                                                                            [j24 + 1]
+                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                {
+                                                                                                                                                                                                                    let rep25: u8 = if first25 {
+                                                                                                                                                                                                                        rep24
+                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                        24
+                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                    if l25_valid[j25] == 0 {
+                                                                                                                                                                                                                        def_levels.push(48);
+                                                                                                                                                                                                                        rep_levels.push(rep25);
+                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                        l25_offs[j25 + 1]
+                                                                                                                                                                                                                            == l25_offs[j25]
+                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                        def_levels.push(49);
+                                                                                                                                                                                                                        rep_levels.push(rep25);
+                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                        let mut first26 =
+                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                        for j26 in
+                                                                                                                                                                                                                            l25_offs[j25]
+                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                ..l25_offs
+                                                                                                                                                                                                                                    [j25 + 1]
+                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                            let rep26: u8 = if first26 {
+                                                                                                                                                                                                                                rep25
+                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                25
+                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                            if l26_valid[j26] == 0 {
+                                                                                                                                                                                                                                def_levels.push(50);
+                                                                                                                                                                                                                                rep_levels.push(rep26);
+                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                l26_offs[j26 + 1]
+                                                                                                                                                                                                                                    == l26_offs[j26]
+                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                def_levels.push(51);
+                                                                                                                                                                                                                                rep_levels.push(rep26);
+                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                let mut first27 =
+                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                for j27 in
+                                                                                                                                                                                                                                    l26_offs[j26]
+                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                        ..l26_offs
+                                                                                                                                                                                                                                            [j26 + 1]
+                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                    let rep27: u8 = if first27 {
+                                                                                                                                                                                                                                        rep26
+                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                        26
+                                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                                    if l27_valid[j27] == 0 {
+                                                                                                                                                                                                                                        def_levels.push(52);
+                                                                                                                                                                                                                                        rep_levels.push(rep27);
+                                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                                        l27_offs[j27 + 1]
+                                                                                                                                                                                                                                            == l27_offs[j27]
+                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                        def_levels.push(53);
+                                                                                                                                                                                                                                        rep_levels.push(rep27);
+                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                        let mut first28 =
+                                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                                        for j28 in
+                                                                                                                                                                                                                                            l27_offs[j27]
+                                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                                ..l27_offs
+                                                                                                                                                                                                                                                    [j27 + 1]
+                                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                            let rep28: u8 = if first28 {
+                                                                                                                                                                                                                                                rep27
+                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                27
+                                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                                            if l28_valid[j28] == 0 {
+                                                                                                                                                                                                                                                def_levels.push(54);
+                                                                                                                                                                                                                                                rep_levels.push(rep28);
+                                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                                l28_offs[j28 + 1]
+                                                                                                                                                                                                                                                    == l28_offs[j28]
+                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                def_levels.push(55);
+                                                                                                                                                                                                                                                rep_levels.push(rep28);
+                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                let mut first29 =
+                                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                                for j29 in
+                                                                                                                                                                                                                                                    l28_offs[j28]
+                                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                                        ..l28_offs
+                                                                                                                                                                                                                                                            [j28 + 1]
+                                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                    let rep29: u8 = if first29 {
+                                                                                                                                                                                                                                                        rep28
+                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                        28
+                                                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                                                    if l29_valid[j29] == 0 {
+                                                                                                                                                                                                                                                        def_levels.push(56);
+                                                                                                                                                                                                                                                        rep_levels.push(rep29);
+                                                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                                                        l29_offs[j29 + 1]
+                                                                                                                                                                                                                                                            == l29_offs[j29]
+                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                        def_levels.push(57);
+                                                                                                                                                                                                                                                        rep_levels.push(rep29);
+                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                        let mut first30 =
+                                                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                                                        for j30 in
+                                                                                                                                                                                                                                                            l29_offs[j29]
+                                                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                                                ..l29_offs
+                                                                                                                                                                                                                                                                    [j29 + 1]
+                                                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                            let rep30: u8 = if first30 {
+                                                                                                                                                                                                                                                                rep29
+                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                29
+                                                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                                                            if l30_valid[j30] == 0 {
+                                                                                                                                                                                                                                                                def_levels.push(58);
+                                                                                                                                                                                                                                                                rep_levels.push(rep30);
+                                                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                                                l30_offs[j30 + 1]
+                                                                                                                                                                                                                                                                    == l30_offs[j30]
+                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                def_levels.push(59);
+                                                                                                                                                                                                                                                                rep_levels.push(rep30);
+                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                let mut first31 =
+                                                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                                                for j31 in
+                                                                                                                                                                                                                                                                    l30_offs[j30]
+                                                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                                                        ..l30_offs
+                                                                                                                                                                                                                                                                            [j30 + 1]
+                                                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                    let rep31: u8 = if first31 {
+                                                                                                                                                                                                                                                                        rep30
+                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                        30
+                                                                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                                                                    if l31_valid[j31] == 0 {
+                                                                                                                                                                                                                                                                        def_levels.push(60);
+                                                                                                                                                                                                                                                                        rep_levels.push(rep31);
+                                                                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                                                                        l31_offs[j31 + 1]
+                                                                                                                                                                                                                                                                            == l31_offs[j31]
+                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                        def_levels.push(61);
+                                                                                                                                                                                                                                                                        rep_levels.push(rep31);
+                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                        let mut first32 =
+                                                                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                                                                        for j32 in
+                                                                                                                                                                                                                                                                            l31_offs[j31]
+                                                                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                                                                ..l31_offs
+                                                                                                                                                                                                                                                                                    [j31 + 1]
+                                                                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                            let rep32: u8 = if first32 {
+                                                                                                                                                                                                                                                                                rep31
+                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                31
+                                                                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                                                                            if l32_valid[j32] == 0 {
+                                                                                                                                                                                                                                                                                def_levels.push(62);
+                                                                                                                                                                                                                                                                                rep_levels.push(rep32);
+                                                                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                                                                l32_offs[j32 + 1]
+                                                                                                                                                                                                                                                                                    == l32_offs[j32]
+                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                                def_levels.push(63);
+                                                                                                                                                                                                                                                                                rep_levels.push(rep32);
+                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                let mut first33 =
+                                                                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                                                                for j33 in
+                                                                                                                                                                                                                                                                                    l32_offs[j32]
+                                                                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                                                                        ..l32_offs
+                                                                                                                                                                                                                                                                                            [j32 + 1]
+                                                                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                                    let rep33: u8 = if first33 {
+                                                                                                                                                                                                                                                                                        rep32
+                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                        32
+                                                                                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                                                                                    if l33_valid[j33] == 0 {
+                                                                                                                                                                                                                                                                                        def_levels.push(64);
+                                                                                                                                                                                                                                                                                        rep_levels.push(rep33);
+                                                                                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                                                                                        l33_offs[j33 + 1]
+                                                                                                                                                                                                                                                                                            == l33_offs[j33]
+                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                        def_levels.push(65);
+                                                                                                                                                                                                                                                                                        rep_levels.push(rep33);
+                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                        let mut first34 =
+                                                                                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                                                                                        for j34 in
+                                                                                                                                                                                                                                                                                            l33_offs[j33]
+                                                                                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                                                                                ..l33_offs
+                                                                                                                                                                                                                                                                                                    [j33 + 1]
+                                                                                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                                            let rep34: u8 = if first34 {
+                                                                                                                                                                                                                                                                                                rep33
+                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                33
+                                                                                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                                                                                            if l34_valid[j34] == 0 {
+                                                                                                                                                                                                                                                                                                def_levels.push(66);
+                                                                                                                                                                                                                                                                                                rep_levels.push(rep34);
+                                                                                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                                                                                l34_offs[j34 + 1]
+                                                                                                                                                                                                                                                                                                    == l34_offs[j34]
+                                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                                                def_levels.push(67);
+                                                                                                                                                                                                                                                                                                rep_levels.push(rep34);
+                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                let mut first35 =
+                                                                                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                                                                                for j35 in
+                                                                                                                                                                                                                                                                                                    l34_offs[j34]
+                                                                                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                                                                                        ..l34_offs
+                                                                                                                                                                                                                                                                                                            [j34 + 1]
+                                                                                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                                                    let rep35: u8 = if first35 {
+                                                                                                                                                                                                                                                                                                        rep34
+                                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                                        34
+                                                                                                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                                                                                                    if l35_valid[j35] == 0 {
+                                                                                                                                                                                                                                                                                                        def_levels.push(68);
+                                                                                                                                                                                                                                                                                                        rep_levels.push(rep35);
+                                                                                                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                                                                                                        l35_offs[j35 + 1]
+                                                                                                                                                                                                                                                                                                            == l35_offs[j35]
+                                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                                        def_levels.push(69);
+                                                                                                                                                                                                                                                                                                        rep_levels.push(rep35);
+                                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                                        let mut first36 =
+                                                                                                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                                                                                                        for j36 in
+                                                                                                                                                                                                                                                                                                            l35_offs[j35]
+                                                                                                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                                                                                                ..l35_offs
+                                                                                                                                                                                                                                                                                                                    [j35 + 1]
+                                                                                                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                                                            let rep36: u8 = if first36 {
+                                                                                                                                                                                                                                                                                                                rep35
+                                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                                35
+                                                                                                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                                                                                                            if l36_valid[j36] == 0 {
+                                                                                                                                                                                                                                                                                                                def_levels.push(70);
+                                                                                                                                                                                                                                                                                                                rep_levels.push(rep36);
+                                                                                                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                                                                                                l36_offs[j36 + 1]
+                                                                                                                                                                                                                                                                                                                    == l36_offs[j36]
+                                                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                                                                def_levels.push(71);
+                                                                                                                                                                                                                                                                                                                rep_levels.push(rep36);
+                                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                                let mut first37 =
+                                                                                                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                                                                                                for j37 in
+                                                                                                                                                                                                                                                                                                                    l36_offs[j36]
+                                                                                                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                                                                                                        ..l36_offs
+                                                                                                                                                                                                                                                                                                                            [j36 + 1]
+                                                                                                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                                                                    let rep37: u8 = if first37 {
+                                                                                                                                                                                                                                                                                                                        rep36
+                                                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                                                        36
+                                                                                                                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                                                                                                                    if l37_valid[j37] == 0 {
+                                                                                                                                                                                                                                                                                                                        def_levels.push(72);
+                                                                                                                                                                                                                                                                                                                        rep_levels.push(rep37);
+                                                                                                                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                                                                                                                        l37_offs[j37 + 1]
+                                                                                                                                                                                                                                                                                                                            == l37_offs[j37]
+                                                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                                                        def_levels.push(73);
+                                                                                                                                                                                                                                                                                                                        rep_levels.push(rep37);
+                                                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                                                        let mut first38 =
+                                                                                                                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                                                                                                                        for j38 in
+                                                                                                                                                                                                                                                                                                                            l37_offs[j37]
+                                                                                                                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                                                                                                                ..l37_offs
+                                                                                                                                                                                                                                                                                                                                    [j37 + 1]
+                                                                                                                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                                                                            let rep38: u8 = if first38 {
+                                                                                                                                                                                                                                                                                                                                rep37
+                                                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                                                37
+                                                                                                                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                                                                                                                            if l38_valid[j38] == 0 {
+                                                                                                                                                                                                                                                                                                                                def_levels.push(74);
+                                                                                                                                                                                                                                                                                                                                rep_levels.push(rep38);
+                                                                                                                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                                                                                                                l38_offs[j38 + 1]
+                                                                                                                                                                                                                                                                                                                                    == l38_offs[j38]
+                                                                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                                                                                def_levels.push(75);
+                                                                                                                                                                                                                                                                                                                                rep_levels.push(rep38);
+                                                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                                                let mut first39 =
+                                                                                                                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                                                                                                                for j39 in
+                                                                                                                                                                                                                                                                                                                                    l38_offs[j38]
+                                                                                                                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                                                                                                                        ..l38_offs
+                                                                                                                                                                                                                                                                                                                                            [j38 + 1]
+                                                                                                                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                                                                                    let rep39: u8 = if first39 {
+                                                                                                                                                                                                                                                                                                                                        rep38
+                                                                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                                                                        38
+                                                                                                                                                                                                                                                                                                                                    };
+                                                                                                                                                                                                                                                                                                                                    if l39_valid[j39] == 0 {
+                                                                                                                                                                                                                                                                                                                                        def_levels.push(76);
+                                                                                                                                                                                                                                                                                                                                        rep_levels.push(rep39);
+                                                                                                                                                                                                                                                                                                                                    } else if
+                                                                                                                                                                                                                                                                                                                                        l39_offs[j39 + 1]
+                                                                                                                                                                                                                                                                                                                                            == l39_offs[j39]
+                                                                                                                                                                                                                                                                                                                                    {
+                                                                                                                                                                                                                                                                                                                                        def_levels.push(77);
+                                                                                                                                                                                                                                                                                                                                        rep_levels.push(rep39);
+                                                                                                                                                                                                                                                                                                                                    } else {
+                                                                                                                                                                                                                                                                                                                                        let mut first40 =
+                                                                                                                                                                                                                                                                                                                                            true;
+                                                                                                                                                                                                                                                                                                                                        for j40 in
+                                                                                                                                                                                                                                                                                                                                            l39_offs[j39]
+                                                                                                                                                                                                                                                                                                                                                as usize
+                                                                                                                                                                                                                                                                                                                                                ..l39_offs
+                                                                                                                                                                                                                                                                                                                                                    [j39 + 1]
+                                                                                                                                                                                                                                                                                                                                                    as usize
+                                                                                                                                                                                                                                                                                                                                        {
+                                                                                                                                                                                                                                                                                                                                            let rep40: u8 = if first40 {
+                                                                                                                                                                                                                                                                                                                                                rep39
+                                                                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                                                                39
+                                                                                                                                                                                                                                                                                                                                            };
+                                                                                                                                                                                                                                                                                                                                            if l40_valid[j40] == 0 {
+                                                                                                                                                                                                                                                                                                                                                def_levels.push(78);
+                                                                                                                                                                                                                                                                                                                                                rep_levels.push(rep40);
+                                                                                                                                                                                                                                                                                                                                            } else if
+                                                                                                                                                                                                                                                                                                                                                l40_offs[j40 + 1]
+                                                                                                                                                                                                                                                                                                                                                    == l40_offs[j40]
+                                                                                                                                                                                                                                                                                                                                            {
+                                                                                                                                                                                                                                                                                                                                                def_levels.push(79);
+                                                                                                                                                                                                                                                                                                                                                rep_levels.push(rep40);
+                                                                                                                                                                                                                                                                                                                                            } else {
+                                                                                                                                                                                                                                                                                                                                                let mut first_elem =
+                                                                                                                                                                                                                                                                                                                                                    true;
+                                                                                                                                                                                                                                                                                                                                                for k40 in
+                                                                                                                                                                                                                                                                                                                                                    l40_offs[j40]
+                                                                                                                                                                                                                                                                                                                                                        as usize
+                                                                                                                                                                                                                                                                                                                                                        ..l40_offs
+                                                                                                                                                                                                                                                                                                                                                            [j40 + 1]
+                                                                                                                                                                                                                                                                                                                                                            as usize
+                                                                                                                                                                                                                                                                                                                                                {
+                                                                                                                                                                                                                                                                                                                                                    def_levels.push(
+                                                                                                                                                                                                                                                                                                                                                        if elem_valid[k40] == 0 {
+                                                                                                                                                                                                                                                                                                                                                            80
+                                                                                                                                                                                                                                                                                                                                                        } else {
+                                                                                                                                                                                                                                                                                                                                                            81
+                                                                                                                                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                                                                                                                                                    );
+                                                                                                                                                                                                                                                                                                                                                    rep_levels.push(
+                                                                                                                                                                                                                                                                                                                                                        if first_elem {
+                                                                                                                                                                                                                                                                                                                                                            rep40
+                                                                                                                                                                                                                                                                                                                                                        } else {
+                                                                                                                                                                                                                                                                                                                                                            40
+                                                                                                                                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                                                                                                                                                    );
+                                                                                                                                                                                                                                                                                                                                                    first_elem = false;
+                                                                                                                                                                                                                                                                                                                                                }
+                                                                                                                    }
+                                                                                                                    first40 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first39 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first38 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first37 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first36 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first35 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first34 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first33 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first32 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first31 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first30 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first29 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first28 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first27 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first26 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first25 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first24 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first23 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first22 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first21 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first20 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first19 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first18 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first17 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first16 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first15 = false;
+                                                                                                                    }
+                                                                                                                    }
+                                                                                                                    first14 = false;
+                                                                                                                }
+                                                                                                                    }
+                                                                                                                    first13 = false;
+                                                                                                                }
+                                                                                                            }
+                                                                                                            first12 = false;
+                                                                                                        }
+                                                                                                    }
+                                                                                                    first11 = false;
+                                                                                                }
+                                                                                            }
+                                                                                            first10 = false;
+                                                                                        }
+                                                                                    }
+                                                                                    first9 = false;
+                                                                                }
+                                                                            }
+                                                                            first8 = false;
+                                                                        }
+                                                                    }
+                                                                    first7 = false;
+                                                                }
+                                                            }
+                                                            first6 = false;
+                                                        }
+                                                    }
+                                                    first5 = false;
+                                                }
+                                            }
+                                            first4 = false;
+                                        }
+                                    }
+                                    first3 = false;
+                                }
+                            }
+                            first2 = false;
+                        }
+                    }
+                }
+                page_nvals[i] = def_levels.len() as i64;
+                let mut quadragintuple_page = pq_levels(&rep_levels, 6);
+                quadragintuple_page.extend_from_slice(&pq_levels(&def_levels, 7));
+                quadragintuple_page.extend_from_slice(data);
+                page = quadragintuple_page;
+            }
             58 => {
                 // LIST x39 <element>: datas = flattened present
                 // innermost PLAIN elements; offsets_list =
@@ -52134,6 +53585,8 @@ fn write_parquet_rust<'py>(
                   77
               } else if tk == 58 {
                   79
+              } else if tk == 59 {
+                  81
               } else {
                   1
               })
@@ -66757,6 +68210,720 @@ fn write_parquet_rust<'py>(
             }
             w.end();
             leaf_cursor += 1;
+        } else if kinds[leaf_cursor] == 59 {
+            let i59v = leaf_cursor;
+            let elem_kind59 = auxs[i59v] & 0xff;
+            let elem_ptype59: i32 = match elem_kind59 {
+                0 => 0,
+                1 => 2,
+                2 => 5,
+                4 => 1,
+                6 => 4,
+                7 => 1,
+                _ => 6,
+            };
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, names[top_i].as_bytes());
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(1, elem_ptype59);
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            if elem_kind59 == 7 {
+                w.field(10, 12);
+                w.begin();
+                w.field(11, 12);
+                w.begin();
+                w.end();
+                w.end();
+            } else if elem_kind59 == 3 {
+                w.f_i32(6, 0);
+                w.field(10, 12);
+                w.begin();
+                w.field(1, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
+            w.end();
+            leaf_cursor += 1;
         } else {
             pq_write_leaf_schema(
                 &mut w,
@@ -66778,7 +68945,7 @@ fn write_parquet_rust<'py>(
         w.f_i64(2, chunks[i].2);
         w.field(3, 12); // meta_data
         w.begin();
-        if kinds[i] == 12 || kinds[i] == 20 || kinds[i] == 22 || kinds[i] == 23 || kinds[i] == 24 || kinds[i] == 25 || kinds[i] == 26 || kinds[i] == 27 || kinds[i] == 28 || kinds[i] == 29 || kinds[i] == 30 || kinds[i] == 31 || kinds[i] == 32 || kinds[i] == 33 || kinds[i] == 34 || kinds[i] == 35 || kinds[i] == 36 || kinds[i] == 37 || kinds[i] == 38 || kinds[i] == 39 || kinds[i] == 40 || kinds[i] == 41 || kinds[i] == 42 || kinds[i] == 43 || kinds[i] == 44 || kinds[i] == 45 || kinds[i] == 46 || kinds[i] == 47 || kinds[i] == 48 || kinds[i] == 49 || kinds[i] == 50 || kinds[i] == 51 || kinds[i] == 52 || kinds[i] == 53 || kinds[i] == 54 || kinds[i] == 55 || kinds[i] == 56 || kinds[i] == 57 || kinds[i] == 58 {
+        if kinds[i] == 12 || kinds[i] == 20 || kinds[i] == 22 || kinds[i] == 23 || kinds[i] == 24 || kinds[i] == 25 || kinds[i] == 26 || kinds[i] == 27 || kinds[i] == 28 || kinds[i] == 29 || kinds[i] == 30 || kinds[i] == 31 || kinds[i] == 32 || kinds[i] == 33 || kinds[i] == 34 || kinds[i] == 35 || kinds[i] == 36 || kinds[i] == 37 || kinds[i] == 38 || kinds[i] == 39 || kinds[i] == 40 || kinds[i] == 41 || kinds[i] == 42 || kinds[i] == 43 || kinds[i] == 44 || kinds[i] == 45 || kinds[i] == 46 || kinds[i] == 47 || kinds[i] == 48 || kinds[i] == 49 || kinds[i] == 50 || kinds[i] == 51 || kinds[i] == 52 || kinds[i] == 53 || kinds[i] == 54 || kinds[i] == 55 || kinds[i] == 56 || kinds[i] == 57 || kinds[i] == 58 || kinds[i] == 59 {
             let elem_ptype: i32 = match auxs[i] & 0xff {
                 0 => 0,
                 1 => 2,
@@ -68401,6 +70568,89 @@ fn write_parquet_rust<'py>(
         } else if kinds[i] == 58 {
             w.f_list(3, 8, 79);
             w.e_str(names[leaf_top[i]].as_bytes());
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+        } else if kinds[i] == 59 {
+            w.f_list(3, 8, 81);
+            w.e_str(names[leaf_top[i]].as_bytes());
+            w.e_str(b"list");
+            w.e_str(b"element");
             w.e_str(b"list");
             w.e_str(b"element");
             w.e_str(b"list");
