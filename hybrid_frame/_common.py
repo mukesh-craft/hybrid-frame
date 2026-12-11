@@ -110,6 +110,19 @@ def _warn_if_oom_risk(estimated_gb: float) -> None:
             f"{avail:.1f} GB. Pass force=True to bypass."
         )
     if estimated_gb > avail * 0.6:
+        try:
+            import warnings as _w
+
+            _w.warn(
+                f"Large materialisation ahead: ~{estimated_gb:.1f} GB "
+                f"estimated of {avail:.1f} GB available RAM. "
+                "Pass force=True to bypass the OOM guard, or use "
+                "fetch_chunked for streaming.",
+                UserWarning,
+                stacklevel=3,
+            )
+        except Exception:
+            pass
         logger.warning(
             "Large materialisation: ~%.1f GB of %.1f GB available. "
             "System may slow down.",

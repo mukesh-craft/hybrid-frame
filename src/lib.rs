@@ -12932,16 +12932,17 @@ fn tokenize_filter(cond: &str) -> PRes<Vec<Tok>> {
             pos = i;
             continue;
         }
-        if c == '"' {
+        if c == '"' || c == '`' {
+            let qc = b[pos];
             let mut i = pos + 1;
             let mut out = String::new();
             loop {
                 if i >= n {
                     return Err(ParseFail);
                 }
-                if b[i] == b'"' {
-                    if i + 1 < n && b[i + 1] == b'"' {
-                        out.push('"');
+                if b[i] == qc {
+                    if i + 1 < n && b[i + 1] == qc {
+                        out.push(qc as char);
                         i += 2;
                     } else {
                         i += 1;

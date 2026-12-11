@@ -114,9 +114,16 @@ def test_pct_change_warning_parity(tmp_path):
             make().pct_change()
             return [x for x in w if "pct_change" in str(x.message)]
 
-    assert len(count_warnings(lambda: HybridFrame.from_pandas(df_nan.copy()))) == 1
-    assert len(count_warnings(lambda: HybridFrame.from_parquet(p))) == 1
+    # HF never leaks pandas' pct_change FutureWarning (any route),
+    # while values keep pandas' pad-fill semantics.
+    assert len(count_warnings(lambda: HybridFrame.from_pandas(df_nan.copy()))) == 0
+    assert len(count_warnings(lambda: HybridFrame.from_parquet(p))) == 0
     assert len(count_warnings(lambda: HybridFrame.from_pandas(df_ok.copy()))) == 0
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        expected = df_nan.pct_change()["a"].tolist()
+    got = HybridFrame.from_pandas(df_nan.copy()).pct_change().to_pandas(copy=False)
+    assert np.allclose(got["a"].to_numpy(dtype=float), np.array(expected, dtype=float), equal_nan=True)
 
 
 def test_copy_false_mutation_does_not_alias_caller():
@@ -234,3 +241,56 @@ def test_xr_flat_indices_kernel():
     assert flat.tolist() == [0, 3, 2]
     with pytest.raises(ValueError):
         _core.xr_flat_indices(codes, [2, 2], 2)
+
+
+def test_merge_int_key_stays_int_plain_numpy():
+    # L5: plain-numeric native join must not promote a complete int
+    # key to float64 on right/outer merges.
+    rng = np.random.default_rng(0)
+    n = 20_000
+    left = pd.DataFrame(
+        {"k": rng.integers(0, 10_000, n), "a": rng.standard_normal(n)}
+    )
+    right = pd.DataFrame(
+        {"k": np.arange(5_000, 15_000), "b": rng.standard_normal(10_000)}
+    )
+    for how in ("right", "outer", "inner", "left"):
+        got = (
+            HybridFrame.from_pandas(left.copy(), copy=False)
+            .merge(HybridFrame.from_pandas(right.copy(), copy=False), on="k", how=how)
+            .to_pandas(copy=False)
+        )
+        assert got["k"].dtype.kind in "iu", (how, got["k"].dtype)
+        exp = left.merge(right, on="k", how=how)
+        assert len(got) == len(exp)
+
+
+def test_groupby_numeric_only_kwarg():
+    df = pd.DataFrame(
+        {"g": ["x", "x", "y"], "v": [1.0, 2.0, 3.0], "s": ["a", "b", "c"]}
+    )
+    got = (
+        HybridFrame.from_pandas(df.copy(), copy=False)
+        .groupby("g")
+        .mean(numeric_only=True)
+        .to_pandas(copy=False)
+    )
+    assert got["v_mean"].tolist() == [1.5, 3.0]
+    # numeric_only=False aggregates strings too -> pandas TypeError parity
+    with pytest.raises(TypeError):
+        HybridFrame.from_pandas(df.copy(), copy=False).groupby("g").mean(
+            numeric_only=False
+        )
+    with pytest.raises(TypeError, match="unexpected keyword"):
+        HybridFrame.from_pandas(df.copy(), copy=False).groupby("g").mean(bogus=True)
+
+
+def test_filter_backtick_quoted_identifier():
+    df = pd.DataFrame({'we"ird': [1, 2, 3], "a": [5, 6, 7]})
+    for expr in ('"we""ird" > 1', '`we"ird` > 1'):
+        out = (
+            HybridFrame.from_pandas(df.copy(), copy=False)
+            .filter(expr)
+            .to_pandas(copy=False)
+        )
+        assert out["a"].tolist() == [6, 7]

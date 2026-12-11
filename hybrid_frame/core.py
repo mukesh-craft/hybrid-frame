@@ -262,7 +262,7 @@ class _FilterParseFail(Exception):
 
 
 _FILTER_TOKEN_RE = re.compile(
-    r"""\s*(?:(?P<str>'(?:[^']|'')*')|(?P<qident>"(?:[^"]|"")*")|(?P<number>\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(?P<op><=|>=|<>|!=|=|<|>)|(?P<lp>\()|(?P<rp>\))|(?P<comma>,)|(?P<minus>-)|(?P<plus>\+)|(?P<star>\*)|(?P<slash>/)|(?P<ident>[A-Za-z_][A-Za-z0-9_]*))"""
+    r"""\s*(?:(?P<str>'(?:[^']|'')*')|(?P<qident>"(?:[^"]|"")*"|`(?:[^`]|``)*`)|(?P<number>\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(?P<op><=|>=|<>|!=|=|<|>)|(?P<lp>\()|(?P<rp>\))|(?P<comma>,)|(?P<minus>-)|(?P<plus>\+)|(?P<star>\*)|(?P<slash>/)|(?P<ident>[A-Za-z_][A-Za-z0-9_]*))"""
 )
 
 _FILTER_KEYWORDS = {"AND", "OR", "NOT", "IN", "IS", "BETWEEN"}
@@ -284,7 +284,10 @@ def _tokenize_filter(cond: str):
         if kind == "str":
             toks.append(("LIT", text[1:-1].replace("''", "'")))
         elif kind == "qident":
-            toks.append(("COL", text[1:-1].replace('""', '"')))
+            if text.startswith("`"):
+                toks.append(("COL", text[1:-1].replace("``", "`")))
+            else:
+                toks.append(("COL", text[1:-1].replace('""', '"')))
         elif kind == "number":
             toks.append(("LIT", float(text) if ("." in text or "e" in text.lower()) else int(text)))
         elif kind == "ident":
@@ -1368,7 +1371,17 @@ class _HybridGroupBy:
         self._hf = hf
         self._by = [by] if isinstance(by, str) else list(by)
 
-    def agg(self, func_or_dict):
+    def agg(self, func_or_dict, numeric_only=None):
+        if numeric_only is False and isinstance(func_or_dict, str):
+            # pandas route: aggregates non-numeric columns too (and
+            # raises pandas' TypeError for string columns, as pandas).
+            hf = self._hf.copy()
+            hf._to_pandas()
+            _fn = {"avg": "mean"}.get(str(func_or_dict).lower(), str(func_or_dict).lower())
+            _res = hf._df.groupby(self._by, dropna=False).agg(
+                _fn, numeric_only=False
+            )
+            return HybridFrame.from_pandas(_res.reset_index(), copy=False)
         hf = self._hf.copy()
         if callable(func_or_dict):
             hf._to_pandas()
@@ -1387,32 +1400,52 @@ class _HybridGroupBy:
 
     aggregate = agg
 
-    def _shortcut(self, func):
-        return self.agg(func)
+    def _shortcut(self, func, numeric_only=None, **kwargs):
+        if kwargs:
+            raise TypeError(
+                f"{func}() got an unexpected keyword argument "
+                f"{next(iter(kwargs))!r}"
+            )
+        return self.agg(func, numeric_only=numeric_only)
 
-    def sum(self):
-        return self._shortcut("sum")
+    def sum(self, numeric_only=None, **kwargs):
+        return self._shortcut("sum", numeric_only=numeric_only, **kwargs)
 
-    def mean(self):
-        return self._shortcut("mean")
+    def mean(self, numeric_only=None, **kwargs):
+        return self._shortcut("mean", numeric_only=numeric_only, **kwargs)
 
-    def min(self):
+    def min(self, **kwargs):
+        if kwargs:
+            raise TypeError(
+                f"min() got an unexpected keyword argument "
+                f"{next(iter(kwargs))!r}"
+            )
         return self._shortcut("min")
 
-    def max(self):
+    def max(self, **kwargs):
+        if kwargs:
+            raise TypeError(
+                f"max() got an unexpected keyword argument "
+                f"{next(iter(kwargs))!r}"
+            )
         return self._shortcut("max")
 
-    def count(self):
+    def count(self, **kwargs):
+        if kwargs:
+            raise TypeError(
+                f"count() got an unexpected keyword argument "
+                f"{next(iter(kwargs))!r}"
+            )
         return self._shortcut("count")
 
-    def std(self):
-        return self._shortcut("std")
+    def std(self, numeric_only=None, **kwargs):
+        return self._shortcut("std", numeric_only=numeric_only, **kwargs)
 
-    def var(self):
-        return self._shortcut("var")
+    def var(self, numeric_only=None, **kwargs):
+        return self._shortcut("var", numeric_only=numeric_only, **kwargs)
 
-    def median(self):
-        return self._shortcut("median")
+    def median(self, numeric_only=None, **kwargs):
+        return self._shortcut("median", numeric_only=numeric_only, **kwargs)
 
 
 # ===================================================================
@@ -4080,11 +4113,28 @@ class HybridFrame:
                         _right_taken[_col].to_numpy(copy=False),
                         allow_duplicates=True,
                     )
+                _key_dtypes = { _k: self._df[_k].dtype for _k in keys }
                 if bool((fact_idx < 0).any()):
                     for _k in keys:
                         _left_taken[_k] = _left_taken[_k].where(
                             fact_idx >= 0, _right_taken[_k]
                         )
+                    # Coalesced int keys stay int64 in pandas when the
+                    # result is complete (no nulls); the float fill used
+                    # for unmatched rows must not stick when filled.
+                    for _k in keys:
+                        _od = _key_dtypes[_k]
+                        if isinstance(_od, np.dtype) and _od.kind in "iu":
+                            _kv = _left_taken[_k]
+                            if _kv.dtype.kind == "f" and not bool(_kv.isna().any()):
+                                _back = _kv.astype(_od)
+                                if bool(
+                                    (
+                                        _back.to_numpy(dtype=np.float64)
+                                        == _kv.to_numpy(dtype=np.float64)
+                                    ).all()
+                                ):
+                                    _left_taken[_k] = _back
                 self._df = _left_taken
                 joined = self._df
             else:
@@ -6917,31 +6967,12 @@ class HybridFrame:
         self._to_pandas()
         num_cols = self._get_numeric_columns()
         if num_cols:
-            # Emit pandas' deprecation warning exactly when pandas would
-            # (a non-leading NA in numeric data), from every route, and
-            # suppress the fallback's own copy to avoid double/emitted-
-            # only-on-some-paths warnings.
+            # HF's pct_change keeps pandas' current pad-fill values but
+            # never leaks pandas' deprecation FutureWarning (the Rust
+            # kernel has no warning; the pandas fallback's is suppressed
+            # below). Warnings-as-errors users stay safe.
             import warnings as _warnings_pc
 
-            _would_warn = False
-            for _c in num_cols:
-                _mask = np.asarray(self._df[_c].isna())
-                if len(_mask) == 0 or bool(_mask.all()):
-                    continue
-                _first = int(np.argmax(~_mask))
-                if bool(_mask[_first:].any()):
-                    _would_warn = True
-                    break
-            if _would_warn:
-                _warnings_pc.warn(
-                    "The default fill_method='pad' in DataFrame.pct_change "
-                    "is deprecated and will be removed in a future version. "
-                    "Either fill in any non-leading NA values prior to "
-                    "calling pct_change or specify 'fill_method=None' to "
-                    "not fill NA values.",
-                    FutureWarning,
-                    stacklevel=2,
-                )
             _handled = self._try_parallel_columnar(
                 10, num_cols,
                 params={c: (float(periods), float("nan")) for c in num_cols},
