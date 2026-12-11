@@ -9419,7 +9419,43 @@ class HybridFrame:
         result.index = _ridx
         return HybridFrame.from_pandas(result, copy=False)
 
-    def _resample_agg(self, rule, on, agg_name, **kwargs) -> "HybridFrame":
+    def _resample_agg_level(self, rule, on, agg_name, level, kwargs) -> "HybridFrame":
+        # pandas resample(level=...) bins by that index level alone,
+        # aggregating across any other levels; the result index is
+        # the level's DatetimeIndex. Invalid levels delegate to the
+        # pandas constructor so its errors propagate verbatim.
+        if on is not None:
+            raise ValueError("The Grouper cannot specify both a key and a level!")
+        self._to_pandas()
+        _idx = self._df.index
+        if isinstance(level, str):
+            if level not in _idx.names:
+                self._df.resample(rule, level=level)
+            _pos = _idx.names.index(level)
+        elif isinstance(level, (int, np.integer)) and not isinstance(level, bool):
+            _pos = int(level)
+            if _pos < 0:
+                _pos += _idx.nlevels
+            if _pos < 0 or _pos >= _idx.nlevels:
+                self._df.resample(rule, level=level)
+        else:
+            self._df.resample(rule, level=level)
+            raise HybridFrameError("resample level must be a label or int")
+        _level_vals = _idx.get_level_values(_pos)
+        if getattr(_level_vals.dtype, "kind", None) not in "MPm":
+            self._df.resample(rule, level=level)
+            raise HybridFrameError(
+                "resample level must be a DatetimeIndex-like level"
+            )
+        _sub = self._df.copy()
+        _sub.index = _level_vals
+        return HybridFrame.from_pandas(_sub, copy=False)._resample_agg(
+            rule, None, agg_name, **kwargs
+        )
+
+    def _resample_agg(self, rule, on=None, agg_name="mean", level=None, **kwargs) -> "HybridFrame":
+        if level is not None:
+            return self._resample_agg_level(rule, on, agg_name, level, kwargs)
         if agg_name in ("mean", "sum", "std", "min", "max", "count", "median", "first", "last") and set(kwargs) <= {"label", "closed", "origin", "offset"}:
             _native = self._try_native_resample(
                 rule, on, agg_name,
@@ -24371,13 +24407,12 @@ class _Resampler:
     _AGGS = ("mean", "sum", "std", "min", "max", "count", "median", "first", "last")
 
     def __init__(self, hf, rule, on=None, level=None, **kwargs):
-        if level is not None:
-            raise HybridFrameError(
-                "resample(level=...) unsupported; use on= or a DatetimeIndex"
-            )
+        if level is not None and on is not None:
+            raise ValueError("The Grouper cannot specify both a key and a level!")
         self._hf = hf
         self._rule = rule
         self._on = on
+        self._level = level
         self._kwargs = kwargs
 
     def __repr__(self):
@@ -24385,7 +24420,7 @@ class _Resampler:
 
     def _apply(self, name):
         return getattr(self._hf, "resample_" + name)(
-            self._rule, on=self._on, **self._kwargs
+            self._rule, on=self._on, level=self._level, **self._kwargs
         )
 
     def mean(self):

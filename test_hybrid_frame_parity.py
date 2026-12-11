@@ -2040,3 +2040,70 @@ def test_merge_outer_masked_int_keys_and_dtype_promotion():
         HybridFrame.from_pandas(r4.copy()), on="k", how="outer"
     ).to_pandas(copy=False)
     pd.testing.assert_frame_equal(got, l4.merge(r4, on="k", how="outer"))
+
+
+def test_resample_level_multiindex():
+    df = pd.DataFrame(
+        {"v": [1.0, 2.0, 3.0, 4.0]},
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("b", pd.Timestamp("2024-01-02")),
+                ("a", pd.Timestamp("2024-01-01")),
+                ("b", pd.Timestamp("2024-01-01")),
+                ("a", pd.Timestamp("2024-01-03")),
+            ],
+            names=["g", "ts"],
+        ),
+    )
+    # pandas resample(level=...) aggregates across the other levels;
+    # the result index is the datetime level alone.
+    got = HybridFrame.from_pandas(df.copy()).resample("D", level="ts").sum()
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df.resample("D", level="ts").sum()
+    )
+    got = HybridFrame.from_pandas(df.copy()).resample_mean("ME", level=1)
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df.resample("ME", level=1).mean()
+    )
+    got = HybridFrame.from_pandas(df.copy()).resample_count("D", level="ts")
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df.resample("D", level="ts").count()
+    )
+    # Datetime level first, negative int level, NaN group key.
+    df_first = pd.DataFrame(
+        {"v": [1.0, 2.0, 3.0]},
+        index=pd.MultiIndex.from_tuples(
+            [
+                (pd.Timestamp("2024-01-01"), "a"),
+                (pd.Timestamp("2024-01-01"), "b"),
+                (pd.Timestamp("2024-01-02"), "a"),
+            ],
+            names=["ts", "g"],
+        ),
+    )
+    got = HybridFrame.from_pandas(df_first.copy()).resample_mean("D", level=-2)
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df_first.resample("D", level=-2).mean()
+    )
+    df_nan = pd.DataFrame(
+        {"v": [1.0, 2.0, 3.0]},
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("a", pd.Timestamp("2024-01-01")),
+                (None, pd.Timestamp("2024-01-01")),
+                ("a", pd.Timestamp("2024-01-02")),
+            ],
+            names=["g", "ts"],
+        ),
+    )
+    got = HybridFrame.from_pandas(df_nan.copy()).resample_mean("D", level="ts")
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df_nan.resample("D", level="ts").mean()
+    )
+    # Error parity with pandas.
+    with pytest.raises(KeyError):
+        HybridFrame.from_pandas(df.copy()).resample("D", level="nope").sum()
+    with pytest.raises(ValueError):
+        HybridFrame.from_pandas(df.copy()).resample("D", on="v", level="ts")
+    with pytest.raises(TypeError):
+        HybridFrame.from_pandas(df.copy()).resample("D", level="g").sum()
