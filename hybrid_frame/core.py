@@ -1566,8 +1566,11 @@ class HybridFrame:
     _PARALLEL_GROUPBY_MIN_ROWS: int = _env_int(
         "HYBRIDFRAME_PARALLEL_GROUPBY_MIN_ROWS", 250_000
     )
+    # Measured crossover (2-col numeric, copies included both sides):
+    # kernel loses at 50k elements (0.45 vs 0.32 ms), wins at 100k
+    # (0.53 vs 0.62 ms) and increasingly beyond.
     _PARALLEL_SCAN_MIN_ELEMENTS: int = _env_int(
-        "HYBRIDFRAME_PARALLEL_SCAN_MIN_ELEMENTS", 50_000
+        "HYBRIDFRAME_PARALLEL_SCAN_MIN_ELEMENTS", 100_000
     )
     # Out-of-core external sort: rows above this threshold spill to
     # temp-file runs instead of an in-memory argsort.
@@ -15797,14 +15800,23 @@ class HybridFrame:
                         ):
                             _is_struct_rpq = True
                         elif _dt.kind == "O":
-                            _vals_tmp_rpq = _s.tolist()
-                            _nonnull_tmp_rpq = [
-                                _v
-                                for _v, _ok in zip(_vals_tmp_rpq, _valid_rpq)
-                                if _ok
-                            ]
-                            if _nonnull_tmp_rpq and all(
-                                isinstance(_v, dict) for _v in _nonnull_tmp_rpq
+                            # Sample only: a full tolist() per object
+                            # column dominates Parquet prep at scale.
+                            # Misdetection is safe (struct branch gates
+                            # fail -> delegate).
+                            _sample_tmp_rpq = []
+                            for _v_tmp_rpq in _s:
+                                if (
+                                    _v_tmp_rpq is not None
+                                    and _v_tmp_rpq is not pd.NA
+                                    and _v_tmp_rpq is not pd.NaT
+                                ):
+                                    _sample_tmp_rpq.append(_v_tmp_rpq)
+                                    if len(_sample_tmp_rpq) >= 16:
+                                        break
+                            if _sample_tmp_rpq and all(
+                                isinstance(_v, dict)
+                                for _v in _sample_tmp_rpq
                             ):
                                 _is_struct_rpq = True
                     if _is_struct_rpq:
@@ -16561,10 +16573,36 @@ class HybridFrame:
                         from datetime import datetime as _datetime_cls_rpq
                         from decimal import Decimal as _Decimal_rpq
 
-                        _vals_list_rpq = _s.tolist()
-                        _nonnull_rpq = [
-                            _v for _v, _ok in zip(_vals_list_rpq, _valid_rpq) if _ok
-                        ]
+                        _sample_rpq = []
+                        for _v_smp_rpq in _s:
+                            if (
+                                _v_smp_rpq is not None
+                                and _v_smp_rpq is not pd.NA
+                                and _v_smp_rpq is not pd.NaT
+                                and not (
+                                    isinstance(_v_smp_rpq, float)
+                                    and np.isnan(_v_smp_rpq)
+                                )
+                            ):
+                                _sample_rpq.append(_v_smp_rpq)
+                                if len(_sample_rpq) >= 16:
+                                    break
+                        if _sample_rpq and all(
+                            isinstance(_v, str) for _v in _sample_rpq
+                        ):
+                            # Plain strings: branch conditions below all
+                            # fail on the sample and the string path
+                            # works from the Series directly — skip the
+                            # full tolist() (dominant prep cost at 1M).
+                            _nonnull_rpq = _sample_rpq
+                            _vals_list_rpq = _sample_rpq
+                        else:
+                            _vals_list_rpq = _s.tolist()
+                            _nonnull_rpq = [
+                                _v
+                                for _v, _ok in zip(_vals_list_rpq, _valid_rpq)
+                                if _ok
+                            ]
                         _is_nested_rpq = (
                             bool(_nonnull_rpq)
                             and all(

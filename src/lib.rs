@@ -21414,8 +21414,42 @@ fn pq_gzip_store(data: &[u8]) -> Vec<u8> {
 }
 
 /// Snappy stream of literal runs only (valid snappy, no copies).
-fn pq_snappy_literal(data: &[u8]) -> Vec<u8> {
-    let mut out: Vec<u8> = Vec::with_capacity(data.len() + 16);
+fn pq_snappy_literal(out: &mut Vec<u8>, lit: &[u8]) {
+    let len = lit.len();
+    if len <= 60 {
+        out.push(((len - 1) as u8) << 2);
+    } else if len <= 256 {
+        out.push(60 << 2);
+        out.push((len - 1) as u8);
+    } else if len <= 65536 {
+        out.push(61 << 2);
+        out.extend_from_slice(&((len - 1) as u16).to_le_bytes());
+    } else {
+        out.push(62 << 2);
+        out.extend_from_slice(&((len - 1) as u32).to_le_bytes()[..3]);
+    }
+    out.extend_from_slice(lit);
+}
+
+fn pq_snappy_copy(out: &mut Vec<u8>, offset: usize, mut len: usize) {
+    while len > 0 {
+        if offset < 2048 && (4..=11).contains(&len) {
+            out.push((((offset >> 8) as u8) << 5) | (((len - 4) as u8) << 2) | 1);
+            out.push((offset & 0xff) as u8);
+            return;
+        }
+        let chunk = len.min(64);
+        out.push((((chunk - 1) as u8) << 2) | 2);
+        out.extend_from_slice(&(offset as u16).to_le_bytes());
+        len -= chunk;
+    }
+}
+
+/// Snappy block compression with hash-table match search (greedy).
+/// Output format is standard Snappy framing (varint length + blocks),
+/// identical container to the previous literal-only encoder.
+fn pq_snappy_compress(data: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::with_capacity(data.len() / 2 + 16);
     let mut v = data.len() as u64;
     loop {
         let b = (v & 0x7f) as u8;
@@ -21426,25 +21460,75 @@ fn pq_snappy_literal(data: &[u8]) -> Vec<u8> {
         }
         out.push(b | 0x80);
     }
-    for chunk in data.chunks(65536) {
-        let len = chunk.len();
-        if len <= 60 {
-            out.push(((len - 1) as u8) << 2);
-        } else if len <= 256 {
-            out.push(60 << 2);
-            out.push((len - 1) as u8);
-        } else {
-            out.push(61 << 2);
-            out.extend_from_slice(&((len - 1) as u16).to_le_bytes());
+    for block in data.chunks(65536) {
+        let blen = block.len();
+        if blen < 4 {
+            pq_snappy_literal(&mut out, block);
+            continue;
         }
-        out.extend_from_slice(chunk);
+        let mut table_size: usize = 256;
+        while table_size < 16384 && table_size < blen {
+            table_size <<= 1;
+        }
+        let shift = 32 - table_size.trailing_zeros();
+        let mut table: Vec<u32> = vec![u32::MAX; table_size];
+        let load32 = |i: usize| -> u32 {
+            u32::from_le_bytes(block[i..i + 4].try_into().unwrap())
+        };
+        let hash = |x: u32| -> usize {
+            (x.wrapping_mul(0x1e35a7bd) >> shift) as usize
+        };
+        let mut anchor = 0usize;
+        let mut pos = 0usize;
+        let mut misses = 0usize;
+        while pos + 4 <= blen {
+            let cur = load32(pos);
+            let h = hash(cur);
+            let cand = table[h] as usize;
+            table[h] = pos as u32;
+            if cand != u32::MAX as usize && cand < pos && load32(cand) == cur {
+                let mut mlen = 4usize;
+                while pos + mlen + 8 <= blen {
+                    let a = u64::from_le_bytes(
+                        block[cand + mlen..cand + mlen + 8].try_into().unwrap(),
+                    );
+                    let b = u64::from_le_bytes(
+                        block[pos + mlen..pos + mlen + 8].try_into().unwrap(),
+                    );
+                    let diff = a ^ b;
+                    if diff == 0 {
+                        mlen += 8;
+                    } else {
+                        mlen += (diff.trailing_zeros() / 8) as usize;
+                        break;
+                    }
+                }
+                while pos + mlen < blen && block[cand + mlen] == block[pos + mlen] {
+                    mlen += 1;
+                }
+                if pos > anchor {
+                    pq_snappy_literal(&mut out, &block[anchor..pos]);
+                }
+                pq_snappy_copy(&mut out, pos - cand, mlen);
+                pos += mlen;
+                anchor = pos;
+                misses = 0;
+                continue;
+            }
+            misses += 1;
+            pos += (misses >> 6) + 1;
+        }
+        if anchor < blen {
+            pq_snappy_literal(&mut out, &block[anchor..blen]);
+        }
     }
     out
 }
 
+
 fn pq_compress(codec: i64, data: &[u8]) -> Result<Vec<u8>, String> {
     match codec {
-        1 => Ok(pq_snappy_literal(data)), // SNAPPY
+        1 => Ok(pq_snappy_compress(data)), // SNAPPY
         2 => Ok(pq_gzip_store(data)),     // GZIP
         4 => {
             // BROTLI (pure-Rust crate, quality 5 / lgwin 22)
