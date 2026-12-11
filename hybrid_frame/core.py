@@ -1585,6 +1585,11 @@ class HybridFrame:
 
     @classmethod
     def set_max_memory_gb(cls, limit: float) -> None:
+        """Set the DuckDB memory limit / chunked-materialization
+        threshold in GB (0 = unlimited chunking threshold, the
+        default). Independent of this, the OOM guard still estimates
+        relation size on materialization and refuses/warns when the
+        estimate approaches available RAM."""
         try:
             _limit = float(limit)
         except (TypeError, ValueError) as e:
@@ -2443,8 +2448,19 @@ class HybridFrame:
     # ------------------------------------------------------------------
     # DuckDB-engine methods  (lazy / out-of-core, using native relation API)
     # ------------------------------------------------------------------
-    def filter(self, condition: Union[str, List[str]]) -> "HybridFrame":
+    def filter(
+        self, condition: Union[str, List[str]], strict: bool = False
+    ) -> "HybridFrame":
         """Filter rows by a SQL condition.
+
+        With ``strict=True`` the condition must parse under the
+        restricted AST grammar (comparisons, IS NULL, IN, BETWEEN,
+        AND/OR/NOT over columns and literals — no subqueries, no
+        arbitrary SQL) and is evaluated locally; anything outside the
+        grammar raises HybridFrameError instead of reaching DuckDB.
+        Use strict mode whenever the condition may be influenced by
+        untrusted input. Strict evaluation materializes the frame
+        to pandas first (local AST evaluation).
 
         When *condition* is a list of strings they are joined with `` AND ``.
         The condition is evaluated by DuckDB as a SQL expression — only
@@ -2462,6 +2478,25 @@ class HybridFrame:
             raise HybridFrameError("filter condition must not be None")
         if isinstance(condition, list):
             condition = " AND ".join(condition)
+        if strict:
+            if not isinstance(condition, str):
+                raise HybridFrameError("strict filter requires a string condition")
+            _ast = _parse_sql_filter(condition)
+            if _ast is None:
+                raise HybridFrameError(
+                    "filter condition outside strict grammar "
+                    "(subqueries/arbitrary SQL are not allowed in strict mode)"
+                )
+            if getattr(self, "_pending_ops", None) is not None:
+                self._flush_pending_ops()
+            self._to_pandas()
+            _mask = _eval_sql_filter(_ast, self._df)
+            if _mask is None:
+                raise HybridFrameError(
+                    "strict filter evaluation unsupported for this condition"
+                )
+            self._df = self._df[_mask]
+            return self
         if (
             HAS_RUST
             and self._engine is Engine.PANDAS_DATAFRAME

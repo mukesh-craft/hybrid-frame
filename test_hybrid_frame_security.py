@@ -85,3 +85,19 @@ def test_input_validation_none():
         HybridFrame.from_pandas(None)
     with pytest.raises(HybridFrameError):
         HybridFrame.from_pandas(pd.DataFrame({"a": [1]})).filter(None)
+
+
+def test_filter_strict_mode_rejects_sql_surface():
+    df = pd.DataFrame({"a": [1, 2, 3], "b": [10, 20, 30]})
+    out = HybridFrame.from_pandas(df.copy()).filter("a > 1", strict=True)
+    assert out.to_pandas(copy=False)["a"].tolist() == [2, 3]
+    out = HybridFrame.from_pandas(df.copy()).filter("b IN (10, 30)", strict=True)
+    assert out.to_pandas(copy=False)["a"].tolist() == [1, 3]
+    for expr in [
+        "(a > 1) OR (SELECT 1)=1",
+        "a IN (SELECT a FROM t)",
+        "a > 1; DROP TABLE t",
+        "a > 1 UNION SELECT 1",
+    ]:
+        with pytest.raises(HybridFrameError):
+            HybridFrame.from_pandas(df.copy()).filter(expr, strict=True)
