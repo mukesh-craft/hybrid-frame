@@ -13050,6 +13050,7 @@ class HybridFrame:
                     _pie_cols = list(_sel)
                 if not _pie_cols:
                     return None
+                from pandas.core.dtypes.base import ExtensionDtype as _ExtDtype_pc
                 for _pc in _pie_cols:
                     if _pc not in _df.columns:
                         return None
@@ -13057,7 +13058,7 @@ class HybridFrame:
                     if not (
                         isinstance(_dt_pc, np.dtype) and _dt_pc.kind in "iufb"
                     ) and not (
-                        isinstance(_dt_pc, pd.ExtensionDtype)
+                        isinstance(_dt_pc, _ExtDtype_pc)
                         and _dt_pc.kind in "iufb"
                     ):
                         return None
@@ -15215,96 +15216,374 @@ class HybridFrame:
             try:
                 _schema_rpq = kwargs.get("schema", None)
                 if _schema_rpq is not None:
-                    if not isinstance(_schema_rpq, pa.Schema):
-                        raise ValueError("schema kwarg gate")
-                    if list(_schema_rpq.names) != list(_df.columns):
-                        raise ValueError("schema names gate")
-                    for _f_rpq in _schema_rpq:
-                        _dt0_rpq = _df[_f_rpq.name].dtype
-                        _ft_rpq = _f_rpq.type
-                        _ok_rpq = False
-                        if pa.types.is_int64(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "i" and getattr(
-                                _dt0_rpq, "itemsize", 8
-                            ) == 8
-                        elif pa.types.is_int32(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "i" and getattr(
-                                _dt0_rpq, "itemsize", None
-                            ) == 4
-                        elif pa.types.is_uint32(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "u" and getattr(
-                                _dt0_rpq, "itemsize", None
-                            ) == 4
-                        elif pa.types.is_float64(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "f" and getattr(
-                                _dt0_rpq, "itemsize", 8
-                            ) == 8
-                        elif pa.types.is_float32(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "f" and getattr(
-                                _dt0_rpq, "itemsize", None
-                            ) == 4
-                        elif pa.types.is_boolean(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "b"
-                        elif pa.types.is_string(_ft_rpq) or pa.types.is_large_string(
-                            _ft_rpq
-                        ):
-                            _ok_rpq = _dt0_rpq.kind == "O"
-                        elif pa.types.is_timestamp(_ft_rpq):
-                            if isinstance(_dt0_rpq, pd.DatetimeTZDtype):
-                                _ok_rpq = (
-                                    _dt0_rpq.unit == _ft_rpq.unit
-                                    and _ft_rpq.tz is not None
-                                    and str(_dt0_rpq.tz) == str(_ft_rpq.tz)
-                                )
-                            elif _dt0_rpq.kind == "M":
-                                _ok_rpq = (
-                                    np.datetime_data(_dt0_rpq)[0] == _ft_rpq.unit
-                                    and _ft_rpq.tz is None
-                                )
-                        elif pa.types.is_date(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "O"
-                        elif pa.types.is_decimal128(_ft_rpq):
-                            if _dt0_rpq.kind == "O":
-                                from decimal import Decimal as _Dec_rpq2
+                    # Casted-buffer path: values come from the
+                    # pyarrow-cast table (errors delegate to pandas
+                    # to_parquet verbatim via return False); pandas
+                    # metadata numpy_type follows the ORIGINAL dtypes
+                    # exactly as parquet-cpp emits it.
+                    try:
+                        if not isinstance(_schema_rpq, pa.Schema):
+                            raise ValueError("schema kwarg gate")
+                        if list(_schema_rpq.names) != list(_df.columns):
+                            raise ValueError("schema names gate")
+                        _tbl_cast_rpq = pa.Table.from_pandas(
+                            _df, schema=_schema_rpq, preserve_index=False
+                        )
+                        _codec_rpq = {
+                            None: 0,
+                            "uncompressed": 0,
+                            "UNCOMPRESSED": 0,
+                            "gzip": 2,
+                            "GZIP": 2,
+                            "snappy": 1,
+                            "SNAPPY": 1,
+                            "zstd": 6,
+                            "ZSTD": 6,
+                            "brotli": 4,
+                            "BROTLI": 4,
+                            "lz4": 7,
+                            "LZ4": 7,
+                        }[_compression]
 
-                                _vals_rpq = [
-                                    _v
-                                    for _v in _df[_f_rpq.name].tolist()
-                                    if _v is not None
-                                ]
-                                if _vals_rpq and all(
-                                    isinstance(_v, _Dec_rpq2) and _v.is_finite()
-                                    for _v in _vals_rpq
-                                ):
-                                    _sc_rpq = 0
-                                    _pr_rpq = 1
-                                    for _v in _vals_rpq:
-                                        _e2_rpq = _v.as_tuple().exponent
-                                        if _e2_rpq < 0 and -_e2_rpq > _sc_rpq:
-                                            _sc_rpq = -_e2_rpq
-                                    for _v in _vals_rpq:
-                                        _pr_rpq = max(
-                                            _pr_rpq,
-                                            len(
-                                                str(
-                                                    abs(
-                                                        int(
-                                                            _v.scaleb(_sc_rpq)
-                                                        )
-                                                    )
-                                                )
-                                            ),
-                                        )
-                                    _ok_rpq = (
-                                        _pr_rpq == _ft_rpq.precision
-                                        and _sc_rpq == _ft_rpq.scale
-                                    )
-                        elif pa.types.is_duration(_ft_rpq):
-                            _ok_rpq = _dt0_rpq.kind == "m" and (
-                                np.datetime_data(_dt0_rpq)[0] == _ft_rpq.unit
+                        def _nt_of_rpq(_odt):
+                            if isinstance(_odt, pd.DatetimeTZDtype):
+                                return "datetime64[ns]"
+                            if HAS_PYARROW and isinstance(_odt, pd.ArrowDtype):
+                                _ptype_rpq = _odt.pyarrow_dtype
+                                if pa.types.is_string(
+                                    _ptype_rpq
+                                ) or pa.types.is_large_string(_ptype_rpq):
+                                    return "string"
+                                return f"{_ptype_rpq}[pyarrow]"
+                            if isinstance(_odt, pd.StringDtype):
+                                return "string"
+                            from pandas.core.dtypes.base import (
+                                ExtensionDtype as _ExtDtype_rpq,
                             )
-                        if not _ok_rpq:
-                            raise ValueError("schema type gate")
+
+                            if isinstance(_odt, _ExtDtype_rpq):
+                                return str(_odt)
+                            if _odt.kind == "O":
+                                return "object"
+                            return str(_odt)
+
+                        _names_cpq = []
+                        _kinds_cpq = []
+                        _datas_cpq = []
+                        _offs_cpq = []
+                        _valids_cpq = []
+                        _auxs_cpq = []
+                        _codes_cpq = []
+                        _meta_cols_cpq = []
+                        for _f_cpq, _arr_cpq in zip(
+                            _schema_rpq, _tbl_cast_rpq.columns
+                        ):
+                            _comb_cpq = _arr_cpq.combine_chunks()
+                            _bufs_cpq = _comb_cpq.buffers()
+                            _n_cpq = len(_df)
+                            if _bufs_cpq[0] is not None:
+                                _valid_cpq = np.unpackbits(
+                                    np.frombuffer(_bufs_cpq[0], dtype=np.uint8),
+                                    bitorder="little",
+                                )[:_n_cpq].astype(np.uint8)
+                            else:
+                                _valid_cpq = np.ones(_n_cpq, dtype=np.uint8)
+                            _ty_cpq = _f_cpq.type
+                            _odt_cpq = _df[_f_cpq.name].dtype
+                            _aux_cpq = 0
+                            _code_cpq = b""
+                            _off_cpq = b""
+                            _extra_cpq = None
+                            if pa.types.is_integer(_ty_cpq):
+                                if _ty_cpq.bit_width not in (32, 64) or (
+                                    pa.types.is_unsigned_integer(_ty_cpq)
+                                    and _ty_cpq.bit_width == 64
+                                ):
+                                    raise ValueError("int width schema gate")
+                                _kind_cpq = 1 if _ty_cpq.bit_width == 64 else 4
+                                if pa.types.is_unsigned_integer(_ty_cpq):
+                                    _kind_cpq = 5 if _ty_cpq.bit_width == 32 else 1
+                                _dtbuf_cpq = (
+                                    np.int64
+                                    if _ty_cpq.bit_width == 64
+                                    else np.int32
+                                    if _ty_cpq.bit_width == 32
+                                    else np.int16
+                                    if _ty_cpq.bit_width == 16
+                                    else np.int8
+                                )
+                                _vals_cpq = np.frombuffer(
+                                    _bufs_cpq[1], dtype=_dtbuf_cpq
+                                )[:_n_cpq]
+                                _pt_cpq = str(_ty_cpq)
+                                if _kind_cpq == 1:
+                                    _data_cpq = np.where(
+                                        _valid_cpq == 1,
+                                        _vals_cpq.astype(np.int64, copy=False),
+                                        0,
+                                    ).tobytes()
+                                elif _kind_cpq == 5:
+                                    _data_cpq = np.where(
+                                        _valid_cpq == 1,
+                                        _vals_cpq.astype(np.uint32, copy=False),
+                                        0,
+                                    ).tobytes()
+                                else:
+                                    _data_cpq = np.where(
+                                        _valid_cpq == 1,
+                                        _vals_cpq.astype(np.int32, copy=False),
+                                        0,
+                                    ).tobytes()
+                            elif pa.types.is_floating(_ty_cpq):
+                                _kind_cpq = 2 if _ty_cpq.bit_width == 64 else 6
+                                _dtbuf_cpq = (
+                                    np.float64
+                                    if _ty_cpq.bit_width == 64
+                                    else np.float32
+                                )
+                                _vals_cpq = np.frombuffer(
+                                    _bufs_cpq[1], dtype=_dtbuf_cpq
+                                )[:_n_cpq]
+                                _data_cpq = np.where(
+                                    _valid_cpq == 1, _vals_cpq, 0
+                                ).tobytes()
+                                _pt_cpq = (
+                                    "float64" if _kind_cpq == 2 else "float32"
+                                )
+                            elif pa.types.is_boolean(_ty_cpq):
+                                _kind_cpq = 0
+                                _bits_cpq = np.unpackbits(
+                                    np.frombuffer(_bufs_cpq[2], dtype=np.uint8),
+                                    bitorder="little",
+                                )[:_n_cpq]
+                                _data_cpq = np.where(
+                                    _valid_cpq == 1, _bits_cpq, 0
+                                ).astype(np.uint8).tobytes()
+                                _pt_cpq = "bool"
+                            elif pa.types.is_string(
+                                _ty_cpq
+                            ) or pa.types.is_large_string(_ty_cpq):
+                                from pandas.core.arrays.arrow.array import (
+                                    ArrowExtensionArray as _AEA_cast_cpq,
+                                )
+
+                                _s_cast_cpq = pd.Series(
+                                    _AEA_cast_cpq(_arr_cpq)
+                                )
+                                _codes64_cpq, _uniques_cpq = pd.factorize(
+                                    _s_cast_cpq, use_na_sentinel=True
+                                )
+                                _o_cpq, _d_cpq, _v_cpq, _hv_cpq, _vo_cpq = (
+                                    _arrow_string_buffers(_s_cast_cpq)
+                                )
+                                _offs64_cpq = np.ascontiguousarray(
+                                    _o_cpq, dtype=np.int64
+                                )
+                                _base_cpq = (
+                                    int(_offs64_cpq[0]) if len(_offs64_cpq) else 0
+                                )
+                                if (
+                                    1 <= len(_uniques_cpq) <= 4096
+                                    and len(_uniques_cpq) < _n_cpq
+                                ):
+                                    _uniq_s_cpq = pd.Series(_uniques_cpq)
+                                    _ou_cpq, _du_cpq = _arrow_string_buffers(
+                                        _uniq_s_cpq
+                                    )[:2]
+                                    _offs64u_cpq = np.ascontiguousarray(
+                                        _ou_cpq, dtype=np.int64
+                                    )
+                                    _baseu_cpq = (
+                                        int(_offs64u_cpq[0])
+                                        if len(_offs64u_cpq)
+                                        else 0
+                                    )
+                                    _kind_cpq = 8
+                                    _data_cpq = bytes(
+                                        np.asarray(_du_cpq, dtype=np.uint8)[
+                                            _baseu_cpq:
+                                        ]
+                                    )
+                                    _off_cpq = (
+                                        _offs64u_cpq - _baseu_cpq
+                                    ).tobytes()
+                                    _code_cpq = np.ascontiguousarray(
+                                        np.where(
+                                            _codes64_cpq >= 0, _codes64_cpq, 0
+                                        ),
+                                        dtype=np.int64,
+                                    ).tobytes()
+                                else:
+                                    _kind_cpq = 3
+                                    _data_cpq = bytes(
+                                        np.asarray(_d_cpq, dtype=np.uint8)[
+                                            _base_cpq:
+                                        ]
+                                    )
+                                    _off_cpq = (_offs64_cpq - _base_cpq).tobytes()
+                                _pt_cpq = (
+                                    "object"
+                                    if (
+                                        isinstance(_odt_cpq, pd.ArrowDtype)
+                                        or (
+                                            isinstance(_odt_cpq, pd.StringDtype)
+                                            and _odt_cpq.storage == "pyarrow"
+                                        )
+                                    )
+                                    else "unicode"
+                                )
+                            elif pa.types.is_timestamp(_ty_cpq):
+                                _unit_cpq = _ty_cpq.unit
+                                _tz_cpq = _ty_cpq.tz
+                                _vals_cpq = np.frombuffer(
+                                    _bufs_cpq[1], dtype=np.int64
+                                )[:_n_cpq]
+                                if _unit_cpq == "s":
+                                    _vv_cpq = _vals_cpq[_valid_cpq == 1]
+                                    _lim_cpq = (2**63 - 1) // 1000
+                                    if len(_vv_cpq) and (
+                                        int(_vv_cpq.min()) < -_lim_cpq
+                                        or int(_vv_cpq.max()) > _lim_cpq
+                                    ):
+                                        raise ValueError("s-unit overflow gate")
+                                    _vals_cpq = _vals_cpq * 1000
+                                    _aux_cpq = 1
+                                elif _unit_cpq == "ms":
+                                    _aux_cpq = 1
+                                elif _unit_cpq == "us":
+                                    _aux_cpq = 2
+                                else:
+                                    _aux_cpq = 3
+                                if _tz_cpq is not None:
+                                    _aux_cpq |= 1 << 8
+                                    _extra_cpq = {"timezone": str(_tz_cpq)}
+                                    _pt_cpq = "datetimetz"
+                                else:
+                                    _pt_cpq = "datetime"
+                                _kind_cpq = 7
+                                _data_cpq = np.where(
+                                    _valid_cpq == 1, _vals_cpq, 0
+                                ).tobytes()
+                                _off_cpq = b""
+                            elif pa.types.is_date(_ty_cpq):
+                                _kind_cpq = 10
+                                _data_cpq = np.where(
+                                    _valid_cpq == 1,
+                                    np.frombuffer(_bufs_cpq[1], dtype=np.int32)[
+                                        :_n_cpq
+                                    ],
+                                    0,
+                                ).tobytes()
+                                _off_cpq = b""
+                                _pt_cpq = "date"
+                            elif pa.types.is_decimal128(_ty_cpq):
+                                _prec_cpq = _ty_cpq.precision
+                                _scale_cpq = _ty_cpq.scale
+                                _width_cpq = max(
+                                    1,
+                                    int(
+                                        __import__("math").ceil(
+                                            (
+                                                _prec_cpq
+                                                * __import__("math").log2(10)
+                                                + 1
+                                            )
+                                            / 8
+                                        )
+                                    ),
+                                )
+                                _buf_dec_cpq = bytearray()
+                                for _v_cpq, _ok_cpq in zip(
+                                    _arr_cpq.to_pylist(), _valid_cpq
+                                ):
+                                    if not _ok_cpq:
+                                        _buf_dec_cpq += b"\x00" * _width_cpq
+                                        continue
+                                    _unscaled_cpq = _v_cpq.scaleb(_scale_cpq)
+                                    if _unscaled_cpq != int(_unscaled_cpq):
+                                        raise ValueError(
+                                            "decimal cast not exact gate"
+                                        )
+                                    _buf_dec_cpq += int(
+                                        _unscaled_cpq
+                                    ).to_bytes(
+                                        _width_cpq, "big", signed=True
+                                    )
+                                _kind_cpq = 9
+                                _data_cpq = bytes(_buf_dec_cpq)
+                                _off_cpq = b""
+                                _aux_cpq = _prec_cpq + (_scale_cpq << 32)
+                                _pt_cpq = "decimal"
+                                _extra_cpq = {
+                                    "precision": _prec_cpq,
+                                    "scale": _scale_cpq,
+                                }
+                            elif pa.types.is_duration(_ty_cpq):
+                                _kind_cpq = 11
+                                _data_cpq = np.where(
+                                    _valid_cpq == 1,
+                                    np.frombuffer(_bufs_cpq[1], dtype=np.int64)[
+                                        :_n_cpq
+                                    ],
+                                    0,
+                                ).tobytes()
+                                _off_cpq = b""
+                                _pt_cpq = "object"
+                            else:
+                                raise ValueError("schema type gate")
+                            _names_cpq.append(_f_cpq.name)
+                            _kinds_cpq.append(_kind_cpq)
+                            _datas_cpq.append(_data_cpq)
+                            _offs_cpq.append(_off_cpq)
+                            _valids_cpq.append(
+                                np.ascontiguousarray(_valid_cpq)
+                            )
+                            _auxs_cpq.append(int(_aux_cpq))
+                            _codes_cpq.append(_code_cpq)
+                            _meta_cols_cpq.append(
+                                {
+                                    "name": _f_cpq.name,
+                                    "field_name": _f_cpq.name,
+                                    "pandas_type": _pt_cpq,
+                                    "numpy_type": _nt_of_rpq(_odt_cpq),
+                                    "metadata": _extra_cpq,
+                                }
+                            )
+                        import base64 as _b64_cast_rpq
+                        import json as _json_cast_rpq
+
+                        _pmeta_cast_rpq = _json_cast_rpq.dumps(
+                            {
+                                "index_columns": [],
+                                "column_indexes": [],
+                                "columns": _meta_cols_cpq,
+                                "creator": {
+                                    "library": "hybrid-frame-rust",
+                                    "version": "0.4.0",
+                                },
+                                "pandas_version": pd.__version__,
+                            },
+                            ensure_ascii=False,
+                        ).encode("utf-8")
+                        _core.write_parquet_rust(
+                            str(path),
+                            _names_cpq,
+                            _kinds_cpq,
+                            _datas_cpq,
+                            _offs_cpq,
+                            _valids_cpq,
+                            int(len(_df)),
+                            int(_codec_rpq),
+                            _auxs_cpq,
+                            _codes_cpq,
+                            _b64_cast_rpq.b64encode(
+                                _tbl_cast_rpq.schema.serialize()
+                            ),
+                            _pmeta_cast_rpq,
+                        )
+                        return True
+                    except Exception:
+                        return False
                 _names_rpq = []
                 _kinds_rpq = []
                 _datas_rpq = []

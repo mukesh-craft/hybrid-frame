@@ -1073,3 +1073,45 @@ def test_to_parquet_rust_writer_tz_units(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_schema_casts(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "float_to_int64",
+            pd.DataFrame({"x": [1.0, 2.0, 3.0]}),
+            pa.schema([("x", pa.int64())]),
+        ),
+        (
+            "int_to_float64",
+            pd.DataFrame({"x": [1, 2, 3]}),
+            pa.schema([("x", pa.float64())]),
+        ),
+        (
+            "ns_to_us",
+            pd.DataFrame(
+                {"x": pd.date_range("2024-01-01", periods=3, freq="h")}
+            ),
+            pa.schema([("x", pa.timestamp("us"))]),
+        ),
+    ]
+    for label, df, sch in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, index=False, schema=sch
+        )
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, index=False, schema=sch)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
