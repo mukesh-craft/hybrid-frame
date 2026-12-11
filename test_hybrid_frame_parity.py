@@ -459,3 +459,44 @@ def test_to_parquet_rust_writer_index_and_codecs(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_timestamps(tmp_path):
+    import pyarrow.parquet as pq
+
+    idx = pd.date_range("2024-01-01", periods=4, freq="h")
+    cases = [
+        ("ns", pd.DataFrame({"t": idx, "v": [1, 2, 3, 4]})),
+        ("us", pd.DataFrame({"t": idx.astype("datetime64[us]"), "v": [1, 2, 3, 4]})),
+        ("ms", pd.DataFrame({"t": idx.astype("datetime64[ms]"), "v": [1, 2, 3, 4]})),
+        (
+            "nat",
+            pd.DataFrame(
+                {"t": pd.Series(idx).mask([False, True, False, False]), "v": [1, 2, 3, 4]}
+            ),
+        ),
+        (
+            "tzutc",
+            pd.DataFrame(
+                {
+                    "t": pd.date_range("2024-01-01", periods=4, freq="h", tz="UTC"),
+                    "v": [1, 2, 3, 4],
+                }
+            ),
+        ),
+    ]
+    for label, df in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine, index=False)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, index=False)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )

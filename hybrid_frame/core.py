@@ -15217,6 +15217,7 @@ class HybridFrame:
                 _datas_rpq = []
                 _offs_rpq = []
                 _valids_rpq = []
+                _auxs_rpq = []
                 _meta_cols_rpq = []
                 for _c in _df.columns:
                     _s = _df[_c]
@@ -15224,6 +15225,8 @@ class HybridFrame:
                     _valid_rpq = np.ascontiguousarray(
                         (~_s.isna()).to_numpy(dtype=np.uint8)
                     )
+                    _aux_rpq = 0
+                    _meta_extra_rpq = None
                     if _dt.kind == "b" or (
                         HAS_PYARROW
                         and isinstance(_dt, pd.ArrowDtype)
@@ -15278,6 +15281,51 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq, _nt_rpq = "float32", "float32"
+                    elif (
+                        isinstance(_dt, pd.DatetimeTZDtype)
+                        or (
+                            HAS_PYARROW
+                            and isinstance(_dt, pd.ArrowDtype)
+                            and pa.types.is_timestamp(_dt.pyarrow_dtype)
+                        )
+                        or _dt.kind == "M"
+                    ):
+                        if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
+                            raise ValueError("arrow timestamp outside rust gate")
+                        if isinstance(_dt, pd.DatetimeTZDtype):
+                            if _dt.unit != "ns" or str(_dt.tz) not in ("UTC", "utc"):
+                                raise ValueError("tz timestamp gate")
+                            _unit_rpq = "ns"
+                            _tz_rpq = str(_dt.tz)
+                        else:
+                            _unit_rpq = np.datetime_data(_dt)[0]
+                            _tz_rpq = None
+                        if _unit_rpq not in ("ns", "us", "ms"):
+                            raise ValueError("timestamp unit gate")
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=f"datetime64[{_unit_rpq}]").view("int64")
+                        )
+                        _vals_rpq = np.where(
+                            _valid_rpq == 1, _vals_rpq, 0
+                        ).astype(np.int64, copy=False)
+                        _kind_rpq = 7
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _unit_member_rpq = {"ms": 1, "us": 2, "ns": 3}[_unit_rpq]
+                        _aux_rpq = _unit_member_rpq | (
+                            (1 << 8) if _tz_rpq is not None else 0
+                        )
+                        if _tz_rpq is not None:
+                            _pt_rpq, _nt_rpq = (
+                                "datetimetz",
+                                f"datetime64[{_unit_rpq}]",
+                            )
+                            _meta_extra_rpq = {"timezone": _tz_rpq}
+                        else:
+                            _pt_rpq, _nt_rpq = (
+                                "datetime",
+                                f"datetime64[{_unit_rpq}]",
+                            )
                     elif _dt.kind == "f" and getattr(_dt, "itemsize", 8) == 8:
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.float64, na_value=0.0)
@@ -15320,13 +15368,14 @@ class HybridFrame:
                     _datas_rpq.append(_data_rpq)
                     _offs_rpq.append(_off_rpq)
                     _valids_rpq.append(_valid_rpq)
+                    _auxs_rpq.append(int(_aux_rpq))
                     _meta_cols_rpq.append(
                         {
                             "name": _c,
                             "field_name": _c,
                             "pandas_type": _pt_rpq,
                             "numpy_type": _nt_rpq,
-                            "metadata": None,
+                            "metadata": _meta_extra_rpq,
                         }
                     )
                 _index_columns_rpq = []
@@ -15371,6 +15420,7 @@ class HybridFrame:
                         )
                         _offs_rpq.append(b"")
                         _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
+                        _auxs_rpq.append(0)
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
@@ -15394,6 +15444,7 @@ class HybridFrame:
                         )
                         _offs_rpq.append(b"")
                         _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
+                        _auxs_rpq.append(0)
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
@@ -15442,6 +15493,7 @@ class HybridFrame:
                                 (~_ix_s.isna()).to_numpy(dtype=np.uint8)
                             )
                         )
+                        _auxs_rpq.append(0)
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
@@ -15501,6 +15553,7 @@ class HybridFrame:
                     _valids_rpq,
                     int(len(_df)),
                     int(_codec_rpq),
+                    _auxs_rpq,
                     _pmeta_rpq,
                 )
                 return True

@@ -21450,10 +21450,14 @@ fn write_parquet_rust<'py>(
     valids: Vec<Bound<'py, PyAny>>,
     nrows: i64,
     codec: i64,
+    auxs: Vec<i64>,
     pandas_meta: Vec<u8>,
 ) -> PyResult<i64> {
     let bad = |m: &str| PyValueError::new_err(format!("write_parquet_rust: {m}"));
     let ncols = names.len();
+    if auxs.len() != ncols {
+        return Err(bad("auxs length mismatch"));
+    }
     if ncols == 0
         || kinds.len() != ncols
         || datas.len() != ncols
@@ -21518,7 +21522,7 @@ fn write_parquet_rust<'py>(
                     page.push(cur);
                 }
             }
-            1 | 2 => {
+            1 | 2 | 7 => {
                 let data = bytes_of(&data_bufs[i]);
                 if data.len() != n * 8 {
                     return Err(bad("numeric data length mismatch"));
@@ -21576,6 +21580,7 @@ fn write_parquet_rust<'py>(
             2 => 5,
             4 | 5 => 1,
             6 => 4,
+            7 => 2,
             _ => 6,
         }
     };
@@ -21612,6 +21617,30 @@ fn write_parquet_rust<'py>(
         w.f_i32(1, ptype(kinds[i]));
         w.f_i32(3, 1); // OPTIONAL
         w.f_str(4, names[i].as_bytes());
+        if kinds[i] == 7 {
+            // logicalType TIMESTAMP(isAdjustedToUTC, unit); auxs[i] =
+            // unit_member (1=MILLIS 2=MICROS 3=NANOS) | adjusted<<8.
+            // converted_type mirrors parquet-cpp (MILLIS=9, MICROS=10).
+            let unit_member = auxs[i] & 0xff;
+            if unit_member == 1 {
+                w.f_i32(6, 9);
+            } else if unit_member == 2 {
+                w.f_i32(6, 10);
+            }
+            w.field(10, 12);
+            w.begin();
+            w.field(8, 12);
+            w.begin();
+            w.field(1, if auxs[i] & 0x100 != 0 { 1 } else { 2 });
+            w.field(2, 12);
+            w.begin();
+            w.field(unit_member, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.end();
+        }
         if kinds[i] == 5 {
             w.f_i32(6, 13); // converted_type UINT_32
             // logicalType INTEGER(bitWidth=32, isSigned=false)
