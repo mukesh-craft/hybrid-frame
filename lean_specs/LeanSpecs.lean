@@ -121,3 +121,9 @@ theorem depth31_rep_exact : 31 + 1 = 32 := by decide
 theorem depth32_def_overflows_six_bits :
     64 < defLevelCount 32 := by decide
 theorem depth32_rep_overflows_five_bits : 32 < 32 + 1 := by decide
+theorem depth17_schema : schemaCount 17 = 35 := by decide
+theorem depth17_path : pathCount 17 = 35 := by decide
+theorem depth17_def_levels : defLevelCount 17 = 36 := by decide
+theorem depth17_maxDef : maxDef 17 = 35 := by decide
+theorem depth17_maxRep : maxRep 17 = 17 := by decide
+theorem depth17_slotPrefix : slotPrefix 17 = 16 := by decide
