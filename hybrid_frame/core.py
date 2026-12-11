@@ -15457,17 +15457,13 @@ class HybridFrame:
                         if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
                             raise ValueError("arrow timestamp outside rust gate")
                         if isinstance(_dt, pd.DatetimeTZDtype):
-                            if _dt.unit != "ns":
-                                raise ValueError("tz timestamp gate")
-                            _unit_rpq = "ns"
+                            _unit_rpq = _dt.unit
                             _tz_rpq = str(_dt.tz)
                         else:
                             _unit_rpq = np.datetime_data(_dt)[0]
                             _tz_rpq = None
                         if _unit_rpq not in ("ns", "us", "ms", "s"):
                             raise ValueError("timestamp unit gate")
-                        if _unit_rpq == "s" and _tz_rpq is not None:
-                            raise ValueError("tz s-unit gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=f"datetime64[{_unit_rpq}]").view("int64")
                         )
@@ -15495,7 +15491,7 @@ class HybridFrame:
                         if _tz_rpq is not None:
                             _pt_rpq, _nt_rpq = (
                                 "datetimetz",
-                                f"datetime64[{_unit_rpq}]",
+                                "datetime64[ns]",
                             )
                             _meta_extra_rpq = {"timezone": _tz_rpq}
                         else:
@@ -15744,32 +15740,38 @@ class HybridFrame:
                                 )
                             elif _lvl_dt.kind == "M":
                                 if isinstance(_lvl_dt, pd.DatetimeTZDtype):
-                                    if _lvl_dt.unit != "ns":
-                                        raise ValueError("tz MI level gate")
-                                    _unit_lvl = "ns"
+                                    _unit_lvl = _lvl_dt.unit
                                     _tz_lvl = str(_lvl_dt.tz)
                                 else:
                                     _unit_lvl = np.datetime_data(_lvl_dt)[0]
                                     _tz_lvl = None
-                                    if _unit_lvl == "s":
-                                        raise ValueError("s-unit MI level gate")
-                                _lvl_aux = {"ms": 1, "us": 2, "ns": 3}[_unit_lvl] | (
+                                _lvl_aux = {"ms": 1, "s": 1, "us": 2, "ns": 3}[
+                                    _unit_lvl
+                                ] | (
                                     (1 << 8) if _tz_lvl is not None else 0
                                 )
                                 if _tz_lvl is not None:
                                     _lvl_meta_extra = {"timezone": _tz_lvl}
                                 _names_rpq.append(_phys_lvl)
                                 _kinds_rpq.append(7)
+                                _vals_lvl = np.ascontiguousarray(
+                                    _lvl_s.to_numpy(
+                                        dtype=f"datetime64[{_unit_lvl}]"
+                                    ).view("int64")
+                                )
+                                if _unit_lvl == "s":
+                                    _vvalid_lvl = _vals_lvl[_lvl_valid == 1]
+                                    _lim_lvl = (2**63 - 1) // 1000
+                                    if len(_vvalid_lvl) and (
+                                        int(_vvalid_lvl.min()) < -_lim_lvl
+                                        or int(_vvalid_lvl.max()) > _lim_lvl
+                                    ):
+                                        raise ValueError(
+                                            "s-unit MI level overflow gate"
+                                        )
+                                    _vals_lvl = _vals_lvl * 1000
                                 _datas_rpq.append(
-                                    np.where(
-                                        _lvl_valid == 1,
-                                        np.ascontiguousarray(
-                                            _lvl_s.to_numpy(
-                                                dtype=f"datetime64[{_unit_lvl}]"
-                                            ).view("int64")
-                                        ),
-                                        0,
-                                    )
+                                    np.where(_lvl_valid == 1, _vals_lvl, 0)
                                     .astype(np.int64, copy=False)
                                     .tobytes()
                                 )
@@ -15784,7 +15786,9 @@ class HybridFrame:
                                         "pandas_type": "datetimetz"
                                         if _tz_lvl is not None
                                         else "datetime",
-                                        "numpy_type": f"datetime64[{_unit_lvl}]",
+                                        "numpy_type": "datetime64[ns]"
+                                        if _tz_lvl is not None
+                                        else f"datetime64[{_unit_lvl}]",
                                         "metadata": _lvl_meta_extra,
                                     }
                                 )
@@ -15919,24 +15923,31 @@ class HybridFrame:
                             if HAS_PYARROW and isinstance(_ix_dt, pd.ArrowDtype):
                                 raise ValueError("arrow timestamp index gate")
                             if isinstance(_ix_dt, pd.DatetimeTZDtype):
-                                if _ix_dt.unit != "ns":
-                                    raise ValueError("tz datetime index gate")
-                                _unit_ix = "ns"
+                                _unit_ix = _ix_dt.unit
                                 _tz_ix = str(_ix_dt.tz)
                             else:
                                 _unit_ix = np.datetime_data(_ix_dt)[0]
                                 _tz_ix = None
-                                if _unit_ix == "s":
-                                    raise ValueError("s-unit datetime index gate")
                             _ix_s = pd.Series(_ix_rpq)
                             _valid_ix = (~_ix_s.isna()).to_numpy(dtype=np.uint8)
                             _vals_ix = np.ascontiguousarray(
                                 _ix_s.to_numpy(dtype=f"datetime64[{_unit_ix}]").view("int64")
                             )
+                            if _unit_ix == "s":
+                                _vvalid_ix = _vals_ix[_valid_ix == 1]
+                                _lim_ix = (2**63 - 1) // 1000
+                                if len(_vvalid_ix) and (
+                                    int(_vvalid_ix.min()) < -_lim_ix
+                                    or int(_vvalid_ix.max()) > _lim_ix
+                                ):
+                                    raise ValueError("s-unit index overflow gate")
+                                _vals_ix = _vals_ix * 1000
                             _vals_ix = np.where(_valid_ix == 1, _vals_ix, 0).astype(
                                 np.int64, copy=False
                             )
-                            _aux_ix = {"ms": 1, "us": 2, "ns": 3}[_unit_ix] | (
+                            _aux_ix = {"ms": 1, "s": 1, "us": 2, "ns": 3}[
+                                _unit_ix
+                            ] | (
                                 (1 << 8) if _tz_ix is not None else 0
                             )
                             _names_rpq.append(_phys_rpq)
@@ -15953,7 +15964,9 @@ class HybridFrame:
                                     "pandas_type": "datetimetz"
                                     if _tz_ix is not None
                                     else "datetime",
-                                    "numpy_type": f"datetime64[{_unit_ix}]",
+                                    "numpy_type": "datetime64[ns]"
+                                    if _tz_ix is not None
+                                    else f"datetime64[{_unit_ix}]",
                                     "metadata": {"timezone": _tz_ix}
                                     if _tz_ix is not None
                                     else None,
