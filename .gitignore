@@ -15,3 +15,7 @@ htmlcov/
 target/
 hybrid_frame/_core*.so
 *.abi3.so
+
+anneal-receipts-ci*/
+anneal/artifacts-decide/
+anneal/receipt*.json
