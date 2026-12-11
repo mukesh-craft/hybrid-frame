@@ -15834,16 +15834,23 @@ class HybridFrame:
                         ):
                             _elem_kind_rpq = None
                             _flat_rpq = []
+                            _slot_count_rpq = 0
+                            _elem_valid_rpq = bytearray()
                             _offs12_rpq = [0]
                             for _v, _ok in zip(_vals_list_rpq, _valid_rpq):
                                 if not _ok:
-                                    _offs12_rpq.append(len(_flat_rpq))
+                                    _offs12_rpq.append(_slot_count_rpq)
                                     continue
                                 for _e in _v:
-                                    if _e is None or (
-                                        isinstance(_e, float) and np.isnan(_e)
+                                    _slot_count_rpq += 1
+                                    if (
+                                        _e is None
+                                        or _e is pd.NA
+                                        or _e is pd.NaT
                                     ):
-                                        raise ValueError("null list element gate")
+                                        _elem_valid_rpq.append(0)
+                                        continue
+                                    _elem_valid_rpq.append(1)
                                     if isinstance(_e, (bool, np.bool_)):
                                         _ek_rpq = 0
                                     elif isinstance(_e, (int, np.integer)):
@@ -15864,7 +15871,8 @@ class HybridFrame:
                                                 "mixed list element gate"
                                             )
                                     _flat_rpq.append(_e)
-                                _offs12_rpq.append(len(_flat_rpq))
+                                _offs12_rpq.append(_slot_count_rpq)
+                            _code_rpq = bytes(_elem_valid_rpq)
                             if _elem_kind_rpq is None:
                                 _elem_kind_rpq = 1
                             if _elem_kind_rpq == 0:

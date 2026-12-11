@@ -21690,16 +21690,28 @@ fn write_parquet_rust<'py>(
                     3 => 0,
                     _ => return Err(bad("list element kind")),
                 };
-                let expected_len = if elem_kind == 0 {
-                    total_elems.div_ceil(8)
+                // codeb: per-slot element validity (1 present, 0 null
+                // element); empty for legacy all-present payloads.
+                let codeb = bytes_of(&code_bufs[i]);
+                if !codeb.is_empty() && codeb.len() != total_elems {
+                    return Err(bad("list element validity length mismatch"));
+                }
+                let present_count: usize = if codeb.is_empty() {
+                    total_elems
                 } else {
-                    total_elems * elem_width
+                    codeb.iter().filter(|&&b| b != 0).count()
+                };
+                let expected_len = if elem_kind == 0 {
+                    present_count.div_ceil(8)
+                } else {
+                    present_count * elem_width
                 };
                 if elem_kind != 3 && data.len() != expected_len {
                     return Err(bad("list data length mismatch"));
                 }
                 if elem_kind == 3 {
                     let mut pos = 0usize;
+                    let mut seen = 0usize;
                     while pos < data.len() {
                         if pos + 4 > data.len() {
                             return Err(bad("list string data truncated"));
@@ -21711,6 +21723,10 @@ fn write_parquet_rust<'py>(
                             return Err(bad("list string length out of range"));
                         }
                         pos += 4 + ln as usize;
+                        seen += 1;
+                    }
+                    if seen != present_count {
+                        return Err(bad("list string count mismatch"));
                     }
                 }
                 // parquet-cpp writes def levels per slot: one per
@@ -21726,7 +21742,16 @@ fn write_parquet_rust<'py>(
                     } else if cnt == 0 {
                         def_levels.push(1);
                     } else {
-                        def_levels.extend(std::iter::repeat_n(3, cnt));
+                        for k2 in 0..cnt {
+                            let slot = offs[row] as usize + k2;
+                            def_levels.push(
+                                if codeb.is_empty() || codeb[slot] != 0 {
+                                    3
+                                } else {
+                                    2
+                                },
+                            );
+                        }
                         rep_levels.push(0);
                         rep_levels.extend(std::iter::repeat_n(1, cnt - 1));
                     }
