@@ -19,3 +19,5 @@ hybrid_frame/_core*.so
 anneal-receipts-ci*/
 anneal/artifacts-decide/
 anneal/receipt*.json
+
+lean_specs/.lake/

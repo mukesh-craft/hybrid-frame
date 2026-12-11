@@ -1,0 +1,6 @@
+name = "lean_specs"
+version = "0.1.0"
+defaultTargets = ["LeanSpecs"]
+
+[[lean_lib]]
+name = "LeanSpecs"
