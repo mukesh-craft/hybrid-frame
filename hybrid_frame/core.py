@@ -15353,18 +15353,31 @@ class HybridFrame:
                         else:
                             _unit_rpq = np.datetime_data(_dt)[0]
                             _tz_rpq = None
-                        if _unit_rpq not in ("ns", "us", "ms"):
+                        if _unit_rpq not in ("ns", "us", "ms", "s"):
                             raise ValueError("timestamp unit gate")
+                        if _unit_rpq == "s" and _tz_rpq is not None:
+                            raise ValueError("tz s-unit gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=f"datetime64[{_unit_rpq}]").view("int64")
                         )
+                        if _unit_rpq == "s":
+                            # parquet-cpp stores s-unit timestamps as
+                            # MILLIS logical values scaled by 1000.
+                            _vvalid_rpq = _vals_rpq[_valid_rpq == 1]
+                            _lim_rpq = (2**63 - 1) // 1000
+                            if len(_vvalid_rpq) and (
+                                int(_vvalid_rpq.min()) < -_lim_rpq
+                                or int(_vvalid_rpq.max()) > _lim_rpq
+                            ):
+                                raise ValueError("s-unit overflow gate")
+                            _vals_rpq = _vals_rpq * 1000
                         _vals_rpq = np.where(
                             _valid_rpq == 1, _vals_rpq, 0
                         ).astype(np.int64, copy=False)
                         _kind_rpq = 7
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _unit_member_rpq = {"ms": 1, "us": 2, "ns": 3}[_unit_rpq]
+                        _unit_member_rpq = {"ms": 1, "s": 1, "us": 2, "ns": 3}[_unit_rpq]
                         _aux_rpq = _unit_member_rpq | (
                             (1 << 8) if _tz_rpq is not None else 0
                         )
