@@ -14558,6 +14558,139 @@ class HybridFrame:
         ):
             _text += f"\n\n[{len(_df)} rows x {len(_df.columns)} columns]"
         return _finish(_text)
+    @staticmethod
+    def _mem_values_nbytes(_arr):
+        # shallow EA/ndarray nbytes by metadata (pandas formulas)
+        if isinstance(_arr, np.ndarray):
+            return int(_arr.nbytes)
+        if isinstance(_arr, pd.Categorical):
+            return int(_arr.codes.nbytes) + HybridFrame._mem_values_nbytes(
+                _arr.categories._values
+            )
+        if hasattr(_arr, "_pa_array"):
+            return int(_arr._pa_array.nbytes)
+        if hasattr(_arr, "_data") and hasattr(_arr, "_mask"):
+            return int(_arr._data.nbytes) + int(_arr._mask.nbytes)
+        if hasattr(_arr, "_left") and hasattr(_arr, "_right"):
+            return HybridFrame._mem_values_nbytes(
+                _arr._left
+            ) + HybridFrame._mem_values_nbytes(_arr._right)
+        if hasattr(_arr, "_ndarray"):
+            return int(_arr._ndarray.nbytes)
+        if getattr(_arr.dtype, "kind", None) == "O":
+            return 8 * len(_arr)
+        return None
+
+    @staticmethod
+    def _mem_index_bytes_plan(_idx):
+        import sys as _sys_m
+
+        if isinstance(_idx, pd.RangeIndex):
+            _rng = _idx._range
+            return int(_sys_m.getsizeof(_rng)) + sum(
+                int(_sys_m.getsizeof(getattr(_rng, _a)))
+                for _a in ("start", "stop", "step")
+            )
+        if isinstance(_idx, pd.MultiIndex):
+            _tot = 0
+            for _lvl in _idx.levels:
+                _b = HybridFrame._mem_index_bytes_plan(_lvl)
+                if _b is None:
+                    return None
+                _tot += _b
+            for _codes in _idx.codes:
+                _tot += int(_codes.nbytes)
+            _tot += sum(
+                int(_sys_m.getsizeof(_nm)) for _nm in _idx.names
+            )
+            return _tot
+        if isinstance(_idx, pd.IntervalIndex):
+            return None
+        return HybridFrame._mem_values_nbytes(_idx._values)
+
+    @staticmethod
+    def _mem_is_objectish_index(_idx):
+        if isinstance(_idx, pd.MultiIndex):
+            return any(
+                HybridFrame._mem_is_objectish_index(_l) for _l in _idx.levels
+            )
+        return getattr(_idx.dtype, "kind", None) == "O"
+
+    def _memory_plan(self, _df, _deep):
+        """Per-column memory accounting plan (kinds, itemsizes,
+        extras, nrows, index_bytes) or None when outside the
+        kernel-handled subset. Shared by info() and memory_usage()."""
+        _k = len(_df.columns)
+        _n = len(_df)
+        _kinds = []
+        _itemsizes = []
+        _extras = []
+        for _j in range(_k):
+            _s = _df.iloc[:, _j]
+            _dt = _s.dtype
+            if isinstance(_dt, (pd.SparseDtype, pd.IntervalDtype)):
+                return None
+            if isinstance(_dt, pd.CategoricalDtype):
+                if _deep and _dt.categories.dtype.kind == "O":
+                    return None
+                _cats_b = _dt.categories.memory_usage(deep=_deep)
+                if _cats_b is None:
+                    return None
+                _kinds.append(3)
+                _itemsizes.append(int(_s.array.codes.dtype.itemsize))
+                _extras.append(int(_cats_b))
+            elif HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
+                _kinds.append(4)
+                _itemsizes.append(0)
+                _extras.append(int(_s.array._pa_array.nbytes))
+            else:
+                _mask_arr = getattr(_s.array, "_mask", None)
+                if _mask_arr is not None and hasattr(_s.array, "_data"):
+                    _kinds.append(2)
+                    _itemsizes.append(int(_s.array._data.dtype.itemsize))
+                    _extras.append(0)
+                elif isinstance(_dt, np.dtype) and _dt.kind == "O":
+                    if _deep:
+                        return None
+                    _kinds.append(1)
+                    _itemsizes.append(0)
+                    _extras.append(0)
+                elif isinstance(_dt, pd.StringDtype):
+                    if _deep:
+                        return None
+                    if _dt.storage == "pyarrow":
+                        _kinds.append(4)
+                        _itemsizes.append(0)
+                        _extras.append(int(_s.array._pa_array.nbytes))
+                    else:
+                        _kinds.append(1)
+                        _itemsizes.append(0)
+                        _extras.append(0)
+                elif isinstance(_dt, np.dtype):
+                    _kinds.append(0)
+                    _itemsizes.append(int(_dt.itemsize))
+                    _extras.append(0)
+                elif _dt.kind == "O":
+                    if _deep:
+                        return None
+                    _kinds.append(1)
+                    _itemsizes.append(0)
+                    _extras.append(0)
+                else:
+                    _vb = self._mem_values_nbytes(_s.array)
+                    if _vb is None:
+                        return None
+                    _kinds.append(4)
+                    _itemsizes.append(0)
+                    _extras.append(int(_vb))
+        if _deep and self._mem_is_objectish_index(_df.index):
+            return None
+        _idx_b = self._mem_index_bytes_plan(_df.index)
+        if _idx_b is None:
+            return None
+        return (_kinds, _itemsizes, _extras, int(_n), int(_idx_b))
+
+
     def _try_native_info(self, kwargs):
         """Rust info formatter. Returns True when handled (output
         already written to buf/stdout)."""
@@ -14596,132 +14729,12 @@ class HybridFrame:
                 f"{_key}({_val:d})"
                 for _key, _val in sorted(_dtype_counts.items())
             )
-            def _values_nbytes(_arr):
-                # shallow EA/ndarray nbytes by metadata (pandas formulas)
-                if isinstance(_arr, np.ndarray):
-                    return int(_arr.nbytes)
-                if isinstance(_arr, pd.Categorical):
-                    return int(_arr.codes.nbytes) + _values_nbytes(
-                        _arr.categories._values
-                    )
-                if hasattr(_arr, "_pa_array"):
-                    return int(_arr._pa_array.nbytes)
-                if hasattr(_arr, "_data") and hasattr(_arr, "_mask"):
-                    return int(_arr._data.nbytes) + int(_arr._mask.nbytes)
-                if hasattr(_arr, "_left") and hasattr(_arr, "_right"):
-                    return _values_nbytes(_arr._left) + _values_nbytes(
-                        _arr._right
-                    )
-                if hasattr(_arr, "_ndarray"):
-                    return int(_arr._ndarray.nbytes)
-                if getattr(_arr.dtype, "kind", None) == "O":
-                    return 8 * len(_arr)
-                return None
-
-            def _index_bytes_plan(_idx):
-                import sys as _sys_m
-
-                if isinstance(_idx, pd.RangeIndex):
-                    _rng = _idx._range
-                    return int(_sys_m.getsizeof(_rng)) + sum(
-                        int(_sys_m.getsizeof(getattr(_rng, _a)))
-                        for _a in ("start", "stop", "step")
-                    )
-                if isinstance(_idx, pd.MultiIndex):
-                    _tot = 0
-                    for _lvl in _idx.levels:
-                        _b = _index_bytes_plan(_lvl)
-                        if _b is None:
-                            return None
-                        _tot += _b
-                    for _codes in _idx.codes:
-                        _tot += int(_codes.nbytes)
-                    _tot += sum(
-                        int(_sys_m.getsizeof(_nm)) for _nm in _idx.names
-                    )
-                    return _tot
-                if isinstance(_idx, pd.IntervalIndex):
-                    return None
-                return _values_nbytes(_idx._values)
-
-            def _is_objectish_index(_idx):
-                if isinstance(_idx, pd.MultiIndex):
-                    return any(
-                        _is_objectish_index(_l) for _l in _idx.levels
-                    )
-                return getattr(_idx.dtype, "kind", None) == "O"
-
             def _memory_total_kernel():
-                _kinds = []
-                _itemsizes = []
-                _extras = []
-                for _j in range(_k):
-                    _s = _df.iloc[:, _j]
-                    _dt = _s.dtype
-                    if isinstance(_dt, (pd.SparseDtype, pd.IntervalDtype)):
-                        return None
-                    if isinstance(_dt, pd.CategoricalDtype):
-                        if _deep and _dt.categories.dtype.kind == "O":
-                            return None
-                        _cats_b = _values_nbytes(_dt.categories._values)
-                        if _cats_b is None:
-                            return None
-                        _kinds.append(3)
-                        _itemsizes.append(int(_s.array.codes.dtype.itemsize))
-                        _extras.append(int(_cats_b))
-                    elif HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
-                        _kinds.append(4)
-                        _itemsizes.append(0)
-                        _extras.append(int(_s.array._pa_array.nbytes))
-                    else:
-                        _mask_arr = getattr(_s.array, "_mask", None)
-                        if _mask_arr is not None and hasattr(
-                            _s.array, "_data"
-                        ):
-                            _kinds.append(2)
-                            _itemsizes.append(
-                                int(_s.array._data.dtype.itemsize)
-                            )
-                            _extras.append(0)
-                        elif isinstance(_dt, np.dtype) and _dt.kind == "O":
-                            if _deep:
-                                return None
-                            _kinds.append(1)
-                            _itemsizes.append(0)
-                            _extras.append(0)
-                        elif isinstance(_dt, pd.StringDtype):
-                            if _deep:
-                                return None
-                            _kinds.append(1)
-                            _itemsizes.append(0)
-                            _extras.append(0)
-                        elif isinstance(_dt, np.dtype):
-                            _kinds.append(0)
-                            _itemsizes.append(int(_dt.itemsize))
-                            _extras.append(0)
-                        elif _dt.kind == "O":
-                            if _deep:
-                                return None
-                            _kinds.append(1)
-                            _itemsizes.append(0)
-                            _extras.append(0)
-                        else:
-                            _vb = _values_nbytes(_s.array)
-                            if _vb is None:
-                                return None
-                            _kinds.append(4)
-                            _itemsizes.append(0)
-                            _extras.append(int(_vb))
-                if _deep and _is_objectish_index(_df.index):
+                _plan = self._memory_plan(_df, _deep)
+                if _plan is None:
                     return None
-                _idx_b = _index_bytes_plan(_df.index)
-                if _idx_b is None:
-                    return None
-                return int(
-                    _core.memory_usage_total(
-                        _kinds, _itemsizes, _extras, int(_n), int(_idx_b)
-                    )
-                )
+                return int(_core.memory_usage_total(*_plan))
+
             _mem_line = ""
             if _display_mem:
                 _total = _memory_total_kernel()
@@ -22138,9 +22151,31 @@ class HybridFrame:
         dataset = _HybridIterableDataset(self, target_column, batch_size)
         return DataLoader(dataset, batch_size=None, **kwargs)
 
-    def memory_usage(self, deep: bool = False) -> pd.Series:
+    def memory_usage(
+        self, deep: bool = False, index: bool = True
+    ) -> pd.Series:
         if self._engine is Engine.PANDAS_DATAFRAME and self._df is not None:
-            return self._df.memory_usage(deep=deep)
+            if HAS_RUST:
+                _plan = self._memory_plan(self._df, deep)
+                if _plan is not None:
+                    _kinds, _itemsizes, _extras, _n, _idx_b = _plan
+                    _vals = [
+                        int(
+                            _core.memory_usage_total(
+                                [_k1], [_i1], [_e1], _n, 0
+                            )
+                        )
+                        for _k1, _i1, _e1 in zip(
+                            _kinds, _itemsizes, _extras
+                        )
+                    ]
+                    if index:
+                        _vals = [int(_idx_b)] + _vals
+                        _labels = ["Index"] + list(self._df.columns)
+                    else:
+                        _labels = list(self._df.columns)
+                    return pd.Series(_vals, index=_labels, dtype=np.intp)
+            return self._df.memory_usage(index=index, deep=deep)
         if self._engine is Engine.DUCKDB_RELATION and self._relation is not None:
             est = _estimate_relation_memory(self._relation)
             total_bytes = int(est * (1024 ** 3))

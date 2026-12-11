@@ -1115,3 +1115,31 @@ def test_to_parquet_rust_writer_schema_casts(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_memory_usage_native_matches_pandas():
+    frames = [
+        pd.DataFrame({"i": [1, 2], "f": [1.5, 2.5]}),
+        pd.DataFrame(
+            {
+                "m": pd.array([1, None], dtype="Int64"),
+                "b": pd.array([True, None], dtype="boolean"),
+            }
+        ),
+        pd.DataFrame(
+            {
+                "a": pd.Series([1, None], dtype="int64[pyarrow]"),
+                "s": pd.Series(["x", None], dtype="string[pyarrow]"),
+            }
+        ),
+        pd.DataFrame({"c": pd.Categorical(["a", "b", "a"])}),
+    ]
+    for df in frames:
+        Bd = pd.concat([df] * 2000, ignore_index=True)
+        hf = HybridFrame.from_pandas(Bd.copy(), copy=False)
+        for deep in (False, True):
+            for idxflag in (True, False):
+                pd.testing.assert_series_equal(
+                    hf.memory_usage(index=idxflag, deep=deep),
+                    Bd.memory_usage(index=idxflag, deep=deep),
+                )
