@@ -306,7 +306,7 @@ class MemoryTracker:
     def __init__(self, operation: str, detail: str = "", logger: logging.Logger = None):
         self._op = operation
         self._detail = detail
-        self._log = logger or logger
+        self._log = logger if logger is not None else logging.getLogger(__name__)
         self._snap_before = None
         self._peak_before = 0
 

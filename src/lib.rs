@@ -13079,7 +13079,13 @@ struct FilterParser<'py> {
     toks: Vec<Tok>,
     i: usize,
     py: Python<'py>,
+    depth: usize,
 }
+
+/// Hard cap on recursive-descent nesting (parens / NOT / unary minus /
+/// CASE / calls). Beyond this the parse fails instead of overflowing
+/// the stack (a deep expression previously segfaulted the process).
+const MAX_FILTER_DEPTH: usize = 256;
 
 type Node<'py> = Bound<'py, PyAny>;
 
@@ -13184,6 +13190,15 @@ impl<'py> FilterParser<'py> {
         Ok(node)
     }
     fn parse_not(&mut self) -> PRes<Node<'py>> {
+        if self.depth >= MAX_FILTER_DEPTH {
+            return Err(ParseFail);
+        }
+        self.depth += 1;
+        let r = self.parse_not_inner();
+        self.depth -= 1;
+        r
+    }
+    fn parse_not_inner(&mut self) -> PRes<Node<'py>> {
         if self.accept_kw("NOT") {
             let inner = self.parse_not()?;
             return Ok(tup2(self.py, "not", inner));
@@ -13219,6 +13234,15 @@ impl<'py> FilterParser<'py> {
         Ok(node)
     }
     fn parse_factor(&mut self) -> PRes<Node<'py>> {
+        if self.depth >= MAX_FILTER_DEPTH {
+            return Err(ParseFail);
+        }
+        self.depth += 1;
+        let r = self.parse_factor_inner();
+        self.depth -= 1;
+        r
+    }
+    fn parse_factor_inner(&mut self) -> PRes<Node<'py>> {
         if matches!(self.peek(), Tok::Minus) {
             self.i += 1;
             let inner = self.parse_factor()?;
@@ -13227,6 +13251,15 @@ impl<'py> FilterParser<'py> {
         self.parse_primary()
     }
     fn parse_primary(&mut self) -> PRes<Node<'py>> {
+        if self.depth >= MAX_FILTER_DEPTH {
+            return Err(ParseFail);
+        }
+        self.depth += 1;
+        let r = self.parse_primary_inner();
+        self.depth -= 1;
+        r
+    }
+    fn parse_primary_inner(&mut self) -> PRes<Node<'py>> {
         if matches!(self.peek(), Tok::Lp) {
             self.i += 1;
             let node = self.parse_add()?;
@@ -13298,6 +13331,15 @@ impl<'py> FilterParser<'py> {
         }
     }
     fn parse_atom(&mut self) -> PRes<Node<'py>> {
+        if self.depth >= MAX_FILTER_DEPTH {
+            return Err(ParseFail);
+        }
+        self.depth += 1;
+        let r = self.parse_atom_inner();
+        self.depth -= 1;
+        r
+    }
+    fn parse_atom_inner(&mut self) -> PRes<Node<'py>> {
         if matches!(self.peek(), Tok::Lp) {
             let save = self.i;
             let attempt: Result<Node<'py>, ParseFail> = (|| {
@@ -13471,7 +13513,7 @@ fn parse_sql_filter<'py>(
     value_only: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
     let toks = tokenize_filter(&cond).map_err(|_| PyValueError::new_err("parse fail"))?;
-    let mut parser = FilterParser { toks, i: 0, py };
+    let mut parser = FilterParser { toks, i: 0, py, depth: 0 };
     let res = if value_only {
         parser.parse_value()
     } else {

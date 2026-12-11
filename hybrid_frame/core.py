@@ -299,6 +299,7 @@ class _FilterParser:
     def __init__(self, toks):
         self.toks = toks
         self.i = 0
+        self.depth = 0
 
     def peek(self):
         return self.toks[self.i]
@@ -521,6 +522,25 @@ class _FilterParser:
         raise _FilterParseFail()
 
 
+def _filter_depth_guard(_fn):
+    def _wrapped(self, *args, **kwargs):
+        _d = getattr(self, "depth", 0) + 1
+        if _d > 300:
+            raise _FilterParseFail()
+        self.depth = _d
+        try:
+            return _fn(self, *args, **kwargs)
+        finally:
+            self.depth = _d - 1
+
+    return _wrapped
+
+
+for _guarded in ("parse_not", "parse_factor", "parse_primary", "parse_atom"):
+    setattr(_FilterParser, _guarded, _filter_depth_guard(getattr(_FilterParser, _guarded)))
+del _guarded
+
+
 _FILTER_AST_CACHE: Dict[str, Any] = {}
 
 
@@ -531,6 +551,47 @@ def _parse_sql_filter(cond: Any):
         return None
     if cond in _FILTER_AST_CACHE:
         return _FILTER_AST_CACHE[cond]
+    # Depth pre-scan: absurd nesting must error here rather than
+    # recurse in a parser (stack overflow in Rust) or fall through
+    # to DuckDB with a pathological expression.
+    try:
+        _scan_toks = _tokenize_filter(cond)
+    except Exception:
+        _scan_toks = None
+    if _scan_toks is not None:
+        _paren = _case = _not_run = _minus_run = 0
+        for _kind, _val in _scan_toks:
+            if _kind == "LP":
+                _paren += 1
+                _not_run = _minus_run = 0
+                if _paren > 128:
+                    raise HybridFrameError("filter expression too deeply nested")
+            elif _kind == "RP":
+                _paren = max(0, _paren - 1)
+                _not_run = _minus_run = 0
+            elif _kind == "IDENT":
+                _u = _val.upper() if isinstance(_val, str) else ""
+                if _u == "NOT":
+                    _not_run += 1
+                    if _not_run > 256:
+                        raise HybridFrameError("filter expression too deeply nested")
+                elif _u == "CASE":
+                    _case += 1
+                    _not_run = 0
+                    if _case > 100:
+                        raise HybridFrameError("filter expression too deeply nested")
+                elif _u == "END":
+                    _case = max(0, _case - 1)
+                    _not_run = 0
+                else:
+                    _not_run = 0
+                _minus_run = 0
+            elif _kind == "MINUS":
+                _minus_run += 1
+                if _minus_run > 256:
+                    raise HybridFrameError("filter expression too deeply nested")
+            else:
+                _not_run = _minus_run = 0
     ast = None
     if HAS_RUST:
         try:
@@ -1491,7 +1552,17 @@ class HybridFrame:
 
     @classmethod
     def set_max_memory_gb(cls, limit: float) -> None:
-        cls._MAX_MEMORY_GB = limit
+        try:
+            _limit = float(limit)
+        except (TypeError, ValueError) as e:
+            raise HybridFrameError(
+                f"max memory limit must be a number, got {limit!r}"
+            ) from e
+        if not (_limit >= 0.0) or _limit in (float("inf"), float("-inf")):
+            raise HybridFrameError(
+                "max memory limit must be finite and non-negative (0 disables)"
+            )
+        cls._MAX_MEMORY_GB = _limit
 
     @classmethod
     def set_oom_guard(cls, enabled: bool) -> None:
@@ -1891,6 +1962,10 @@ class HybridFrame:
             Reuse an existing DuckDB connection.  When omitted the instance
             acquires one from the class-level pool.
         """
+        if not isinstance(df, pd.DataFrame):
+            raise HybridFrameError(
+                f"from_pandas requires a DataFrame, got {type(df).__name__}"
+            )
         hf = cls(connection=connection)
         with MemoryTracker("from_pandas", f"shape={df.shape} copy={copy}"):
             hf._df = df.copy() if copy else df
@@ -2340,7 +2415,9 @@ class HybridFrame:
 
         When *condition* is a list of strings they are joined with `` AND ``.
         The condition is evaluated by DuckDB as a SQL expression — only
-        pass trusted input. Simple conditions (comparisons, IS NULL, IN,
+        pass trusted input — this is a full SQL surface (including
+        subqueries against the connection's catalog): never pass
+        untrusted input. Simple conditions (comparisons, IS NULL, IN,
         BETWEEN, AND/OR/NOT over columns and literals) on small
         pandas-resident frames are routed to pandas by the engine selector
         with identical SQL three-valued-logic semantics; everything else
@@ -2348,6 +2425,8 @@ class HybridFrame:
 
         **Complexity:** O(n) — full scan when materialised.
         """
+        if condition is None:
+            raise HybridFrameError("filter condition must not be None")
         if isinstance(condition, list):
             condition = " AND ".join(condition)
         if (
@@ -8856,7 +8935,7 @@ class HybridFrame:
                 return None
             tseries = self._df[on]
         else:
-            if not isinstance(self._df.index, pd.DatetimeIndex):
+            if getattr(self._df.index.dtype, "kind", None) != "M":
                 return None
             tseries = pd.Series(self._df.index)
         if tseries.dtype.kind != "M":
@@ -8990,7 +9069,7 @@ class HybridFrame:
                 return None
             tseries = self._df[on]
         else:
-            if not isinstance(self._df.index, pd.DatetimeIndex):
+            if getattr(self._df.index.dtype, "kind", None) != "M":
                 return None
             tseries = pd.Series(self._df.index)
         if tseries.dtype.kind != "M":
@@ -9097,7 +9176,7 @@ class HybridFrame:
                 return None
             tseries = self._df[on]
         else:
-            if not isinstance(self._df.index, pd.DatetimeIndex):
+            if getattr(self._df.index.dtype, "kind", None) != "M":
                 return None
             tseries = pd.Series(self._df.index)
         if tseries.dtype.kind != "M":
@@ -9188,7 +9267,7 @@ class HybridFrame:
             if _native is not None:
                 return _native
         self._to_pandas()
-        if on is None and not isinstance(self._df.index, pd.DatetimeIndex):
+        if on is None and getattr(self._df.index.dtype, "kind", None) != "M":
             # Parquet-sourced frames carry the stored index as a column;
             # resample on it like the original DatetimeIndex.
             for _cand in ("__index_level_0__", "index"):
@@ -9200,7 +9279,7 @@ class HybridFrame:
         if on is not None:
             resampler = self._df.set_index(on).resample(rule, **kwargs)
         else:
-            if not isinstance(self._df.index, pd.DatetimeIndex):
+            if getattr(self._df.index.dtype, "kind", None) != "M":
                 raise HybridFrameError(
                     "resample requires a DatetimeIndex or on= column"
                 )
@@ -19766,7 +19845,7 @@ class HybridFrame:
         import subprocess as _sp
 
         try:
-            _sp.run(_clip_cmd, input=_tsv, check=True)
+            _sp.run(_clip_cmd, input=_tsv, check=True, timeout=30)
         except Exception:
             return False
         return True
