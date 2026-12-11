@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HybridFrame Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background: #09090b;
+            color: #fafafa;
+            overflow: hidden;
+            width: 1920px;
+            height: 1080px;
+        }
+        
+        .container {
+            width: 1920px;
+            height: 1080px;
+            position: relative;
+            background: radial-gradient(circle at 50% 30%, #18181b 0%, #09090b 80%);
+        }
+        
+        .slide {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 80px;
+            opacity: 0;
+            visibility: hidden;
+        }
+        
+        /* Smooth keyframe transitions for each clip */
+        .slide.clip {
+            visibility: visible;
+            animation: slideTransition 5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        /* Longer clip for slide 4 (code block) */
+        #slide-4.clip {
+            animation: slideTransition 7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        @keyframes slideTransition {
+            0% {
+                opacity: 0;
+                transform: translateY(40px) scale(0.96);
+                filter: blur(12px);
+            }
+            12% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+                filter: blur(0px);
+            }
+            88% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+                filter: blur(0px);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-30px) scale(0.97);
+                filter: blur(10px);
+            }
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 8px 22px;
+            border-radius: 9999px;
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: #fbbf24;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 28px;
+        }
+        
+        .title {
+            font-size: 84px;
+            font-weight: 800;
+            margin-bottom: 24px;
+            background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+            letter-spacing: -2px;
+        }
+        
+        .subtitle {
+            font-size: 38px;
+            color: #a1a1aa;
+            margin-bottom: 40px;
+            text-align: center;
+            font-weight: 400;
+        }
+        
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 36px;
+            max-width: 1440px;
+            width: 100%;
+        }
+        
+        .feature-card {
+            background: #18181b;
+            border-radius: 20px;
+            padding: 40px;
+            text-align: left;
+            border: 1px solid #27272a;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #f59e0b, #10b981);
+        }
+        
+        .feature-icon {
+            font-size: 40px;
+            margin-bottom: 20px;
+            display: inline-block;
+        }
+        
+        .feature-title {
+            font-size: 26px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #ffffff;
+        }
+        
+        .feature-desc {
+            font-size: 20px;
+            color: #a1a1aa;
+            line-height: 1.6;
+        }
+        
+        .code-container {
+            background: #121215;
+            border-radius: 20px;
+            border: 1px solid #27272a;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.8);
+            max-width: 1200px;
+            width: 100%;
+            overflow: hidden;
+        }
+        
+        .code-header {
+            background: #18181b;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #27272a;
+        }
+        
+        .code-dots {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .code-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .dot-red { background: #ef4444; }
+        .dot-yellow { background: #f59e0b; }
+        .dot-green { background: #10b981; }
+        
+        .code-title {
+            margin-left: 20px;
+            font-family: 'Consolas', monospace;
+            font-size: 16px;
+            color: #71717a;
+        }
+        
+        .code-block {
+            padding: 40px;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 24px;
+            line-height: 1.8;
+            text-align: left;
+            color: #f4f4f5;
+        }
+        
+        .code-keyword { color: #f43f5e; font-weight: 600; }
+        .code-string { color: #34d399; }
+        .code-function { color: #fbbf24; }
+        .code-comment { color: #71717a; font-style: italic; }
+        
+        .benchmark-box {
+            background: #18181b;
+            border-radius: 24px;
+            padding: 48px;
+            border: 1px solid #27272a;
+            width: 900px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.7);
+        }
+        
+        .benchmark-bar-group {
+            margin: 28px 0;
+        }
+        
+        .benchmark-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 22px;
+            font-weight: 600;
+            color: #e4e4e7;
+            margin-bottom: 12px;
+        }
+        
+        .benchmark-track {
+            height: 48px;
+            background: #09090b;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid #27272a;
+        }
+        
+        .benchmark-fill {
+            height: 100%;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 20px;
+            font-weight: 700;
+            font-size: 18px;
+            color: #ffffff;
+        }
+        
+        .pandas-bar {
+            background: linear-gradient(90deg, #dc2626, #ef4444);
+            width: 100%;
+        }
+        
+        .hybrid-bar {
+            background: linear-gradient(90deg, #059669, #10b981);
+            width: 4%;
+            min-width: 90px;
+        }
+        
+        .stat-highlight {
+            font-size: 32px;
+            font-weight: 800;
+            color: #34d399;
+            text-align: center;
+            margin-top: 32px;
+        }
+        
+        .cta-box {
+            background: #18181b;
+            border-radius: 20px;
+            padding: 24px 56px;
+            border: 1px solid #f59e0b;
+            box-shadow: 0 0 40px rgba(245, 158, 11, 0.15);
+            font-family: 'Consolas', monospace;
+            font-size: 38px;
+            font-weight: 700;
+            color: #fbbf24;
+            margin-top: 20px;
+        }
+        
+        .cta-url {
+            font-size: 32px;
+            color: #a1a1aa;
+            margin-top: 40px;
+            font-weight: 500;
+        }
+        
+        .footer-logo {
+            position: absolute;
+            bottom: 40px;
+            right: 60px;
+            font-size: 22px;
+            color: #52525b;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" data-composition-id="hybridframe-demo" data-width="1920" data-height="1080" data-duration="37" data-start="0">
+        <!-- Slide 1: Title -->
+        <div class="slide clip" id="slide-1" data-start="0" data-duration="5">
+            <div class="badge">Python High-Performance Engine</div>
+            <h1 class="title">HybridFrame</h1>
+            <p class="subtitle">The Fastest Way to Work with Data in Python</p>
+            <p class="feature-desc" style="font-size: 26px; color: #d4d4d8; max-width: 800px; text-align: center;">
+                DuckDB + Pandas = Zero-Copy Performance
+            </p>
+        </div>
+        
+        <!-- Slide 2: Problem -->
+        <div class="slide clip" id="slide-2" data-start="5" data-duration="5">
+            <div class="badge" style="background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); color: #f87171;">The Problem</div>
+            <h2 class="title" style="font-size: 60px;">Why Traditional Pipelines Lag</h2>
+            <div class="feature-grid" style="margin-top: 20px;">
+                <div class="feature-card">
+                    <div class="feature-icon">⚡</div>
+                    <h3 class="feature-title">Pandas Bottlenecks</h3>
+                    <p class="feature-desc">Complex analytical queries run slowly on large memory footprints.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">💾</div>
+                    <h3 class="feature-title">Memory Limits</h3>
+                    <p class="feature-desc">In-memory operations crash when datasets exceed RAM capacity.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔄</div>
+                    <h3 class="feature-title">Conversion Tax</h3>
+                    <p class="feature-desc">Converting between engines creates heavy memory-copy overhead.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Slide 3: Solution -->
+        <div class="slide clip" id="slide-3" data-start="10" data-duration="5">
+            <div class="badge" style="background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #34d399;">The Solution</div>
+            <h2 class="title" style="font-size: 60px;">Smart Engine Switching</h2>
+            <div class="feature-grid" style="margin-top: 20px;">
+                <div class="feature-card">
+                    <div class="feature-icon">⚡</div>
+                    <h3 class="feature-title">Zero-Copy Transitions</h3>
+                    <p class="feature-desc">Seamless Arrow-based zero-copy bridge between DuckDB and Pandas.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🧠</div>
+                    <h3 class="feature-title">Adaptive Routing</h3>
+                    <p class="feature-desc">Automatically dispatches operations to the fastest available engine.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🚀</div>
+                    <h3 class="feature-title">26x Acceleration</h3>
+                    <p class="feature-desc">Chained sort and head operations run up to 26x faster than Pandas.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Slide 4: Code Example -->
+        <div class="slide clip" id="slide-4" data-start="15" data-duration="7">
+            <div class="badge">Simple Python API</div>
+            <div class="code-container">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <div class="code-dot dot-red"></div>
+                        <div class="code-dot dot-yellow"></div>
+                        <div class="code-dot dot-green"></div>
+                    </div>
+                    <div class="code-title">demo.py</div>
+                </div>
+                <div class="code-block">
+                    <span class="code-keyword">from</span> hybrid_frame <span class="code-keyword">import</span> HybridFrame<br><br>
+                    <span class="code-comment"># Wrap Pandas DataFrame with zero copy</span><br>
+                    hf = HybridFrame.<span class="code-function">from_pandas</span>(df)<br><br>
+                    <span class="code-comment"># Lazy DuckDB execution pipeline</span><br>
+                    result = (<br>
+                    &nbsp;&nbsp;hf<br>
+                    &nbsp;&nbsp;.<span class="code-function">filter</span>(<span class="code-string">"age > 25"</span>)<br>
+                    &nbsp;&nbsp;.<span class="code-function">sort_values</span>(<span class="code-string">"salary"</span>, ascending=<span class="code-keyword">False</span>)<br>
+                    &nbsp;&nbsp;.<span class="code-function">head</span>(<span class="code-string">10</span>)<br>
+                    )<br><br>
+                    <span class="code-comment"># Direct export to scikit-learn format</span><br>
+                    X, y = result.<span class="code-function">to_ml_ready</span>(<span class="code-string">"salary"</span>)
+                </div>
+            </div>
+        </div>
+        
+        <!-- Slide 5: Performance -->
+        <div class="slide clip" id="slide-5" data-start="22" data-duration="5">
+            <div class="badge" style="background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #34d399;">Real-World Benchmark</div>
+            <h2 class="title" style="font-size: 56px;">Execution Speed (1M Rows)</h2>
+            <div class="benchmark-box">
+                <div class="benchmark-bar-group">
+                    <div class="benchmark-header">
+                        <span>Pandas (Sort + Head)</span>
+                        <span>78 ms</span>
+                    </div>
+                    <div class="benchmark-track">
+                        <div class="benchmark-fill pandas-bar">78ms</div>
+                    </div>
+                </div>
+                <div class="benchmark-bar-group">
+                    <div class="benchmark-header">
+                        <span style="color: #34d399;">HybridFrame (Sort + Head)</span>
+                        <span style="color: #34d399;">3 ms</span>
+                    </div>
+                    <div class="benchmark-track">
+                        <div class="benchmark-fill hybrid-bar">3ms</div>
+                    </div>
+                </div>
+                <div class="stat-highlight">⚡ 26x Speedup over native Pandas</div>
+            </div>
+        </div>
+        
+        <!-- Slide 6: Features -->
+        <div class="slide clip" id="slide-6" data-start="27" data-duration="5">
+            <div class="badge">Capabilities</div>
+            <h2 class="title" style="font-size: 56px;">Full DataFrame Toolkit</h2>
+            <div class="feature-grid" style="grid-template-columns: repeat(3, 1fr); margin-top: 10px;">
+                <div class="feature-card">
+                    <div class="feature-icon">🔍</div>
+                    <h3 class="feature-title">Filter & Sort</h3>
+                    <p class="feature-desc">SQL pushdown query optimization</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📊</div>
+                    <h3 class="feature-title">GroupBy Agg</h3>
+                    <p class="feature-desc">Fast parallel aggregations</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔗</div>
+                    <h3 class="feature-title">Relational Joins</h3>
+                    <p class="feature-desc">Cross-engine join optimization</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🧹</div>
+                    <h3 class="feature-title">Data Cleaning</h3>
+                    <p class="feature-desc">fillna, dropna, replace & clip</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🤖</div>
+                    <h3 class="feature-title">ML Preparation</h3>
+                    <p class="feature-desc">One-hot encoding & matrix export</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">💾</div>
+                    <h3 class="feature-title">Out-of-Core</h3>
+                    <p class="feature-desc">Chunked streaming for giant files</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Slide 7: CTA -->
+        <div class="slide clip" id="slide-7" data-start="32" data-duration="5">
+            <div class="badge">Get Started Today</div>
+            <h1 class="title" style="font-size: 72px;">Install HybridFrame</h1>
+            <div class="cta-box">
+                pip install hybrid-frame
+            </div>
+            <p class="cta-url">github.com/shell-bay/hybrid-frame</p>
+            <p class="footer-logo">HybridFrame v0.3.1</p>
+        </div>
+    </div>
+    <script>
+        window.__timelines = window.__timelines || {};
+        window.__timelines["hybridframe-demo"] = {
+            duration: 37,
+            fps: 30
+        };
+    </script>
+</body>
+</html>

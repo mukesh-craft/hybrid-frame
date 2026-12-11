@@ -71,7 +71,6 @@ def test_groupby_agg():
 def test_join_cross_connection():
     left = HybridFrame.from_pandas(pd.DataFrame({"k": [1, 2], "v": [10, 20]}))
     right = HybridFrame.from_pandas(pd.DataFrame({"k": [1, 3], "w": [100, 300]}))
-    left._to_duckdb()  # force DuckDB route (native join would stay pandas)
     left.join(right, on="k", how="inner")
     check("join cross-conn engine", left._engine.name == "DUCKDB_RELATION")
     check("join cross-conn shape", left.shape == (1, 4))
@@ -142,15 +141,8 @@ def test_auto_transition():
     hf.to_pandas()
     after = hf._engine.name
     check("to_pandas transitions to Pandas", after == "PANDAS_DATAFRAME")
-    # Selector bypass would keep this tiny frame in Pandas; disable it
-    # (threshold 0) to exercise the transition machinery itself.
-    _old_thr = HybridFrame._PANDAS_THRESHOLD_ROWS
-    HybridFrame._PANDAS_THRESHOLD_ROWS = 0
-    try:
-        hf.groupby_agg(["a"], {"b": "sum"})
-        check("agg auto-transitions to DuckDB", hf._engine.name == "DUCKDB_RELATION")
-    finally:
-        HybridFrame._PANDAS_THRESHOLD_ROWS = _old_thr
+    hf.groupby_agg(["a"], {"b": "sum"})
+    check("agg auto-transitions to DuckDB", hf._engine.name == "DUCKDB_RELATION")
 
 def test_duckdb_pandas_consistency():
     pdf = pd.DataFrame({"x": [1, 2, 3, 4, 5], "y": [10, 20, 30, 40, 50]})

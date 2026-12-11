@@ -1,32 +1,21 @@
 # HybridFrame
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.4.0-informational.svg" alt="Version 0.4.0">
+  <img src="https://img.shields.io/pypi/v/hybrid-frame.svg" alt="PyPI version">
   <img src="https://img.shields.io/pypi/pyversions/hybrid-frame.svg" alt="Python versions">
   <img src="https://img.shields.io/pypi/l/hybrid-frame.svg" alt="License">
 </p>
 
 <p align="center">
-  <strong>One DataFrame API — pandas ergonomics, Rust kernels, DuckDB scale</strong>
+  <strong>The fastest way to work with data in Python</strong>
 </p>
 
 <p align="center">
-  HybridFrame wraps pandas-style operations with a cost-based engine selector:
-  hot paths run in parallel Rust kernels (<code>hybrid_frame._core</code>),
-  large or lazy work runs in DuckDB, and results materialize back to pandas
-  (Arrow-backed by default) or PyTorch.ready data. No copies between worlds,
-  no configuration — pick the operation, HybridFrame picks the engine.
+  HybridFrame unifies DuckDB (out-of-core, lazy) and Pandas (in-memory, ML) into a single DataFrame API. 
+  Zero-copy transitions. Zero configuration. Just fast data.
 </p>
 
 ---
-
-## Demo Video
-
-A short general overview of what HybridFrame is and how it works:
-
-![HybridFrame overview video](video/hybridframe-demo.mp4)
-
-*If the player above does not render, [download the MP4](video/hybridframe-demo.mp4). Storyboard and re-render instructions: [`video/README.md`](video/README.md).*
 
 ## Quick Start
 
@@ -34,27 +23,26 @@ A short general overview of what HybridFrame is and how it works:
 from hybrid_frame import HybridFrame
 import pandas as pd
 
+# Create from Pandas
 df = pd.DataFrame({
     "name": ["Alice", "Bob", "Charlie", "Diana", "Eve"],
     "age": [25, 30, 35, 28, 32],
     "salary": [50000, 60000, 70000, 55000, 65000],
-    "dept": ["Engineering", "Marketing", "Engineering", "Sales", "Marketing"],
+    "dept": ["Engineering", "Marketing", "Engineering", "Sales", "Marketing"]
 })
 
 hf = HybridFrame.from_pandas(df)
 
-# Chained operations — routed to the best engine per step
+# Lazy DuckDB operations — zero copies
 result = (
-    hf.filter("age > 28")
-      .sort_values("salary", ascending=False)
-      .select(["name", "salary", "dept"])
+    hf
+    .filter("age > 28")
+    .sort_values("salary", ascending=False)
+    .select(["name", "salary", "dept"])
 )
 
-# Materialize for ML
+# Materialize to Pandas for ML
 X, y = result.to_ml_ready("salary")
-
-# Or write it out — through the native Rust Parquet writer
-result.write_parquet("out.parquet")
 ```
 
 ## Installation
@@ -63,145 +51,160 @@ result.write_parquet("out.parquet")
 pip install hybrid-frame
 ```
 
-Optional extras:
+With optional dependencies:
 
 ```bash
+pip install hybrid-frame[arrow]          # Zero-copy Arrow materialization
 pip install hybrid-frame[memory-guard]   # OOM protection with psutil
 pip install hybrid-frame[ml]             # scikit-learn for ML export
-pip install hybrid-frame[all]            # everything
+pip install hybrid-frame[all]            # Everything
 ```
 
-Building from source (Rust extension via maturin):
+## Updates (v0.3.2)
+- Fixed `TypeError` in `diff()` on string columns for newer Pandas versions.
 
-```bash
-pip install maturin
-maturin build --release   # wheels carry hybrid_frame._core
-```
+## Demo Video
 
-Without the Rust extension, HybridFrame falls back to pure-Python/pandas
-paths with identical semantics — slower, but correct.
 
-Requirements: Python ≥ 3.9, `pandas>=2,<3`, `duckdb>=1.3,<2`,
-`numpy>=1.22,<3`, `pyarrow>=14,<23`.
 
-## What's new in 0.4.0 (unreleased)
+https://github.com/user-attachments/assets/b9724de1-17bc-4dc7-83ab-7371ee37cd05
 
-The 0.4.0 line turns HybridFrame from a router into an engine:
 
-- **Native Rust Parquet writer** — `to_parquet` writes through a Rust kernel
-  (no pyarrow writer dependency on the hot path) for a broad gated subset:
-  codecs (none/snappy/gzip/zstd/brotli/LZ4), dictionary encoding, column
-  statistics, Hive `partition_cols`, and `schema=` casts. Types covered
-  include booleans, all integer widths (plain, pandas-masked, and Arrow),
-  floats incl. float16, strings (plain + dictionary), binary, timestamps
-  (s/ms/us/ns, tz-aware), date/timedelta/period, decimals, structs
-  (incl. dictionary-encoded string leaves), and lists nested up to five
-  levels — all dual-reader verified (pyarrow + fastparquet) against
-  pyarrow-written references, with `ARROW:schema` and index preservation
-  (named, datetime, timedelta, period, MultiIndex).
-- **Wider Rust kernel coverage** — parallel groupby/clip/fillna/cum-scans/
-  argsort/rolling/ewm/resample, hash joins (incl. ordered outer), native
-  chain fusion (filter → groupby → top-k), and native writers for
-  CSV/JSON/HTML/Excel/HDF/Stata(117)/ORC/SQL.
-- **Parity fixes** — merge outer/inner matching for masked-int keys, key
-  dtype promotion and sorted outer order; `resample()` and
-  `resample(level=...)` now return proper DatetimeIndex results like pandas.
-- **Anneal formal-verification pipeline (CI)** — Google's Anneal verifier
-  runs in CI against the engine-selector `decide` function (capture and
-  spec preflight pass; the Lean proof is in progress — see
-  [`docs/ANNEAL.md`](docs/ANNEAL.md)). Rust gates: `-D warnings` builds +
-  clippy clean, 600+ regression tests.
-- **Security hardening** — SQL filter depth guards (no stack overflow on
-  adversarial expressions), opt-in `filter(strict=True)` whitelist mode,
-  pickle URL guards, validated setters, OOM-risk warning on large
-  materializations.
 
-### 0.4.0 notes
+## Why HybridFrame?
 
-- Dependency floors: `duckdb>=1.3`, `pyarrow>=14` (required),
-  `pandas>=2` — see the changelog for details.
-- `to_pandas()` materializes Arrow-backed dtypes by default
-  (`arrow_dtype=False` restores classic numpy/object dtypes).
-- `sql()` registers the frame as the literal table name `self`.
-- `resample()` aggregations return a DatetimeIndex with freq/tz,
-  like pandas.
+| Operation | Pandas | HybridFrame | Speedup |
+|-----------|--------|-------------|---------|
+| Filter 1M rows | 19ms | 12ms | **1.5x** |
+| Sort + Head 5 | 78ms | 3ms | **26x** |
+| GroupBy Sum | 13ms | 17ms | 0.7x |
+| Head 5 | 0.01ms | 0.08ms | 0.1x |
 
-## Performance
+*Benchmark on 1M rows, warm start, full round-trip including `.to_pandas()`*
 
-Indicative local medians (Apple Silicon, Dec 2026; reproduce with
-`python benchmarks/bench.py`):
+**Where HybridFrame wins:**
+- Complex analytical queries (filter, sort, groupby, join)
+- Chained operations (filter → sort → head)
+- Large datasets that don't fit in memory
 
-| Operation (1M rows) | Pandas | HybridFrame |
-|---|---|---|
-| `clip` | 7.2 ms | **3.7 ms** |
-| `cumsum` | 13.7 ms | **3.1 ms** |
-| Parallel groupby section | 30.4 ms | **15.9 ms** |
-
-Routing policy (see [`OPTIMIZATION_PLAN.md`](OPTIMIZATION_PLAN.md) and the
-current-state matrix in [`OWN_ENGINE.md`](OWN_ENGINE.md)):
-
-- **Rust kernels** win on pandas-resident bulk work (elementwise, scans,
-  groupby, joins, resample) once data is large enough to amortize threading.
-- **DuckDB** wins on lazy/out-of-core work (large files, chained SQL-style
-  analytics) via its relational engine and spill-to-disk execution.
-- **Pandas** stays best for tiny metadata-ish ops (`head`, `select`,
-  `rename`), which HybridFrame keeps in-engine below per-op size thresholds.
+**Where Pandas wins:**
+- Simple metadata operations (head, tail, select, rename)
+- ML feature engineering (assign, one-hot encode, apply)
 
 ## Features
 
-### Core operations
+### Core Operations
 
 ```python
-hf.filter("age > 25")                       # SQL-style filter expressions
-hf.filter(["age > 25", "salary > 60000"])   # (strict=True for a whitelist grammar)
+# Filter rows
+hf.filter("age > 25")
+hf.filter(["age > 25", "salary > 60000"])
+
+# Select columns
 hf.select(["name", "age"])
+
+# Sort
+hf.sort_values("salary", ascending=False)
 hf.sort_values(["dept", "salary"], ascending=[True, False])
-hf.head(10); hf.tail(10); hf.limit(100)
+
+# Limit rows
+hf.head(10)
+hf.tail(10)
+hf.limit(100)
 ```
 
 ### Aggregations
 
 ```python
+# Single aggregation
 hf.groupby_agg(["dept"], {"salary": "sum"})
+
+# Multiple aggregations
 hf.groupby_agg(["dept"], {"salary": ["sum", "mean", "max"]})
-# sum, mean, min, max, count, nunique, std, var, median, first, last, ...
+
+# Supported: sum, mean, min, max, count, nunique, std, var
 ```
 
-### Joins & set operations
+### Joins
 
 ```python
-hf1.join(hf2, on="id")                       # inner (merge-compatible)
-hf1.join(hf2, on=["id", "date"], how="left")
-hf1.merge(hf2, on="id", how="outer")         # pandas merge semantics
-hf1.union(hf2)                               # UNION ALL
-hf1.union(hf2, all=False)                    # UNION (distinct)
-hf1.intersect(hf2); hf1.except_(hf2)
+# Inner join
+hf1.join(hf2, on="id")
+
+# Left join
+hf1.join(hf2, on="id", how="left")
+
+# Multi-column join
+hf1.join(hf2, on=["id", "date"])
 ```
 
-### Cleaning & feature engineering
+### Set Operations
 
 ```python
-hf.fillna(0); hf.dropna(subset=["age"])
-hf.replace({"old": "new"}); hf.clip(lower=0, upper=100)
+hf1.union(hf2)           # UNION ALL
+hf1.union(hf2, all=False) # UNION (distinct)
+hf1.intersect(hf2)       # INTERSECT
+hf1.except_(hf2)         # EXCEPT
+```
+
+### Data Cleaning
+
+```python
+# Fill missing values
+hf.fillna(0)
+hf.fillna({"age": 0, "name": "Unknown"})
+
+# Drop rows with missing values
+hf.dropna()
+hf.dropna(subset=["age", "salary"])
+
+# Replace values
+hf.replace({"old_value": "new_value"})
+hf.replace({"col1": {1: 10, 2: 20}})
+
+# Clip values
+hf.clip(lower=0, upper=100)
+hf.clip(lower={"age": 0}, upper={"age": 150})
+```
+
+### Feature Engineering
+
+```python
+# Add new columns
 hf.assign(salary_k=lambda df: df["salary"] / 1000)
+
+# One-hot encoding
 hf.one_hot_encode(["dept"])
-hf.cumsum(); hf.cumprod(); hf.diff()
+
+# Type casting
+hf.astype({"age": "int64", "salary": "float64"})
+
+# Cumulative operations
+hf.cumsum()
+hf.cumprod()
+hf.cummin()
+hf.cummax()
+hf.diff()
 ```
 
-### Time series
+### Time Series
 
 ```python
-hf.resample("D").mean()                      # DatetimeIndex result, like pandas
-hf.resample("D", level="ts").sum()           # MultiIndex datetime level
-hf.resample("ME", on="ts").sum()             # on= a datetime column
+# Forward fill
+hf.time_series_impute("ffill")
+
+# Backward fill
+hf.time_series_impute("bfill")
+
+# With datetime column
 hf.time_series_impute("ffill", datetime_col="date")
 ```
 
-### SQL passthrough
+### SQL Passthrough
 
 ```python
 result = hf.sql("""
-    SELECT dept, COUNT(*) AS n, AVG(salary) AS avg_salary
+    SELECT dept, COUNT(*) as count, AVG(salary) as avg_salary
     FROM self
     WHERE age > 25
     GROUP BY dept
@@ -209,88 +212,103 @@ result = hf.sql("""
 """)
 ```
 
-### File I/O (native Rust writers where gated)
+### Streaming & Out-of-Core
 
 ```python
-hf = HybridFrame.from_parquet("data.parquet")
-hf.write_parquet("out.parquet", compression="zstd")   # Rust writer, Hive partitions supported
-hf.write_csv("out.csv", index=False)
-hf.to_pickle("out.pkl"); hf.to_json("out.json"); hf.to_excel("out.xlsx")
-```
-
-Delegated subsets (e.g. complex columns in Parquet, Stata KMP,
-`to_gbq`) fall back to pandas/pyarrow with identical behavior — the
-current-state matrix in [`OWN_ENGINE.md`](OWN_ENGINE.md) lists exactly
-what runs where.
-
-### Streaming & ML export
-
-```python
+# Process in chunks
 for chunk in hf.fetch_chunked(batch_size=10000):
     process(chunk)
 
+# Arrow streaming
+reader = hf.to_arrow_reader(batch_size=8192)
+for batch in reader:
+    process_arrow(batch)
+
+# PyTorch DataLoader
 dataloader = hf.to_torch_dataloader(target_column="salary", batch_size=32)
-X, y = hf.to_ml_ready("salary")
 ```
 
-## Engine selection
-
-HybridFrame routes per operation and data size — no manual engine choice:
-
-| Workload | Engine | Why |
-|---|---|---|
-| Bulk columnar ops (clip, cumsum, groupby, join, resample) | Rust kernels | Parallel, GIL-released, fused chains |
-| Large / lazy / file-resident analytics | DuckDB | Out-of-core, spill-to-disk, SQL planning |
-| Tiny metadata ops (head, select, rename) | Pandas (in-place) | Zero transition cost |
-| Materialization to pandas | Arrow | Zero-copy-ish ArrowDtype path |
-
-Pending-plan fusion: chains like filter → groupby → sort → limit on large
-pandas-resident frames execute as a single fused Rust pass
-(`native_chain_groupby`) instead of step-by-step materializations.
-
-## Memory management
+### File I/O
 
 ```python
-HybridFrame.set_max_memory_gb(4.0)   # validated; data chunking beyond it
-hf.to_pandas(force=True)             # bypass the OOM-risk guard
-hf.memory_usage(deep=True)           # native accounting incl. Arrow buffers
+# Read
+hf = HybridFrame.from_csv("data.csv")
+hf = HybridFrame.from_parquet("data.parquet")
+
+# Write
+hf.write_csv("output.csv")
+hf.write_parquet("output.parquet")
+
+# With options
+hf.write_csv("output.csv", index=False)
 ```
 
-## Thread safety
+## Engine Selection
 
-DuckDB access goes through a bounded connection pool:
+HybridFrame automatically selects the best engine for each operation:
+
+| Operation | Engine | Why |
+|-----------|--------|-----|
+| `filter()` | DuckDB | SQL-native, lazy evaluation |
+| `select()` | Pandas | Zero-copy metadata |
+| `sort_values()` | DuckDB | Efficient top-K with heap |
+| `groupby_agg()` | DuckDB | Native aggregation |
+| `join()` | DuckDB | Hash join, cross-connection transfer |
+| `head()` / `tail()` | Pandas | Immediate materialization |
+| `rename()` / `drop()` | Pandas | Zero-copy metadata |
+| `assign()` | Pandas | ML feature engineering |
+| `one_hot_encode()` | Pandas | Direct DataFrame access |
+
+## Memory Management
+
+```python
+# Set memory limit
+HybridFrame.set_max_memory_gb(4.0)
+
+# Auto-chunking for large materializations
+# (automatically chunks when estimated size > memory limit)
+
+# Force materialization (bypass OOM check)
+hf.to_pandas(force=True)
+```
+
+## Thread Safety
+
+HybridFrame uses a connection pool for thread-safe DuckDB access:
 
 ```python
 import threading
 
 def process_chunk(chunk):
     hf = HybridFrame.from_pandas(chunk)
-    return hf.filter("value > 0").to_pandas()
+    result = hf.filter("value > 0").to_pandas()
 
-threads = [threading.Thread(target=process_chunk, args=(c,)) for c in chunks]
-[t.start() for t in threads]; [t.join() for t in threads]
+threads = [threading.Thread(target=process_chunk, args=(chunk,)) 
+           for chunk in data_chunks]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
 ```
 
-Rust thread count is tunable: `HybridFrame.set_pandas_threads(4)`
-(`0` = all cores, `1` = single-threaded).
+## Type Stubs
 
-## Development
+HybridFrame includes full type stubs for IDE support:
 
-```bash
-pip install maturin
-RUSTFLAGS="-D warnings" maturin build --release --interpreter python3.9
-cargo clippy --release -- -D warnings
-python -m pytest -q    # 600+ tests incl. dual-reader Parquet parity suite
+```python
+hf: HybridFrame = HybridFrame.from_pandas(df)
+result: HybridFrame = hf.filter("age > 25")
+df: pd.DataFrame = result.to_pandas()
 ```
 
-Formal verification of the engine selector runs in CI via Anneal
-(`.github/workflows/anneal.yml`, manual/weekly) — see
-[`docs/ANNEAL.md`](docs/ANNEAL.md) for status and scope limits.
+## Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+Apache License 2.0 - see [LICENSE](https://github.com/shell-bay/hybrid-frame/blob/main/LICENSE) for details.
 
 ## Author
 
-**mukesh** — [GitHub](https://github.com/mukesh-craft)
+**mukesh** - [GitHub](https://github.com/shell-bay)

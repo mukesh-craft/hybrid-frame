@@ -263,10 +263,7 @@ class TestStateTransitions:
         hf_small.to_pandas()
         assert hf_small._engine.name == "PANDAS_DATAFRAME"
 
-    def test_auto_transition_pandas_to_duckdb(self, hf_small, monkeypatch):
-        # Selector bypass disabled (threshold 0) to test the transition itself;
-        # default small-frame bypass is covered in test_hybrid_frame_selector.py.
-        monkeypatch.setattr(HybridFrame, "_PANDAS_THRESHOLD_ROWS", 0)
+    def test_auto_transition_pandas_to_duckdb(self, hf_small):
         hf_small.groupby_agg(["a"], {"b": "sum"})
         assert hf_small._engine.name == "DUCKDB_RELATION"
 
@@ -408,10 +405,7 @@ class TestDuckDBMethods:
         )
         assert result.shape == (1, 2)
 
-    def test_filter_from_pandas_auto_transition(self, hf_small, monkeypatch):
-        # Bypass disabled: verify the pandas->DuckDB transition itself
-        # (default small-frame filter bypass is covered separately).
-        monkeypatch.setattr(HybridFrame, "_PANDAS_THRESHOLD_ROWS", 0)
+    def test_filter_from_pandas_auto_transition(self, hf_small):
         hf_small.filter("a > 1")
         assert hf_small._engine.name == "DUCKDB_RELATION"
         assert hf_small.shape[0] == 2
@@ -496,19 +490,19 @@ class TestJoin:
 
     def test_inner_join(self, left, right):
         left.join(right, on="k", how="inner")
-        assert left.shape == (1, 3)  # key coalesced (pandas merge semantics)
+        assert left.shape == (1, 4)
 
     def test_left_join(self, left, right):
         left.join(right, on="k", how="left")
-        assert left.shape == (2, 3)
+        assert left.shape == (2, 4)
 
     def test_right_join(self, left, right):
         left.join(right, on="k", how="right")
-        assert left.shape == (2, 3)
+        assert left.shape == (2, 4)
 
     def test_outer_join(self, left, right):
         left.join(right, on="k", how="full outer")
-        assert left.shape == (3, 3)
+        assert left.shape == (3, 4)
 
     def test_multi_key_join(self):
         left = HybridFrame.from_pandas(
@@ -518,14 +512,14 @@ class TestJoin:
             pd.DataFrame({"k1": [1, 2], "k2": ["a", "b"], "w": [100, 200]})
         )
         left.join(right, on=["k1", "k2"], how="inner")
-        # columns: k1, k2, v, w = 4 columns (join keys coalesced)
+        # columns: k1, k2, v, k1, k2, w = 6 columns (DuckDB includes both key columns)
         assert left.shape[0] == 2
 
     def test_same_connection(self, left):
         left._to_duckdb()
         right = HybridFrame.from_pandas(pd.DataFrame({"k": [1, 3], "w": [100, 300]}))
         left.join(right, on="k", how="left")
-        assert left.shape == (2, 3)
+        assert left.shape == (2, 4)
 
     def test_join_self(self):
         hf = HybridFrame.from_pandas(pd.DataFrame({"k": [1, 2], "v": [10, 20]}))
@@ -1012,7 +1006,7 @@ class TestStreaming:
         assert sum(b.num_rows for b in batches) == 50
 
     def test_to_arrow_reader_no_pyarrow(self, monkeypatch):
-        monkeypatch.setattr("hybrid_frame.core.HAS_PYARROW", False)
+        monkeypatch.setattr("hybrid_frame.HAS_PYARROW", False)
         hf = HybridFrame.from_pandas(SMALL)
         with pytest.raises(HybridFrameError, match="pyarrow is required"):
             hf.to_arrow_reader()
@@ -1228,8 +1222,7 @@ class TestEdgeCases:
         hf.filter("val_sum > 5")
         assert hf.shape[0] == 1
 
-    def test_chained_duckdb_pandas_duckdb(self, monkeypatch):
-        monkeypatch.setattr(HybridFrame, "_PANDAS_THRESHOLD_ROWS", 0)
+    def test_chained_duckdb_pandas_duckdb(self):
         hf = HybridFrame.from_pandas(SMALL)
         hf._to_duckdb()
         hf.filter("a > 1")
@@ -1333,8 +1326,7 @@ class TestNewMethods:
         hf.distinct()
         assert hf.shape[0] == 2
 
-    def test_distinct_auto_transition(self, monkeypatch):
-        monkeypatch.setattr(HybridFrame, "_PANDAS_THRESHOLD_ROWS", 0)
+    def test_distinct_auto_transition(self):
         df = pd.DataFrame({"a": [1, 1, 2], "b": [10, 10, 20]})
         hf = HybridFrame.from_pandas(df)
         hf.distinct()

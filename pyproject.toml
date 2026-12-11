@@ -1,10 +1,10 @@
 [build-system]
-requires = ["maturin>=1.5,<2.0"]
-build-backend = "maturin"
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "hybrid-frame"
-version = "0.4.0"
+version = "0.3.3"
 description = "High-performance DataFrame unifying DuckDB (out-of-core) and Pandas (ML feature engineering)"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -27,15 +27,12 @@ classifiers = [
     "Topic :: Database :: Database Engines/Servers",
 ]
 dependencies = [
-    "duckdb>=1.3.0,<2.0.0",
-    "pandas>=2.0.0,<3.0.0",
-    "numpy>=1.22.0,<3.0.0",
-    "pyarrow>=14.0.0,<23.0.0",
+    "duckdb>=0.8.0",
+    "pandas>=1.5.0",
 ]
 [project.optional-dependencies]
-arrow = ["pyarrow>=14.0.0,<23.0.0"]
+arrow = ["pyarrow>=6.0.0"]
 memory-guard = ["psutil>=5.9.0"]
-rust = []
 ml = ["scikit-learn>=1.2.0"]
 all = [
     "pyarrow>=6.0.0",
@@ -44,15 +41,13 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/mukesh-craft/hybrid-frame"
-Repository = "https://github.com/mukesh-craft/hybrid-frame"
+Homepage = "https://github.com/shell-bay/hybrid-frame"
+Repository = "https://github.com/shell-bay/hybrid-frame"
 
-[tool.maturin]
-module-name = "hybrid_frame._core"
-python-source = "."
-manifest-path = "Cargo.toml"
+[tool.setuptools]
+packages = ["hybrid_frame"]
 
-[tool.ruff.lint]
+[tool.ruff]
 select = ["E", "F", "W", "I"]
 ignore = ["E501"]
 
