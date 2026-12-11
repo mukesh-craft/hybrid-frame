@@ -21513,7 +21513,7 @@ fn pq_ptype(kind: i64) -> i32 {
         4 | 5 => 1,
         6 => 4,
         7 => 2,
-        9 => 7,
+        9 | 21 => 7,
         10 => 1,
         11 => 2,
         14..=17 => 1,
@@ -21525,7 +21525,7 @@ fn pq_ptype(kind: i64) -> i32 {
 fn pq_write_leaf_schema(w: &mut Tw, kind: i64, name: &[u8], aux: i64, dec_width: i32) {
     w.begin();
         w.f_i32(1, pq_ptype(kind));
-        if kind == 9 {
+        if kind == 9 || kind == 21 {
             w.f_i32(2, dec_width); // type_length (FIXED_LEN_BYTE_ARRAY)
         }
         w.f_i32(3, 1); // OPTIONAL
@@ -21542,6 +21542,14 @@ fn pq_write_leaf_schema(w: &mut Tw, kind: i64, name: &[u8], aux: i64, dec_width:
             w.begin();
             w.f_i32(1, (aux >> 32) as i32);
             w.f_i32(2, aux as i32);
+            w.end();
+            w.end();
+        }
+        if kind == 21 {
+            w.field(10, 12); // logicalType FLOAT16 union
+            w.begin();
+            w.field(15, 12);
+            w.begin();
             w.end();
             w.end();
         }
@@ -21929,6 +21937,19 @@ fn write_parquet_rust<'py>(
                 nested_page.extend_from_slice(data);
                 page = nested_page;
             }
+            21 => {
+                // FLOAT16: FLBA(2) raw half-float bits.
+                let data = bytes_of(&data_bufs[i]);
+                if data.len() != n * 2 {
+                    return Err(bad("float16 data length mismatch"));
+                }
+                dec_widths[i] = 2;
+                for row in 0..n {
+                    if valid[row] != 0 {
+                        page.extend_from_slice(&data[row * 2..row * 2 + 2]);
+                    }
+                }
+            }
             12 => {
                 // LIST<element>: datas = flattened PLAIN elements,
                 // offsets_list = int64 element-count offsets (n+1),
@@ -22255,6 +22276,59 @@ fn write_parquet_rust<'py>(
                         mx = Some(b.to_le_bytes().to_vec());
                     }
                 }
+                21 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let decode_half = |h: u16| -> f32 {
+                        let sign: u32 = ((h >> 15) & 1) as u32;
+                        let exp: u32 = ((h >> 10) & 0x1f) as u32;
+                        let frac: u32 = (h & 0x3ff) as u32;
+                        let bits: u32 = if exp == 0 {
+                            if frac == 0 {
+                                sign << 31
+                            } else {
+                                // subnormal: normalize
+                                let mut e: i32 = -14;
+                                let mut f = frac;
+                                while f & 0x400 == 0 {
+                                    f <<= 1;
+                                    e -= 1;
+                                }
+                                let f2 = f & 0x3ff;
+                                (sign << 31)
+                                    | (((e + 112) as u32) << 23)
+                                    | (f2 << 13)
+                            }
+                        } else if exp == 31 {
+                            (sign << 31) | (0xff << 23) | (frac << 13)
+                        } else {
+                            (sign << 31) | ((exp + 112) << 23) | (frac << 13)
+                        };
+                        f32::from_bits(bits)
+                    };
+                    let mut lo: Option<(f32, [u8; 2])> = None;
+                    let mut hi: Option<(f32, [u8; 2])> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let raw: [u8; 2] = data[row * 2..row * 2 + 2]
+                                .try_into()
+                                .unwrap();
+                            let v = decode_half(u16::from_le_bytes(raw));
+                            if v.is_nan() {
+                                continue;
+                            }
+                            if lo.as_ref().is_none_or(|(c, _)| v < *c) {
+                                lo = Some((v, raw));
+                            }
+                            if hi.as_ref().is_none_or(|(c, _)| v > *c) {
+                                hi = Some((v, raw));
+                            }
+                        }
+                    }
+                    if let (Some((_, a)), Some((_, b))) = (lo, hi) {
+                        mn = Some(a.to_vec());
+                        mx = Some(b.to_vec());
+                    }
+                }
                 3 | 8 | 19 => {
                     let data = bytes_of(&data_bufs[i]);
                     let offb = bytes_of(&off_bufs[i]);
@@ -22346,7 +22420,7 @@ fn write_parquet_rust<'py>(
             4 | 5 => 1,
             6 => 4,
             7 => 2,
-            9 => 7,
+            9 | 21 => 7,
             10 => 1,
             11 => 2,
             14..=17 => 1,

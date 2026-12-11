@@ -15308,23 +15308,29 @@ class HybridFrame:
                             _off_cpq = b""
                             _extra_cpq = None
                             if pa.types.is_integer(_ty_cpq):
-                                if _ty_cpq.bit_width not in (32, 64) or (
-                                    pa.types.is_unsigned_integer(_ty_cpq)
-                                    and _ty_cpq.bit_width == 64
-                                ):
-                                    raise ValueError("int width schema gate")
-                                _kind_cpq = 1 if _ty_cpq.bit_width == 64 else 4
-                                if pa.types.is_unsigned_integer(_ty_cpq):
-                                    _kind_cpq = 5 if _ty_cpq.bit_width == 32 else 1
-                                _dtbuf_cpq = (
-                                    np.int64
-                                    if _ty_cpq.bit_width == 64
-                                    else np.int32
-                                    if _ty_cpq.bit_width == 32
-                                    else np.int16
-                                    if _ty_cpq.bit_width == 16
-                                    else np.int8
+                                _unsigned_cpq = pa.types.is_unsigned_integer(
+                                    _ty_cpq
                                 )
+                                _kind_cpq = {
+                                    (False, 64): 1,
+                                    (False, 32): 4,
+                                    (False, 16): 15,
+                                    (False, 8): 14,
+                                    (True, 64): 18,
+                                    (True, 32): 5,
+                                    (True, 16): 17,
+                                    (True, 8): 16,
+                                }[(_unsigned_cpq, _ty_cpq.bit_width)]
+                                _dtbuf_cpq = {
+                                    (False, 64): np.int64,
+                                    (False, 32): np.int32,
+                                    (False, 16): np.int16,
+                                    (False, 8): np.int8,
+                                    (True, 64): np.uint64,
+                                    (True, 32): np.uint32,
+                                    (True, 16): np.uint16,
+                                    (True, 8): np.uint8,
+                                }[(_unsigned_cpq, _ty_cpq.bit_width)]
                                 _vals_cpq = np.frombuffer(
                                     _bufs_cpq[1], dtype=_dtbuf_cpq
                                 )[:_n_cpq]
@@ -15335,7 +15341,13 @@ class HybridFrame:
                                         _vals_cpq.astype(np.int64, copy=False),
                                         0,
                                     ).tobytes()
-                                elif _kind_cpq == 5:
+                                elif _kind_cpq == 18:
+                                    _data_cpq = np.where(
+                                        _valid_cpq == 1,
+                                        _vals_cpq.astype(np.uint64, copy=False),
+                                        0,
+                                    ).tobytes()
+                                elif _kind_cpq in (5, 16, 17):
                                     _data_cpq = np.where(
                                         _valid_cpq == 1,
                                         _vals_cpq.astype(np.uint32, copy=False),
@@ -15347,6 +15359,18 @@ class HybridFrame:
                                         _vals_cpq.astype(np.int32, copy=False),
                                         0,
                                     ).tobytes()
+                            elif (
+                                pa.types.is_floating(_ty_cpq)
+                                and _ty_cpq.bit_width == 16
+                            ):
+                                _kind_cpq = 21
+                                _vals_cpq = np.frombuffer(
+                                    _bufs_cpq[1], dtype=np.uint16
+                                )[:_n_cpq]
+                                _data_cpq = np.where(
+                                    _valid_cpq == 1, _vals_cpq, 0
+                                ).tobytes()
+                                _pt_cpq = "float16"
                             elif pa.types.is_floating(_ty_cpq):
                                 _kind_cpq = 2 if _ty_cpq.bit_width == 64 else 6
                                 _dtbuf_cpq = (
@@ -15366,7 +15390,7 @@ class HybridFrame:
                             elif pa.types.is_boolean(_ty_cpq):
                                 _kind_cpq = 0
                                 _bits_cpq = np.unpackbits(
-                                    np.frombuffer(_bufs_cpq[2], dtype=np.uint8),
+                                    np.frombuffer(_bufs_cpq[1], dtype=np.uint8),
                                     bitorder="little",
                                 )[:_n_cpq]
                                 _data_cpq = np.where(
@@ -15717,6 +15741,7 @@ class HybridFrame:
                                 or pa.types.is_uint32(_ft_st_rpq)
                                 or pa.types.is_float32(_ft_st_rpq)
                                 or pa.types.is_float64(_ft_st_rpq)
+                                or pa.types.is_float16(_ft_st_rpq)
                                 or pa.types.is_int8(_ft_st_rpq)
                                 or pa.types.is_int16(_ft_st_rpq)
                                 or pa.types.is_uint8(_ft_st_rpq)
@@ -15733,6 +15758,8 @@ class HybridFrame:
                                     _npdt_st_rpq, _kind_st_rpq = np.float32, 6
                                 elif pa.types.is_float64(_ft_st_rpq):
                                     _npdt_st_rpq, _kind_st_rpq = np.float64, 2
+                                elif pa.types.is_float16(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.uint16, 21
                                 elif pa.types.is_int8(_ft_st_rpq):
                                     _npdt_st_rpq, _kind_st_rpq = np.int8, 14
                                 elif pa.types.is_int16(_ft_st_rpq):
@@ -16090,6 +16117,23 @@ class HybridFrame:
                             else str(_dt)
                             if isinstance(_dt, pd.UInt64Dtype)
                             else "uint64"
+                        )
+                    elif _dt.kind == "f" and getattr(_dt, "itemsize", None) == 2:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.float16, na_value=np.float16(0))
+                        )
+                        _kind_rpq = 21
+                        _data_rpq = np.where(
+                            _valid_rpq == 1,
+                            _vals_rpq.view(np.uint16),
+                            0,
+                        ).astype(np.uint16, copy=False).tobytes()
+                        _off_rpq = b""
+                        _pt_rpq = "float16"
+                        _nt_rpq = (
+                            "halffloat[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else "float16"
                         )
                     elif _dt.kind == "f" and getattr(_dt, "itemsize", None) == 4:
                         _vals_rpq = np.ascontiguousarray(

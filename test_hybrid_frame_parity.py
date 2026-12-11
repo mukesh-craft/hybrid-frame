@@ -1694,3 +1694,88 @@ def test_to_parquet_rust_writer_nested_list_columns(tmp_path):
     tr = pq.read_table(ref)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_to_parquet_rust_writer_cast_int_widths_and_float16(tmp_path):
+    import numpy as np
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    df = pd.DataFrame(
+        {"x": pd.array([1, None, 3], dtype="Int64"), "v": [1, 2, 3]}
+    )
+    for label, ty in [
+        ("int8", pa.int8()),
+        ("int16", pa.int16()),
+        ("uint8", pa.uint8()),
+        ("uint16", pa.uint16()),
+        ("uint64", pa.uint64()),
+    ]:
+        sch = pa.schema([("x", ty), ("v", pa.int64())])
+        mine = tmp_path / f"cast-{label}-mine.parquet"
+        ref = tmp_path / f"cast-{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, schema=sch, index=False
+        )
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, schema=sch, index=False)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
+
+    # float16 via schema cast, plain float16 column, and bool cast.
+    sch16 = pa.schema([("x", pa.float16()), ("v", pa.int64())])
+    df16 = pd.DataFrame({"x": [1.5, 2.25, None], "v": [1, 2, 3]})
+    mine = tmp_path / "cast-float16-mine.parquet"
+    ref = tmp_path / "cast-float16-ref.parquet"
+    HybridFrame.from_pandas(df16.copy(), copy=False).to_parquet(
+        mine, schema=sch16, index=False
+    )
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df16.to_parquet(ref, schema=sch16, index=False)
+    for eng in ("pyarrow", "fastparquet"):
+        if eng == "fastparquet":
+            pytest.importorskip("fastparquet")
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine=eng),
+            pd.read_parquet(ref, engine=eng),
+        )
+
+    df_plain16 = pd.DataFrame(
+        {"x": np.array([1.5, np.nan, 2.25], dtype=np.float16), "v": [1, 2, 3]}
+    )
+    mine = tmp_path / "plain-float16-mine.parquet"
+    ref = tmp_path / "plain-float16-ref.parquet"
+    HybridFrame.from_pandas(df_plain16.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df_plain16.to_parquet(ref)
+    for eng in ("pyarrow", "fastparquet"):
+        if eng == "fastparquet":
+            pytest.importorskip("fastparquet")
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine=eng),
+            pd.read_parquet(ref, engine=eng),
+        )
+
+    sch_bool = pa.schema([("x", pa.bool_()), ("v", pa.int64())])
+    df_bool = pd.DataFrame({"x": [1, 0, 1], "v": [1, 2, 3]})
+    mine = tmp_path / "cast-bool-mine.parquet"
+    ref = tmp_path / "cast-bool-ref.parquet"
+    HybridFrame.from_pandas(df_bool.copy(), copy=False).to_parquet(
+        mine, schema=sch_bool, index=False
+    )
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df_bool.to_parquet(ref, schema=sch_bool, index=False)
+    for eng in ("pyarrow", "fastparquet"):
+        if eng == "fastparquet":
+            pytest.importorskip("fastparquet")
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine=eng),
+            pd.read_parquet(ref, engine=eng),
+        )
