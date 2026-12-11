@@ -10,7 +10,7 @@
   Gated type coverage: all integer widths (plain/masked/Arrow), floats
   incl. float16, plain + dictionary strings, binary, timestamps
   (s/ms/us/ns, tz-aware), date/timedelta/period, decimals, structs
-  (leaf expansion), and lists nested up to five levels. Index
+  (leaf expansion), and lists nested up to 39 levels (level packing widens at depths 16 and 32). Index
   preservation for named/datetime/timedelta/period/MultiIndex indexes.
   Everything outside the gate delegates to pyarrow with identical
   behavior; gated writes are dual-reader (pyarrow+fastparquet)

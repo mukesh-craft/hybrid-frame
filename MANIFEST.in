@@ -1,2 +1,10 @@
-include hybrid_frame.pyi
 include README.md
+include LICENSE
+include CHANGELOG.md
+include pyproject.toml
+include Cargo.toml
+include Cargo.lock
+recursive-include hybrid_frame *.py *.pyi
+recursive-include src *.rs
+global-exclude *.pyc
+global-exclude __pycache__
