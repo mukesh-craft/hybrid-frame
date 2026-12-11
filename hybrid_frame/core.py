@@ -15900,15 +15900,28 @@ class HybridFrame:
                         and isinstance(_dt, pd.ArrowDtype)
                         and pa.types.is_boolean(_dt.pyarrow_dtype)
                     ):
-                        if (
-                            HAS_PYARROW
-                            and isinstance(_dt, pd.ArrowDtype)
-                            and not bool(_valid_rpq.all())
-                        ):
-                            raise ValueError("masked arrow bool gate")
-                        _vals_rpq = np.ascontiguousarray(
-                            _s.to_numpy(dtype=np.uint8, na_value=0)
-                        )
+                        if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
+                            _arr_b_rpq = pa.Table.from_pandas(
+                                _df[[_c]], preserve_index=False
+                            ).column(0).combine_chunks()
+                            if _arr_b_rpq.offset != 0:
+                                _arr_b_rpq = pa.array(
+                                    _arr_b_rpq.to_pylist(), type=_arr_b_rpq.type
+                                )
+                            _bbufs_rpq = _arr_b_rpq.buffers()
+                            if len(_bbufs_rpq) > 1 and _bbufs_rpq[1] is not None:
+                                _vals_rpq = np.ascontiguousarray(
+                                    np.unpackbits(
+                                        np.frombuffer(_bbufs_rpq[1], dtype=np.uint8),
+                                        bitorder="little",
+                                    )[: len(_df)]
+                                )
+                            else:
+                                _vals_rpq = np.zeros(len(_df), dtype=np.uint8)
+                        else:
+                            _vals_rpq = np.ascontiguousarray(
+                                _s.to_numpy(dtype=np.uint8, na_value=0)
+                            )
                         if _vals_rpq.dtype != np.uint8:
                             _vals_rpq = _vals_rpq.astype(np.uint8)
                         _kind_rpq = 0
@@ -15923,12 +15936,6 @@ class HybridFrame:
                             else "bool"
                         )
                     elif _dt.kind == "i" and getattr(_dt, "itemsize", 8) == 8:
-                        if (
-                            HAS_PYARROW
-                            and isinstance(_dt, pd.ArrowDtype)
-                            and not bool(_valid_rpq.all())
-                        ):
-                            raise ValueError("masked arrow int gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.int64, na_value=0)
                         )
@@ -15944,12 +15951,6 @@ class HybridFrame:
                             else "int64"
                         )
                     elif _dt.kind == "i" and getattr(_dt, "itemsize", None) == 4:
-                        if (
-                            HAS_PYARROW
-                            and isinstance(_dt, pd.ArrowDtype)
-                            and not bool(_valid_rpq.all())
-                        ):
-                            raise ValueError("masked arrow int gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.int32, na_value=0)
                         )
@@ -15965,12 +15966,6 @@ class HybridFrame:
                             else "int32"
                         )
                     elif _dt.kind == "u" and getattr(_dt, "itemsize", None) == 4:
-                        if (
-                            HAS_PYARROW
-                            and isinstance(_dt, pd.ArrowDtype)
-                            and not bool(_valid_rpq.all())
-                        ):
-                            raise ValueError("masked arrow int gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.uint32, na_value=0)
                         )
@@ -16027,51 +16022,101 @@ class HybridFrame:
                         )
                         or _dt.kind == "M"
                     ):
-                        if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
-                            raise ValueError("arrow timestamp outside rust gate")
-                        if isinstance(_dt, pd.DatetimeTZDtype):
-                            _unit_rpq = _dt.unit
-                            _tz_rpq = str(_dt.tz)
-                        else:
-                            _unit_rpq = np.datetime_data(_dt)[0]
-                            _tz_rpq = None
-                        if _unit_rpq not in ("ns", "us", "ms", "s"):
-                            raise ValueError("timestamp unit gate")
-                        _vals_rpq = np.ascontiguousarray(
-                            _s.to_numpy(dtype=f"datetime64[{_unit_rpq}]").view("int64")
+                        _is_arrow_ts_rpq = HAS_PYARROW and isinstance(
+                            _dt, pd.ArrowDtype
                         )
-                        if _unit_rpq == "s":
-                            # parquet-cpp stores s-unit timestamps as
-                            # MILLIS logical values scaled by 1000.
-                            _vvalid_rpq = _vals_rpq[_valid_rpq == 1]
-                            _lim_rpq = (2**63 - 1) // 1000
-                            if len(_vvalid_rpq) and (
-                                int(_vvalid_rpq.min()) < -_lim_rpq
-                                or int(_vvalid_rpq.max()) > _lim_rpq
-                            ):
-                                raise ValueError("s-unit overflow gate")
-                            _vals_rpq = _vals_rpq * 1000
-                        _vals_rpq = np.where(
-                            _valid_rpq == 1, _vals_rpq, 0
-                        ).astype(np.int64, copy=False)
-                        _kind_rpq = 7
-                        _data_rpq = _vals_rpq.tobytes()
-                        _off_rpq = b""
-                        _unit_member_rpq = {"ms": 1, "s": 1, "us": 2, "ns": 3}[_unit_rpq]
-                        _aux_rpq = _unit_member_rpq | (
-                            (1 << 8) if _tz_rpq is not None else 0
-                        )
-                        if _tz_rpq is not None:
-                            _pt_rpq, _nt_rpq = (
-                                "datetimetz",
-                                "datetime64[ns]",
-                            )
-                            _meta_extra_rpq = {"timezone": _tz_rpq}
+                        if _is_arrow_ts_rpq and (
+                            pa.types.is_date32(_dt.pyarrow_dtype)
+                            or pa.types.is_date64(_dt.pyarrow_dtype)
+                        ):
+                            _kind_rpq = 10
+                            _arr_d_rpq = pa.Table.from_pandas(
+                                _df[[_c]], preserve_index=False
+                            ).column(0).combine_chunks()
+                            if _arr_d_rpq.offset != 0:
+                                _arr_d_rpq = pa.array(
+                                    _arr_d_rpq.to_pylist(), type=_arr_d_rpq.type
+                                )
+                            _dbufs_rpq = _arr_d_rpq.buffers()
+                            if pa.types.is_date32(_dt.pyarrow_dtype):
+                                if _dbufs_rpq[1] is None:
+                                    _data_rpq = b"\x00" * (len(_df) * 4)
+                                else:
+                                    _data_rpq = np.ascontiguousarray(
+                                        np.frombuffer(
+                                            _dbufs_rpq[1], dtype=np.int32
+                                        )[: len(_df)]
+                                    ).tobytes()
+                            else:
+                                _ms_d_rpq = np.frombuffer(
+                                    _dbufs_rpq[1], dtype=np.int64
+                                )[: len(_df)].astype(np.int64, copy=True)
+                                _data_rpq = np.ascontiguousarray(
+                                    np.where(
+                                        _valid_rpq == 1, _ms_d_rpq // 86400000, 0
+                                    ).astype(np.int32)
+                                ).tobytes()
+                            _off_rpq = b""
+                            _pt_rpq, _nt_rpq = "date", str(_dt)
+                        elif _is_arrow_ts_rpq and not pa.types.is_timestamp(
+                            _dt.pyarrow_dtype
+                        ):
+                            raise ValueError("arrow kind-m non-ts gate")
                         else:
-                            _pt_rpq, _nt_rpq = (
-                                "datetime",
-                                f"datetime64[{_unit_rpq}]",
+                            if _is_arrow_ts_rpq:
+                                _unit_rpq = _dt.pyarrow_dtype.unit
+                                _tz_rpq = _dt.pyarrow_dtype.tz
+                            elif isinstance(_dt, pd.DatetimeTZDtype):
+                                _unit_rpq = _dt.unit
+                                _tz_rpq = str(_dt.tz)
+                            else:
+                                _unit_rpq = np.datetime_data(_dt)[0]
+                                _tz_rpq = None
+                            if _unit_rpq not in ("ns", "us", "ms", "s"):
+                                raise ValueError("timestamp unit gate")
+                            _vals_rpq = np.ascontiguousarray(
+                                _s.to_numpy(dtype=f"datetime64[{_unit_rpq}]").view("int64")
                             )
+                            if _unit_rpq == "s":
+                                # parquet-cpp stores s-unit timestamps as
+                                # MILLIS logical values scaled by 1000.
+                                _vvalid_rpq = _vals_rpq[_valid_rpq == 1]
+                                _lim_rpq = (2**63 - 1) // 1000
+                                if len(_vvalid_rpq) and (
+                                    int(_vvalid_rpq.min()) < -_lim_rpq
+                                    or int(_vvalid_rpq.max()) > _lim_rpq
+                                ):
+                                    raise ValueError("s-unit overflow gate")
+                                _vals_rpq = _vals_rpq * 1000
+                            _vals_rpq = np.where(
+                                _valid_rpq == 1, _vals_rpq, 0
+                            ).astype(np.int64, copy=False)
+                            _kind_rpq = 7
+                            _data_rpq = _vals_rpq.tobytes()
+                            _off_rpq = b""
+                            _unit_member_rpq = {"ms": 1, "s": 1, "us": 2, "ns": 3}[_unit_rpq]
+                            _aux_rpq = _unit_member_rpq | (
+                                (1 << 8) if _tz_rpq is not None else 0
+                            )
+                            if _is_arrow_ts_rpq:
+                                _pt_rpq = (
+                                    "datetimetz"
+                                    if _tz_rpq is not None
+                                    else "datetime"
+                                )
+                                _nt_rpq = str(_dt)
+                                _meta_extra_rpq = None
+                            elif _tz_rpq is not None:
+                                _pt_rpq, _nt_rpq = (
+                                    "datetimetz",
+                                    "datetime64[ns]",
+                                )
+                                _meta_extra_rpq = {"timezone": _tz_rpq}
+                            else:
+                                _pt_rpq, _nt_rpq = (
+                                    "datetime",
+                                    f"datetime64[{_unit_rpq}]",
+                                )
                     elif _dt.kind == "f" and getattr(_dt, "itemsize", 8) == 8:
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.float64, na_value=0.0)
@@ -16088,19 +16133,49 @@ class HybridFrame:
                             else "float64"
                         )
                     elif _dt.kind == "m":
-                        _unit_rpq = np.datetime_data(_dt)[0]
+                        if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
+                            _unit_rpq = _dt.pyarrow_dtype.unit
+                            if _unit_rpq not in ("ns", "us", "ms", "s"):
+                                raise ValueError("arrow duration unit gate")
+                            _arr_td_rpq = pa.Table.from_pandas(
+                                _df[[_c]], preserve_index=False
+                            ).column(0).combine_chunks()
+                            if _arr_td_rpq.offset != 0:
+                                _arr_td_rpq = pa.array(
+                                    _arr_td_rpq.to_pylist(),
+                                    type=_arr_td_rpq.type,
+                                )
+                            _tdbufs_rpq = _arr_td_rpq.buffers()
+                            if _tdbufs_rpq[1] is None:
+                                _vals_rpq = np.zeros(len(_df), dtype=np.int64)
+                            else:
+                                _vals_rpq = np.ascontiguousarray(
+                                    np.frombuffer(
+                                        _tdbufs_rpq[1], dtype=np.int64
+                                    )[: len(_df)]
+                                )
+                        else:
+                            _unit_rpq = np.datetime_data(_dt)[0]
+                            _vals_rpq = np.ascontiguousarray(
+                                _s.to_numpy(
+                                    dtype=f"timedelta64[{_unit_rpq}]"
+                                ).view("int64")
+                            )
                         _vals_rpq = np.ascontiguousarray(
-                            _s.to_numpy(dtype=f"timedelta64[{_unit_rpq}]").view(
-                                "int64"
+                            np.where(_valid_rpq == 1, _vals_rpq, 0).astype(
+                                np.int64, copy=False
                             )
                         )
-                        _vals_rpq = np.where(
-                            _valid_rpq == 1, _vals_rpq, 0
-                        ).astype(np.int64, copy=False)
                         _kind_rpq = 11
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _pt_rpq, _nt_rpq = "object", f"timedelta64[{_unit_rpq}]"
+                        _pt_rpq = "object"
+                        _nt_rpq = (
+                            str(_dt)
+                            if HAS_PYARROW
+                            and isinstance(_dt, pd.ArrowDtype)
+                            else f"timedelta64[{_unit_rpq}]"
+                        )
                     elif _dt.kind == "O":
                         from datetime import date as _date_cls_rpq
                         from datetime import datetime as _datetime_cls_rpq
@@ -16531,14 +16606,14 @@ class HybridFrame:
                                 for _v in _ix_nonnull_rpq
                             )
                         _virtual_range_rpq = False
-                        if isinstance(_ix_rpq, pd.RangeIndex) and _ix_rpq.name is None:
-                            # pyarrow writes unnamed RangeIndex as range
-                            # metadata only (no physical column).
+                        if isinstance(_ix_rpq, pd.RangeIndex):
+                            # pyarrow writes RangeIndex (named or not) as
+                            # range metadata only (no physical column).
                             _virtual_range_rpq = True
                             _index_columns_rpq.append(
                                 {
                                     "kind": "range",
-                                    "name": None,
+                                    "name": _ix_rpq.name,
                                     "start": int(_ix_rpq.start),
                                     "stop": int(_ix_rpq.stop),
                                     "step": int(_ix_rpq.step),
@@ -16852,7 +16927,9 @@ class HybridFrame:
                         ),
                     )
                     _arrow_schema_rpq = _b64_rpq.b64encode(
-                        _tbl_rpq.schema.serialize()
+                        _tbl_rpq.schema.with_metadata(
+                            {"pandas": _pmeta_rpq.decode("utf-8")}
+                        ).serialize()
                     )
                 _top_kinds_rpq = []
                 _groups_rpq = []

@@ -1370,3 +1370,71 @@ def test_to_parquet_rust_writer_struct_columns(tmp_path):
     tr = pq.read_table(ref2)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_to_parquet_rust_writer_masked_arrow_temporal(tmp_path):
+    import pyarrow.parquet as pq
+
+    def frame_of(series):
+        return pd.DataFrame({"x": series, "v": range(len(series))})
+
+    cases = [
+        ("int64", pd.array([1, pd.NA, 3], dtype="int64[pyarrow]")),
+        ("int32", pd.array([1, pd.NA, 3], dtype="int32[pyarrow]")),
+        ("uint32", pd.array([1, pd.NA, 3], dtype="uint32[pyarrow]")),
+        ("bool", pd.array([True, pd.NA, False], dtype="bool[pyarrow]")),
+        ("float64", pd.array([1.5, pd.NA, 3.5], dtype="double[pyarrow]")),
+        (
+            "ts_s",
+            pd.to_datetime(["2024-01-01", None, "2024-01-03"]).astype(
+                "timestamp[s][pyarrow]"
+            ),
+        ),
+        (
+            "ts_us",
+            pd.to_datetime(["2024-01-01", None, "2024-01-03"]).astype(
+                "timestamp[us][pyarrow]"
+            ),
+        ),
+        (
+            "ts_ns_tz",
+            pd.to_datetime(["2024-01-01", None])
+            .tz_localize("America/New_York")
+            .astype("timestamp[ns, tz=America/New_York][pyarrow]"),
+        ),
+        (
+            "date32",
+            pd.array(
+                [pd.Timestamp("2024-01-01").date(), None],
+                dtype="date32[pyarrow]",
+            ),
+        ),
+        (
+            "date64",
+            pd.array(
+                [pd.Timestamp("2024-01-01").date(), None],
+                dtype="date64[pyarrow]",
+            ),
+        ),
+        (
+            "duration_ns",
+            pd.array([pd.Timedelta(days=1), None], dtype="duration[ns][pyarrow]"),
+        ),
+        (
+            "duration_us",
+            pd.array([pd.Timedelta(days=1), None], dtype="duration[us][pyarrow]"),
+        ),
+    ]
+    for label, series in cases:
+        df = frame_of(series)
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine="pyarrow"),
+            pd.read_parquet(ref, engine="pyarrow"),
+        )
