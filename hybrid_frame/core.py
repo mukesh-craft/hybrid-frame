@@ -15465,7 +15465,6 @@ class HybridFrame:
                         _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
                         _auxs_rpq.append(0)
                         _codes_list_rpq.append(b"")
-                        _codes_list_rpq.append(b"")
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
@@ -15531,6 +15530,7 @@ class HybridFrame:
                         _offs_rpq.append(b"")
                         _valids_rpq.append(np.ascontiguousarray(_valid_ix))
                         _auxs_rpq.append(int(_aux_ix))
+                        _codes_list_rpq.append(b"")
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
