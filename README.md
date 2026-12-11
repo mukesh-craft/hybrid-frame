@@ -1,11 +1,9 @@
 # HybridFrame
 
 <p align="center">
-  <a href="https://github.com/mukesh-craft/hybrid-frame/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mukesh-craft/hybrid-frame/ci.yml?branch=checkpoint%2Fhybrid-frame-0.4.0-dev" alt="Build status"></a>
   <a href="https://pypi.org/project/hybrid-frame/"><img src="https://img.shields.io/badge/version-0.4.0-informational.svg" alt="Version 0.4.0 (development)"></a>
   <img src="https://img.shields.io/pypi/pyversions/hybrid-frame.svg" alt="Python versions">
   <img src="https://img.shields.io/pypi/l/hybrid-frame.svg" alt="License">
-  <a href="https://colab.research.google/github/mukesh-craft/hybrid-frame/blob/checkpoint/hybrid-frame-0.4.0-dev/examples/quickstart.ipynb"><img src="https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white" alt="Open in Colab"></a>
 </p>
 
 <p align="center">
@@ -20,13 +18,13 @@
   no configuration — pick the operation, HybridFrame picks the engine.
 </p>
 
-> **Try it now:** [![Open in Colab](https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google/github/mukesh-craft/hybrid-frame/blob/checkpoint/hybrid-frame-0.4.0-dev/examples/quickstart.ipynb) — or browse the [quickstart notebook](examples/quickstart.ipynb) right here on GitHub.
+> **Try it now:** open the [quickstart notebook](examples/quickstart.ipynb) — runnable top-to-bottom, right here on GitHub.
 
 ## Table of Contents
 
 - [Quick Start](#quick-start)
 - [Installation](#installation)
-- [Demo Video](#demo-video)
+- [HybridFrame in 60 Seconds](#hybridframe-in-60-seconds)
 - [What's New in 0.4.0](#whats-new-in-040)
 - [Performance](#performance)
 - [API Reference](#api-reference)
@@ -110,9 +108,9 @@ paths with identical semantics — slower, but correct.
 Requirements: Python ≥ 3.9, `pandas>=2,<3`, `duckdb>=1.3,<2`,
 `numpy>=1.22,<3`, `pyarrow>=14,<23` (required).
 
-## Demo Video
+## HybridFrame in 60 Seconds
 
-A short general overview of what HybridFrame is and how it works:
+A one-minute tour — from pandas ergonomics to Rust-kernel speed:
 
 https://github.com/user-attachments/assets/3790b78f-424f-48ee-95dd-ae1353fb7641
 
@@ -183,7 +181,7 @@ current-state matrix in [`OWN_ENGINE.md`](OWN_ENGINE.md)):
 All 209 public pandas DataFrame names are present on `HybridFrame`.
 Signatures below are verified against the 0.4.0 source. HybridFrame operations mutate and return the frame itself (chainable builder style, unlike pandas functional style) — capture results (e.g. result = hf.filter(...)) instead of reusing a mutated frame, and each example rebuilds hf from df where needed. Examples assume
 `hf` from the [Quick Start](#quick-start) — run them in order, or in the
-[Colab notebook](examples/quickstart.ipynb).
+[quickstart notebook](examples/quickstart.ipynb).
 
 ### Create & Ingest
 
