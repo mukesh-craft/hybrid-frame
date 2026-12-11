@@ -15717,6 +15717,11 @@ class HybridFrame:
                                 or pa.types.is_uint32(_ft_st_rpq)
                                 or pa.types.is_float32(_ft_st_rpq)
                                 or pa.types.is_float64(_ft_st_rpq)
+                                or pa.types.is_int8(_ft_st_rpq)
+                                or pa.types.is_int16(_ft_st_rpq)
+                                or pa.types.is_uint8(_ft_st_rpq)
+                                or pa.types.is_uint16(_ft_st_rpq)
+                                or pa.types.is_uint64(_ft_st_rpq)
                             ):
                                 if pa.types.is_int64(_ft_st_rpq):
                                     _npdt_st_rpq, _kind_st_rpq = np.int64, 1
@@ -15726,17 +15731,35 @@ class HybridFrame:
                                     _npdt_st_rpq, _kind_st_rpq = np.uint32, 5
                                 elif pa.types.is_float32(_ft_st_rpq):
                                     _npdt_st_rpq, _kind_st_rpq = np.float32, 6
-                                else:
+                                elif pa.types.is_float64(_ft_st_rpq):
                                     _npdt_st_rpq, _kind_st_rpq = np.float64, 2
+                                elif pa.types.is_int8(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.int8, 14
+                                elif pa.types.is_int16(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.int16, 15
+                                elif pa.types.is_uint8(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.uint8, 16
+                                elif pa.types.is_uint16(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.uint16, 17
+                                elif pa.types.is_uint64(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.uint64, 18
+                                if _kind_st_rpq in (14, 15):
+                                    _slot_st_rpq = np.int32
+                                elif _kind_st_rpq in (16, 17):
+                                    _slot_st_rpq = np.uint32
+                                else:
+                                    _slot_st_rpq = _npdt_st_rpq
                                 if _cbufs_st_rpq[1] is None:
                                     _data_st_rpq = b"\x00" * (
-                                        _n_st_rpq * np.dtype(_npdt_st_rpq).itemsize
+                                        _n_st_rpq * np.dtype(_slot_st_rpq).itemsize
                                     )
                                 else:
                                     _data_st_rpq = np.ascontiguousarray(
                                         np.frombuffer(
                                             _cbufs_st_rpq[1], dtype=_npdt_st_rpq
-                                        )[:_n_st_rpq]
+                                        )[:_n_st_rpq].astype(
+                                            _slot_st_rpq, copy=False
+                                        )
                                     ).tobytes()
                             elif pa.types.is_string(
                                 _ft_st_rpq
@@ -15979,6 +16002,81 @@ class HybridFrame:
                             else str(_dt)
                             if isinstance(_dt, pd.UInt32Dtype)
                             else "uint32"
+                        )
+                    elif _dt.kind == "i" and getattr(_dt, "itemsize", None) == 2:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.int32, na_value=0)
+                        )
+                        _kind_rpq = 15
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq = "int16"
+                        _nt_rpq = (
+                            "int16[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.Int16Dtype)
+                            else "int16"
+                        )
+                    elif _dt.kind == "i" and getattr(_dt, "itemsize", None) == 1:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.int32, na_value=0)
+                        )
+                        _kind_rpq = 14
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq = "int8"
+                        _nt_rpq = (
+                            "int8[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.Int8Dtype)
+                            else "int8"
+                        )
+                    elif _dt.kind == "u" and getattr(_dt, "itemsize", None) == 1:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.uint32, na_value=0)
+                        )
+                        _kind_rpq = 16
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq = "uint8"
+                        _nt_rpq = (
+                            "uint8[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.UInt8Dtype)
+                            else "uint8"
+                        )
+                    elif _dt.kind == "u" and getattr(_dt, "itemsize", None) == 2:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.uint32, na_value=0)
+                        )
+                        _kind_rpq = 17
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq = "uint16"
+                        _nt_rpq = (
+                            "uint16[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.UInt16Dtype)
+                            else "uint16"
+                        )
+                    elif _dt.kind == "u" and getattr(_dt, "itemsize", None) == 8:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.uint64, na_value=0)
+                        )
+                        _kind_rpq = 18
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq = "uint64"
+                        _nt_rpq = (
+                            "uint64[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.UInt64Dtype)
+                            else "uint64"
                         )
                     elif _dt.kind == "f" and getattr(_dt, "itemsize", None) == 4:
                         _vals_rpq = np.ascontiguousarray(

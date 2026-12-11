@@ -21516,6 +21516,8 @@ fn pq_ptype(kind: i64) -> i32 {
         9 => 7,
         10 => 1,
         11 => 2,
+        14..=17 => 1,
+        18 => 2,
         _ => 6,
     }
 }
@@ -21576,16 +21578,24 @@ fn pq_write_leaf_schema(w: &mut Tw, kind: i64, name: &[u8], aux: i64, dec_width:
             w.end();
             w.end();
         }
-        if kind == 5 {
-            w.f_i32(6, 13); // converted_type UINT_32
-            // logicalType INTEGER(bitWidth=32, isSigned=false)
+        if matches!(kind, 5 | 14 | 15 | 16 | 17 | 18) {
+            // converted_type + logical INTEGER(bitWidth, isSigned)
+            let (converted, bits, signed): (i32, u8, bool) = match kind {
+                5 => (13, 32, false),
+                14 => (15, 8, true),
+                15 => (16, 16, true),
+                16 => (11, 8, false),
+                17 => (12, 16, false),
+                _ => (14, 64, false),
+            };
+            w.f_i32(6, converted);
             w.field(10, 12);
             w.begin();
             w.field(10, 12);
             w.begin();
             w.field(1, 3); // BYTE bitWidth
-            w.buf.push(32);
-            w.field(2, 2); // bool isSigned = FALSE
+            w.buf.push(bits);
+            w.field(2, if signed { 1 } else { 2 }); // bool isSigned
             w.end();
             w.end();
         }
@@ -21735,7 +21745,7 @@ fn write_parquet_rust<'py>(
                     page.push(cur);
                 }
             }
-            1 | 2 | 7 | 11 => {
+            1 | 2 | 7 | 11 | 18 => {
                 let data = bytes_of(&data_bufs[i]);
                 if data.len() != n * 8 {
                     return Err(bad("numeric data length mismatch"));
@@ -21746,7 +21756,7 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
-            4..=6 | 10 => {
+            4..=6 | 10 | 14..=17 => {
                 let data = bytes_of(&data_bufs[i]);
                 if data.len() != n * 4 {
                     return Err(bad("numeric32 data length mismatch"));
@@ -22051,7 +22061,7 @@ fn write_parquet_rust<'py>(
                         mx = Some(b.to_le_bytes().to_vec());
                     }
                 }
-                4 => {
+                4 | 14 | 15 => {
                     let data = bytes_of(&data_bufs[i]);
                     let mut lo: Option<i32> = None;
                     let mut hi: Option<i32> = None;
@@ -22069,7 +22079,7 @@ fn write_parquet_rust<'py>(
                         mx = Some(b.to_le_bytes().to_vec());
                     }
                 }
-                5 => {
+                5 | 16 | 17 => {
                     let data = bytes_of(&data_bufs[i]);
                     let mut lo: Option<u32> = None;
                     let mut hi: Option<u32> = None;
@@ -22100,6 +22110,24 @@ fn write_parquet_rust<'py>(
                                 lo = Some(lo.map_or(v, |c| c.min(v)));
                                 hi = Some(hi.map_or(v, |c| c.max(v)));
                             }
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (lo, hi) {
+                        mn = Some(a.to_le_bytes().to_vec());
+                        mx = Some(b.to_le_bytes().to_vec());
+                    }
+                }
+                18 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let mut lo: Option<u64> = None;
+                    let mut hi: Option<u64> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let v = u64::from_le_bytes(
+                                data[row * 8..row * 8 + 8].try_into().unwrap(),
+                            );
+                            lo = Some(lo.map_or(v, |c| c.min(v)));
+                            hi = Some(hi.map_or(v, |c| c.max(v)));
                         }
                     }
                     if let (Some(a), Some(b)) = (lo, hi) {
@@ -22201,6 +22229,8 @@ fn write_parquet_rust<'py>(
             9 => 7,
             10 => 1,
             11 => 2,
+            14..=17 => 1,
+            18 => 2,
             _ => 6,
         }
     };

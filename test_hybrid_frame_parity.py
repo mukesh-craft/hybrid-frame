@@ -1438,3 +1438,99 @@ def test_to_parquet_rust_writer_masked_arrow_temporal(tmp_path):
             pd.read_parquet(mine, engine="pyarrow"),
             pd.read_parquet(ref, engine="pyarrow"),
         )
+
+
+def test_to_parquet_rust_writer_integer_widths(tmp_path):
+    import numpy as np
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    def frame_of(series):
+        return pd.DataFrame({"x": series, "v": range(len(series))})
+
+    dual_cases = [
+        ("int8", pd.Series(np.array([-128, 0, 127], dtype=np.int8))),
+        ("int16", pd.Series(np.array([-32768, 0, 32767], dtype=np.int16))),
+        ("uint8", pd.Series(np.array([0, 255], dtype=np.uint8))),
+        ("uint16", pd.Series(np.array([0, 65535], dtype=np.uint16))),
+        ("uint64", pd.Series(np.array([0, 2**64 - 1], dtype=np.uint64))),
+        ("Int8", pd.Series(pd.array([1, pd.NA, 3], dtype="Int8"))),
+        ("Int16", pd.Series(pd.array([1, pd.NA, 3], dtype="Int16"))),
+        ("UInt8", pd.Series(pd.array([1, pd.NA, 3], dtype="UInt8"))),
+        ("UInt16", pd.Series(pd.array([1, pd.NA, 3], dtype="UInt16"))),
+        ("UInt64", pd.Series(pd.array([1, pd.NA, 3], dtype="UInt64"))),
+        ("int8_arrow", pd.Series(pd.array([1, 2], dtype="int8[pyarrow]"))),
+        ("int16_arrow", pd.Series(pd.array([1, 2], dtype="int16[pyarrow]"))),
+        ("uint8_arrow", pd.Series(pd.array([1, 2], dtype="uint8[pyarrow]"))),
+        ("uint16_arrow", pd.Series(pd.array([1, 2], dtype="uint16[pyarrow]"))),
+        ("uint64_arrow", pd.Series(pd.array([1, 2], dtype="uint64[pyarrow]"))),
+    ]
+    for label, series in dual_cases:
+        df = frame_of(series)
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
+
+    # Masked Arrow widths: fastparquet crashes on the reference
+    # files themselves (NAType), so pyarrow-reader parity only.
+    for label, dt in [
+        ("int8_arrow_masked", "int8[pyarrow]"),
+        ("int16_arrow_masked", "int16[pyarrow]"),
+        ("uint8_arrow_masked", "uint8[pyarrow]"),
+        ("uint16_arrow_masked", "uint16[pyarrow]"),
+        ("uint64_arrow_masked", "uint64[pyarrow]"),
+    ]:
+        df = frame_of(pd.Series(pd.array([1, pd.NA, 3], dtype=dt)))
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine="pyarrow"),
+            pd.read_parquet(ref, engine="pyarrow"),
+        )
+
+    # Struct leaves with the new widths.
+    st = pa.struct(
+        [
+            ("a", pa.int8()),
+            ("b", pa.int16()),
+            ("c", pa.uint8()),
+            ("d", pa.uint16()),
+            ("e", pa.uint64()),
+        ]
+    )
+    arr = pa.array(
+        [
+            {"a": -5, "b": 300, "c": 200, "d": 60000, "e": 2**64 - 1},
+            None,
+            {"a": None, "b": None, "c": None, "d": None, "e": None},
+        ],
+        type=st,
+    )
+    df_struct = pd.DataFrame(
+        {"s": pd.array(arr, dtype=pd.ArrowDtype(st)), "v": [1, 2, 3]}
+    )
+    mine = tmp_path / "struct-mine.parquet"
+    ref = tmp_path / "struct-ref.parquet"
+    HybridFrame.from_pandas(df_struct.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df_struct.to_parquet(ref)
+    tm = pq.read_table(mine)
+    tr = pq.read_table(ref)
+    assert tm.schema.equals(tr.schema)
+    assert tm.to_pylist() == tr.to_pylist()
