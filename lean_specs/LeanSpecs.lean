@@ -106,3 +106,18 @@ theorem depth16_schema : schemaCount 16 = 33 := by decide
 theorem depth16_path : pathCount 16 = 33 := by decide
 theorem depth16_slotPrefix : slotPrefix 16 = 15 := by decide
 theorem depth16_rep_overflows_four_bits : 16 < 16 + 1 := by decide
+theorem def_fits_six_bits {d : Nat} (h : d <= 31) :
+    defLevelCount d <= 64 := by
+  unfold defLevelCount; omega
+
+theorem rep_fits_five_bits {d : Nat} (h : d <= 31) : d + 1 <= 32 := by
+  omega
+
+theorem depth16_def_levels : defLevelCount 16 = 34 := by decide
+theorem depth16_maxDef : maxDef 16 = 33 := by decide
+theorem depth16_maxRep : maxRep 16 = 16 := by decide
+theorem depth31_def_exact : defLevelCount 31 = 64 := by decide
+theorem depth31_rep_exact : 31 + 1 = 32 := by decide
+theorem depth32_def_overflows_six_bits :
+    64 < defLevelCount 32 := by decide
+theorem depth32_rep_overflows_five_bits : 32 < 32 + 1 := by decide
