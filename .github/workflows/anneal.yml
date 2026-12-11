@@ -1,0 +1,37 @@
+name: anneal
+
+# Anneal (Google's Lean-4 MIR formal verifier) security verification.
+# Manual/scheduled only: alpha toolchain, and whole-crate scope is
+# currently fail-closed for this pyo3 crate (see docs/ANNEAL.md).
+# Runs on Ubuntu 24.04 x86_64 because the downloadable alpha
+# toolchain archive requires x86_64 Linux with glibc.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  anneal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-anneal (pinned)
+        run: cargo install --locked cargo-anneal@0.2.0-alpha.17
+      - name: Install Anneal toolchain
+        run: cargo anneal setup
+      - name: Verify (whole crate + selected units)
+        run: bash scripts/anneal_verify.sh
+        continue-on-error: true
+      - name: Upload Anneal receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anneal-receipts
+          path: anneal/receipt*.json
+          if-no-files-found: ignore
