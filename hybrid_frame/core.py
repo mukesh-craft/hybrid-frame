@@ -15597,6 +15597,7 @@ class HybridFrame:
                         return True
                     except Exception:
                         return False
+                _is_date_ix_rpq = False
                 _names_rpq = []
                 _kinds_rpq = []
                 _datas_rpq = []
@@ -16231,6 +16232,24 @@ class HybridFrame:
                             # unnamed physical index columns: fastparquet
                             # infers a float index - delegate to pyarrow
                             raise ValueError("unnamed index outside rust parquet gate")
+                        _is_date_ix_rpq = False
+                        if _ix_rpq.dtype.kind == "O" and not isinstance(
+                            _ix_rpq.dtype, (pd.StringDtype, pd.ArrowDtype)
+                        ):
+                            from datetime import date as _date_cls_ix
+                            from datetime import datetime as _datetime_cls_ix
+
+                            _ix_vals_rpq = _ix_rpq.tolist()
+                            _ix_nonnull_rpq = [
+                                _v
+                                for _v in _ix_vals_rpq
+                                if _v is not None and _v is not pd.NaT
+                            ]
+                            _is_date_ix_rpq = bool(_ix_nonnull_rpq) and all(
+                                isinstance(_v, _date_cls_ix)
+                                and not isinstance(_v, _datetime_cls_ix)
+                                for _v in _ix_nonnull_rpq
+                            )
                         _virtual_range_rpq = False
                         if isinstance(_ix_rpq, pd.RangeIndex) and _ix_rpq.name is None:
                             # pyarrow writes unnamed RangeIndex as range
@@ -16374,6 +16393,56 @@ class HybridFrame:
                                     "metadata": None,
                                 }
                             )
+                        elif _ix_rpq.dtype.kind == "m":
+                            _unit_ix = np.datetime_data(_ix_rpq.dtype)[0]
+                            _ix_s = pd.Series(_ix_rpq)
+                            _valid_ix = (~_ix_s.isna()).to_numpy(dtype=np.uint8)
+                            _vals_ix = np.ascontiguousarray(
+                                _ix_s.to_numpy(dtype=f"timedelta64[{_unit_ix}]").view("int64")
+                            )
+                            _vals_ix = np.where(_valid_ix == 1, _vals_ix, 0).astype(np.int64, copy=False)
+                            _names_rpq.append(_phys_rpq)
+                            _kinds_rpq.append(11)
+                            _datas_rpq.append(_vals_ix.tobytes())
+                            _offs_rpq.append(b"")
+                            _valids_rpq.append(np.ascontiguousarray(_valid_ix))
+                            _auxs_rpq.append(0)
+                            _codes_list_rpq.append(b"")
+                            _meta_cols_rpq.append(
+                                {
+                                    "name": _ix_rpq.name,
+                                    "field_name": _phys_rpq,
+                                    "pandas_type": "object",
+                                    "numpy_type": f"timedelta64[{_unit_ix}]",
+                                    "metadata": None,
+                                }
+                            )
+                        elif _is_date_ix_rpq:
+                            _epoch_ix = _date_cls_ix(1970, 1, 1)
+                            _ix_s = pd.Series(_ix_rpq)
+                            _valid_ix = (~_ix_s.isna()).to_numpy(dtype=np.uint8)
+                            _buf_date_ix = bytearray()
+                            for _v, _ok in zip(_ix_vals_rpq, _valid_ix):
+                                if not _ok:
+                                    _buf_date_ix += b"\x00" * 4
+                                else:
+                                    _buf_date_ix += (_v - _epoch_ix).days.to_bytes(4, "little", signed=True)
+                            _names_rpq.append(_phys_rpq)
+                            _kinds_rpq.append(10)
+                            _datas_rpq.append(bytes(_buf_date_ix))
+                            _offs_rpq.append(b"")
+                            _valids_rpq.append(np.ascontiguousarray(_valid_ix))
+                            _auxs_rpq.append(0)
+                            _codes_list_rpq.append(b"")
+                            _meta_cols_rpq.append(
+                                {
+                                    "name": _ix_rpq.name,
+                                    "field_name": _phys_rpq,
+                                    "pandas_type": "date",
+                                    "numpy_type": "object",
+                                    "metadata": None,
+                                }
+                            )
                         elif _ix_rpq.dtype.kind == "O" or _is_arrow_string_dtype(
                             _ix_rpq.dtype
                         ):
@@ -16490,6 +16559,8 @@ class HybridFrame:
                         for _dt2 in _df.dtypes
                     )
                     or 12 in _kinds_rpq
+                    or _is_date_ix_rpq
+                    or _df.index.dtype.kind == "m"
                 ):
                     import base64 as _b64_rpq
                     _tbl_rpq = pa.Table.from_pandas(

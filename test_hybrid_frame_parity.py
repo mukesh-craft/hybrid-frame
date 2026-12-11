@@ -1253,3 +1253,48 @@ def test_to_parquet_rust_writer_list_null_elements(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_timedelta_date_index(tmp_path):
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "td",
+            pd.DataFrame(
+                {"v": [1, 2, 3]},
+                index=pd.TimedeltaIndex(
+                    ["1 days", "2 days", "3 days"], name="td"
+                ),
+            ),
+        ),
+        (
+            "date",
+            pd.DataFrame(
+                {"v": [1, 2, 3]},
+                index=pd.Index(
+                    [
+                        pd.Timestamp("2024-01-02").date(),
+                        pd.Timestamp("2024-01-03").date(),
+                        pd.Timestamp("2024-01-04").date(),
+                    ],
+                    name="d",
+                ),
+            ),
+        ),
+    ]
+    for label, df in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
