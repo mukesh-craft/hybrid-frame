@@ -20,7 +20,6 @@ Storyboard (56s @24fps):
 Usage: python3 video/render_video.py  (needs ffmpeg + Pillow)
 """
 
-import math
 import shutil
 import subprocess
 import sys
@@ -286,21 +285,26 @@ def scene_architecture(p):
 
 def scene_ops(p):
     img, d = base_frame()
-    y = heading(d, 130, 140, "EVERYDAY OPS", ["Chained ops,", "single passes"], accent_word="single")
-    # code window
-    wx, wy, ww, wh = 130, y + 44, 980, 300
+    y = heading(d, 130, 140, "EVERYDAY OPS", ["The API you", "already know"], accent_word="already know")
+    # code window — direct API demo (larger type for readability)
+    wx, wy, ww, wh = 130, y + 36, 1060, 372
     d.rounded_rectangle([wx, wy, wx + ww, wy + wh], radius=16, fill=PANEL_DARK)
     for i in range(3):
         d.ellipse([wx + 24 + i * 34, wy + 20, wx + 44 + i * 34, wy + 40], fill=(90, 76, 60))
+    cream, brass = CREAM, (217, 164, 107)
     lines = [
-        [('hf', CREAM), ('.filter(', CREAM), ('"age > 28"', (217, 164, 107)), (')', CREAM)],
-        [('  .groupby_agg(', CREAM), ('["dept"]', (217, 164, 107)), (', ', CREAM)],
-        [('      {"salary": ', CREAM), ('"sum"', (217, 164, 107)), ('})', CREAM)],
+        [("from hybrid_frame import ", cream), ("HybridFrame", brass)],
+        [("hf = HybridFrame.", cream), ("from_pandas", brass), ("(df)", cream)],
+        [("result = (hf", cream)],
+        [('            .filter(', cream), ('"age > 28"', brass), (")", cream)],
+        [('            .sort_values(', cream), ('"salary"', brass), (", ascending=", cream), ("False", brass), (")", cream)],
+        [("            .head(", cream), ("10", brass), ("))", cream)],
+        [("X, y = result.", cream), ("to_ml_ready", brass), ('("salary")', cream)],
     ]
     mono = font(F_MONO, 31)
     total_chars = sum(sum(len(t) for t, _ in ln) for ln in lines)
-    budget = seg(p, 0.08, 0.55) * total_chars
-    cy = wy + 76
+    budget = seg(p, 0.06, 0.5) * total_chars
+    cy = wy + 70
     for ln in lines:
         cx = wx + 34
         for txt, col in ln:
@@ -308,10 +312,8 @@ def scene_ops(p):
             if take:
                 d.text((cx, cy), txt[:take], font=mono, fill=col)
                 cx += d.textlength(txt[:take], font=mono)
-            budget -= len(txt)
-            if budget < 0:
-                budget = 0
-        cy += 58
+            budget = max(0, budget - len(txt))
+        cy += 40
     # output bars right
     ox = wx + ww + 70
     ow = W - ox - 130
@@ -320,16 +322,17 @@ def scene_ops(p):
     mx = float(max(v for _, v in rows))
     byy = wy + 84
     for i, (name, val) in enumerate(rows):
-        a = seg(p, 0.5 + i * 0.14, 0.68 + i * 0.14)
+        a = seg(p, 0.52 + i * 0.13, 0.7 + i * 0.13)
         if a <= 0:
             continue
         d.text((ox, byy), name, font=font(F_SANS, 28), fill=mix(PAPER, INK, a))
         d.text((ox, byy + 36), f"{int(val * a):,}", font=font(F_MONO, 26), fill=mix(PAPER, CLAY, a))
         d.rectangle([ox, byy + 76, ox + int((ow - 10) * (val / mx) * a), byy + 96], fill=mix(PAPER, CLAY, a))
         byy += 128
-    bullets(d, 130, wy + wh + 36, ["pandas-shaped calls, Rust underneath",
+    bullets(d, 130, wy + wh + 36, ["zero-copy wrap, pandas-shaped calls",
                                    "merges and resamples match pandas — order and all"], prog=p, stagger=0.3)
     return img
+
 
 
 def scene_parquet(p):
@@ -408,8 +411,8 @@ def scene_perf(p):
         d.rectangle([130, byy + 92, 130 + int(track_w * (hf_ms / scale) * a), byy + 118], fill=CLAY)
         d.text((130 + track_w + 24, byy + 90), f"HybridFrame {hf_ms * a:.1f} ms", font=font(F_MONO, 26), fill=CLAY)
         byy += 176
-    d.text((130, byy + 6), "Indicative local medians @1M rows — benchmarks/bench.py",
-           font=font(F_SANS, 25), fill=TAUPE)
+    d.text((130, byy + 10), "Local medians @1M rows • Apple Silicon • benchmarks/bench.py",
+           font=font(F_SANS, 30), fill=TAUPE)
     return img
 
 
@@ -435,13 +438,14 @@ def scene_cta(p):
 
 SCENES = [
     ("hook", 7, scene_hook, 1.06),
-    ("problem", 7, scene_problem, 1.0),
-    ("architecture", 8, scene_architecture, 1.0),
+    ("problem", 6, scene_problem, 1.0),
+    ("architecture", 7, scene_architecture, 1.0),
     ("ops", 8, scene_ops, 1.0),
-    ("parquet", 7, scene_parquet, 1.0),
-    ("interlude", 6, scene_interlude, 1.05),
-    ("perf", 7, scene_perf, 1.0),
+    ("parquet", 6, scene_parquet, 1.0),
+    ("interlude", 4, scene_interlude, 1.05),
+    ("perf", 8, scene_perf, 1.0),
     ("cta", 6, scene_cta, 1.0),
+
 ]
 
 
