@@ -21413,6 +21413,15 @@ fn pq_snappy_literal(data: &[u8]) -> Vec<u8> {
     out
 }
 
+fn pq_compress(codec: i64, data: &[u8]) -> Result<Vec<u8>, String> {
+    match codec {
+        1 => Ok(pq_snappy_literal(data)), // SNAPPY
+        2 => Ok(pq_gzip_store(data)),     // GZIP
+        6 => zstd::bulk::compress(data, 3).map_err(|e| e.to_string()), // ZSTD
+        _ => Ok(data.to_vec()),
+    }
+}
+
 fn pq_page_header(
     page_data_len: usize,
     comp_len: usize,
@@ -21925,22 +21934,14 @@ fn write_parquet_rust<'py>(
         let mut dict_off: i64 = -1;
         let mut total: i64 = 0;
         if let Some((nd, dp)) = dict_page {
-            let comp: Vec<u8> = match codec {
-                1 => pq_snappy_literal(dp),
-                2 => pq_gzip_store(dp),
-                _ => dp.clone(),
-            };
+            let comp: Vec<u8> = pq_compress(codec, dp).map_err(|e| bad(&e))?;
             dict_off = out.len() as i64;
             let hdr = pq_page_header(dp.len(), comp.len(), 0, 0, Some(*nd));
             out.extend_from_slice(&hdr);
             out.extend_from_slice(&comp);
             total += (hdr.len() + comp.len()) as i64;
         }
-        let comp: Vec<u8> = match codec {
-            1 => pq_snappy_literal(page), // SNAPPY
-            2 => pq_gzip_store(page),     // GZIP
-            _ => page.clone(),
-        };
+        let comp: Vec<u8> = pq_compress(codec, page).map_err(|e| bad(&e))?;
         let enc: i32 = if dict_page.is_some() { 8 } else { 0 };
         let hdr = pq_page_header(page.len(), comp.len(), nrows, enc, None);
         let page_off = out.len() as i64;

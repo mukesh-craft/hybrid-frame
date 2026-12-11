@@ -751,3 +751,31 @@ def test_to_parquet_rust_writer_partitions(tmp_path):
     pd.testing.assert_frame_equal(
         sorted_read(mine, "fastparquet"), sorted_read(ref, "fastparquet")
     )
+
+
+def test_to_parquet_rust_writer_zstd(tmp_path):
+    import pyarrow.parquet as pq
+
+    df = pd.DataFrame(
+        {
+            "i": [1, 2, 3000000000],
+            "s": ["aa", "bb", "aa"],
+            "f": [1.5, np.nan, 2.5],
+        }
+    )
+    mine = tmp_path / "mine.parquet"
+    ref = tmp_path / "ref.parquet"
+    HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+        mine, index=False, compression="zstd"
+    )
+    md = pq.read_metadata(mine)
+    assert md.created_by.startswith("hybrid-frame rust writer")
+    assert md.row_group(0).column(0).compression == "ZSTD"
+    df.to_parquet(ref, index=False, compression="zstd")
+    for eng in ("pyarrow", "fastparquet"):
+        if eng == "fastparquet":
+            pytest.importorskip("fastparquet")
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine=eng),
+            pd.read_parquet(ref, engine=eng),
+        )
