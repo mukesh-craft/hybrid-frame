@@ -21562,6 +21562,7 @@ fn write_parquet_rust<'py>(
     // Validate everything before touching the filesystem.
     let mut pages: Vec<(Option<(i32, Vec<u8>)>, Vec<u8>)> = Vec::with_capacity(ncols);
     let mut dec_widths: Vec<i32> = vec![16; ncols];
+    let mut page_nvals: Vec<i64> = vec![nrows; ncols];
     // Per-column statistics for the footer: (null_count, min_plain, max_plain).
     let mut col_stats: Vec<(i64, Option<Vec<u8>>, Option<Vec<u8>>)> =
         vec![(0, None, None); ncols];
@@ -21689,7 +21690,12 @@ fn write_parquet_rust<'py>(
                     3 => 0,
                     _ => return Err(bad("list element kind")),
                 };
-                if elem_kind != 3 && data.len() != total_elems * elem_width {
+                let expected_len = if elem_kind == 0 {
+                    total_elems.div_ceil(8)
+                } else {
+                    total_elems * elem_width
+                };
+                if elem_kind != 3 && data.len() != expected_len {
                     return Err(bad("list data length mismatch"));
                 }
                 if elem_kind == 3 {
@@ -21707,6 +21713,10 @@ fn write_parquet_rust<'py>(
                         pos += 4 + ln as usize;
                     }
                 }
+                // parquet-cpp writes def levels per slot: one per
+                // element for non-empty lists (def 3, element is
+                // OPTIONAL so max def = 3), one per empty (1) or
+                // null (0) row. num_values counts these slots.
                 let mut def_levels: Vec<u8> = Vec::with_capacity(n);
                 let mut rep_levels: Vec<u8> = Vec::with_capacity(total_elems);
                 for row in 0..n {
@@ -21716,13 +21726,12 @@ fn write_parquet_rust<'py>(
                     } else if cnt == 0 {
                         def_levels.push(1);
                     } else {
-                        // element is OPTIONAL in schema (max def 3):
-                        // present elements sit at def level 3.
-                        def_levels.push(3);
+                        def_levels.extend(std::iter::repeat_n(3, cnt));
                         rep_levels.push(0);
                         rep_levels.extend(std::iter::repeat_n(1, cnt - 1));
                     }
                 }
+                page_nvals[i] = def_levels.len() as i64;
                 let mut list_page = pq_levels(&rep_levels, 1);
                 list_page.extend_from_slice(&pq_levels(&def_levels, 2));
                 list_page.extend_from_slice(data);
@@ -22037,7 +22046,7 @@ fn write_parquet_rust<'py>(
     let mut chunks: Vec<(i64, i64, i64, i64)> = Vec::with_capacity(ncols);
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"PAR1");
-    for (dict_page, page) in &pages {
+    for (col_idx, (dict_page, page)) in pages.iter().enumerate() {
         let mut dict_off: i64 = -1;
         let mut total: i64 = 0;
         if let Some((nd, dp)) = dict_page {
@@ -22050,7 +22059,7 @@ fn write_parquet_rust<'py>(
         }
         let comp: Vec<u8> = pq_compress(codec, page).map_err(|e| bad(&e))?;
         let enc: i32 = if dict_page.is_some() { 8 } else { 0 };
-        let hdr = pq_page_header(page.len(), comp.len(), nrows, enc, None);
+        let hdr = pq_page_header(page.len(), comp.len(), page_nvals[col_idx], enc, None);
         let page_off = out.len() as i64;
         out.extend_from_slice(&hdr);
         out.extend_from_slice(&comp);
@@ -22230,10 +22239,17 @@ fn write_parquet_rust<'py>(
             w.e_i32(0); // PLAIN
             w.e_i32(3); // RLE
         }
-        w.f_list(3, 8, 1);
-        w.e_str(names[i].as_bytes());
+        if kinds[i] == 12 {
+            w.f_list(3, 8, 3);
+            w.e_str(names[i].as_bytes());
+            w.e_str(b"list");
+            w.e_str(b"element");
+        } else {
+            w.f_list(3, 8, 1);
+            w.e_str(names[i].as_bytes());
+        }
         w.f_i32(4, codec as i32); // 0=UNCOMPRESSED 1=SNAPPY 2=GZIP
-        w.f_i64(5, nrows);
+        w.f_i64(5, page_nvals[i]);
         w.f_i64(6, chunks[i].1);
         w.f_i64(7, chunks[i].1);
         w.f_i64(9, chunks[i].0);

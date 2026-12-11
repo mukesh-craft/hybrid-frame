@@ -1143,3 +1143,49 @@ def test_memory_usage_native_matches_pandas():
                     hf.memory_usage(index=idxflag, deep=deep),
                     Bd.memory_usage(index=idxflag, deep=deep),
                 )
+
+
+def test_to_parquet_rust_writer_lists(tmp_path):
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "ints",
+            pd.DataFrame(
+                {
+                    "x": pd.Series([[1, 2], [], None, [3]], dtype=object),
+                    "v": [1, 2, 3, 4],
+                }
+            ),
+            {},
+        ),
+        (
+            "strs",
+            pd.DataFrame(
+                {"x": pd.Series([["a", "bb"], [], ["c"], None], dtype=object)}
+            ),
+            {},
+        ),
+        (
+            "bools_gzip",
+            pd.DataFrame({"x": pd.Series([[True, False], [True]], dtype=object)}),
+            {"compression": "gzip"},
+        ),
+    ]
+    for label, df, kw in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, index=False, **kw
+        )
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, index=False, **kw)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )

@@ -15830,6 +15830,77 @@ class HybridFrame:
                             _v for _v, _ok in zip(_vals_list_rpq, _valid_rpq) if _ok
                         ]
                         if _nonnull_rpq and all(
+                            isinstance(_v, (list, tuple)) for _v in _nonnull_rpq
+                        ):
+                            _elem_kind_rpq = None
+                            _flat_rpq = []
+                            _offs12_rpq = [0]
+                            for _v, _ok in zip(_vals_list_rpq, _valid_rpq):
+                                if not _ok:
+                                    _offs12_rpq.append(len(_flat_rpq))
+                                    continue
+                                for _e in _v:
+                                    if _e is None or (
+                                        isinstance(_e, float) and np.isnan(_e)
+                                    ):
+                                        raise ValueError("null list element gate")
+                                    if isinstance(_e, (bool, np.bool_)):
+                                        _ek_rpq = 0
+                                    elif isinstance(_e, (int, np.integer)):
+                                        _ek_rpq = 1
+                                    elif isinstance(_e, (float, np.floating)):
+                                        _ek_rpq = 2
+                                    elif isinstance(_e, str):
+                                        _ek_rpq = 3
+                                    else:
+                                        raise ValueError("list element type gate")
+                                    if _elem_kind_rpq is None:
+                                        _elem_kind_rpq = _ek_rpq
+                                    elif _elem_kind_rpq != _ek_rpq:
+                                        if {_elem_kind_rpq, _ek_rpq} == {1, 2}:
+                                            _elem_kind_rpq = 2
+                                        else:
+                                            raise ValueError(
+                                                "mixed list element gate"
+                                            )
+                                    _flat_rpq.append(_e)
+                                _offs12_rpq.append(len(_flat_rpq))
+                            if _elem_kind_rpq is None:
+                                _elem_kind_rpq = 1
+                            if _elem_kind_rpq == 0:
+                                _data_rpq = np.packbits(
+                                    np.array(_flat_rpq, dtype=np.uint8),
+                                    bitorder="little",
+                                ).tobytes()
+                                _elem_pt_rpq = "bool"
+                            elif _elem_kind_rpq == 1:
+                                _data_rpq = np.array(
+                                    _flat_rpq, dtype=np.int64
+                                ).tobytes()
+                                _elem_pt_rpq = "int64"
+                            elif _elem_kind_rpq == 2:
+                                _data_rpq = np.array(
+                                    [float(_e) for _e in _flat_rpq],
+                                    dtype=np.float64,
+                                ).tobytes()
+                                _elem_pt_rpq = "double"
+                            else:
+                                _buf12_rpq = bytearray()
+                                for _e in _flat_rpq:
+                                    _b12_rpq = _e.encode("utf-8")
+                                    _buf12_rpq += len(_b12_rpq).to_bytes(
+                                        4, "little", signed=True
+                                    )
+                                    _buf12_rpq += _b12_rpq
+                                _data_rpq = bytes(_buf12_rpq)
+                                _elem_pt_rpq = "unicode"
+                            _kind_rpq = 12
+                            _off_rpq = np.array(
+                                _offs12_rpq, dtype=np.int64
+                            ).tobytes()
+                            _aux_rpq = int(_elem_kind_rpq)
+                            _pt_rpq, _nt_rpq = f"list[{_elem_pt_rpq}]", "object"
+                        elif _nonnull_rpq and all(
                             isinstance(_v, _Decimal_rpq) for _v in _nonnull_rpq
                         ):
                             _scale_rpq = 0
@@ -16362,11 +16433,16 @@ class HybridFrame:
                     ensure_ascii=False,
                 ).encode("utf-8")
                 _arrow_schema_rpq = b""
-                if any(
-                    isinstance(_dt2, (pd.ArrowDtype, pd.StringDtype, pd.DatetimeTZDtype))
-                    or _dt2.kind == "m"
-                    or isinstance(_df.index.dtype, pd.DatetimeTZDtype)
-                    for _dt2 in _df.dtypes
+                if (
+                    any(
+                        isinstance(
+                            _dt2, (pd.ArrowDtype, pd.StringDtype, pd.DatetimeTZDtype)
+                        )
+                        or _dt2.kind == "m"
+                        or isinstance(_df.index.dtype, pd.DatetimeTZDtype)
+                        for _dt2 in _df.dtypes
+                    )
+                    or 12 in _kinds_rpq
                 ):
                     import base64 as _b64_rpq
                     _tbl_rpq = pa.Table.from_pandas(
