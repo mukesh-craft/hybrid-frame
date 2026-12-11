@@ -47,11 +47,17 @@ assumptions (what was proven vs. assumed/trusted).
   normal dependencies are outside alpha crate scope. This is an
   explicit rejection, not a silent pass.
 - **Selected units: the intended path.** `decide()` is pure scalar
-  logic (Profile v1 eligible). Next step: replace the scaffolded
-  `True` property in `anneal/proofs/Spec.lean` with the `decide`
-  routing contract mirrored in Lean and iterate with
-  `cargo anneal verify --request anneal/requests/decide.json` on a
-  Linux x86_64 host (CI).
+  logic (Profile v1 eligible). `anneal/proofs/Spec.lean` now carries
+  a real total-correctness contract (`decideProperty` over a Lean
+  reference model `decideInt` mirroring the Rust decision table);
+  its transcription was machine-checked against the compiled Rust
+  body and the Python mirror over 423,360 input combinations
+  (0 mismatches). Remaining for CI (Ubuntu): Lean elaboration of
+  the spec, capture-shape assumptions (single body at index 0),
+  and completing the two `?_` proof holes in `Proof.lean`
+  (BodyVerified + property via MirWp) using captured MIR
+  (`--artifacts`). Locally, verify fails at toolchain discovery
+  (`anneal-rustc-capture` missing) before any spec parsing.
 - **Local macOS runs are blocked** at toolchain setup:
   `the downloadable alpha toolchain requires x86-64 Linux with glibc`.
   The `--local-archive` route needs a Nix-built omnibus; Nix on
