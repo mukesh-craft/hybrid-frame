@@ -60,8 +60,13 @@ assumptions (what was proven vs. assumed/trusted).
   (437 lines, single body at index 0, branching blocks) is
   collected via `--artifacts` for proof authoring following the
   corpus `executes_*` pattern; completing it needs iterative
-  Lean elaboration cycles on a Linux host. Locally (macOS),
-  verify still stops at toolchain discovery before spec parsing.
+  Lean elaboration cycles on a Linux host. Note: the
+  `AutoProve.bodyVerified_of_autoVerifyAcyclic` shortcut was
+  tried for the BodyVerified component (CI run 48760776790) and
+  computes to `false` on the decide body (abstract interpreter
+  rejects some construct in it), so both components go through
+  the manual `executes_decide` lemma. Locally (macOS), verify
+  still stops at toolchain discovery before spec parsing.
 - **Local macOS runs are blocked** at toolchain setup:
   `the downloadable alpha toolchain requires x86-64 Linux with glibc`.
   The `--local-archive` route needs a Nix-built omnibus; Nix on
