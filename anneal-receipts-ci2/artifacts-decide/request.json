@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "compilation": {
+    "source_root": "../probe",
+    "crate_root": "lib.rs",
+    "crate_name": "probe",
+    "crate_type": "lib",
+    "panic": "unwind",
+    "edition": "2024",
+    "target": "x86_64-unknown-linux-gnu",
+    "cfg": [],
+    "env": {},
+    "source_files": [
+      "lib.rs"
+    ]
+  },
+  "scope": {
+    "kind": "selected_unit",
+    "roots": [
+      "decide"
+    ]
+  },
+  "proof": {
+    "source_root": "../proofs",
+    "specification": "Spec.specs",
+    "theorem": "Proof.verify",
+    "specification_module": null,
+    "theorem_module": null,
+    "sources": [
+      {
+        "module": "Spec",
+        "path": "Spec.lean",
+        "role": "specification"
+      },
+      {
+        "module": "Proof",
+        "path": "Proof.lean",
+        "role": "proof"
+      }
+    ]
+  }
+}

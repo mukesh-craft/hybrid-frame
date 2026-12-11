@@ -1,0 +1,1516 @@
+{
+  "schema_version": 5,
+  "compiler": {
+    "commit": "f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1",
+    "version": "1.98.0-nightly (f8a08b688 2026-05-30)",
+    "sysroot": "/home/runner/.cache/anneal/toolchain/0efaaad12bcfdc50a0fae97ed2fd267809476bf764287e9a4e2bc7fd4e0f0c60/rust",
+    "rustc_sha256": "34dfb2ba46cb0a87e7059f484cdfc1d2928df449144acdbc57c8811be9aa41d1",
+    "driver": {
+      "linkage": "dynamic_dso",
+      "driver_sha256": "1f3ac5968782c12fbf9df6701ed5915242abb8455044e5dac8ab2a68fd155547",
+      "dso_digests": {
+        "libLLVM.so.22.1-rust-1.98.0-nightly": "10b13617cc45091d9707991b67fda2993cbaece5c55165a9d055d0403233d481",
+        "libgcc_s.so.1": "ae044ece9877d38a4a4bcee7b9c15eed9b50d0dad24d41617eec8fff8bbd262d",
+        "librustc_driver-5d5a3c5207375ffc.so": "1f3ac5968782c12fbf9df6701ed5915242abb8455044e5dac8ab2a68fd155547",
+        "libz.so.1": "f972aad101dba8a8f5d9842cd53b834d58a1d3269b8f3390a8c23ee97ce5102d"
+      }
+    }
+  },
+  "configuration": {
+    "crate_root": "lib.rs",
+    "crate_name": "probe",
+    "crate_type": "lib",
+    "panic": "unwind",
+    "edition": "2024",
+    "target": "x86_64-unknown-linux-gnu",
+    "cfg": [],
+    "env": {},
+    "opt_level": 0,
+    "debug_assertions": false,
+    "overflow_checks": false,
+    "mir_preserve_ub": true,
+    "pointer_bits": 64,
+    "endian": "little",
+    "declared_source_files": [
+      "lib.rs"
+    ],
+    "allow_foreign_exports": true
+  },
+  "source_files": [
+    {
+      "path": "lib.rs",
+      "sha256": "d9fab0ea0343a020bd7f8b1d3467cc7ddc6a93cd7b478df9186e05d10f3eac71",
+      "read_kind": "text"
+    }
+  ],
+  "census": [
+    {
+      "def_id": 0,
+      "path": "",
+      "kind": "Mod",
+      "has_body": false,
+      "selected": false,
+      "required": false
+    },
+    {
+      "def_id": 1,
+      "path": "std",
+      "kind": "ExternCrate",
+      "has_body": false,
+      "selected": false,
+      "required": false
+    },
+    {
+      "def_id": 2,
+      "path": "{use#0}",
+      "kind": "Use",
+      "has_body": false,
+      "selected": false,
+      "required": false
+    },
+    {
+      "def_id": 3,
+      "path": "ENG_PANDAS",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 4,
+      "path": "ENG_DUCKDB",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 5,
+      "path": "ENG_NONE",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 6,
+      "path": "OP_FILTER",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 7,
+      "path": "OP_GROUPBY",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 8,
+      "path": "OP_SORT",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 9,
+      "path": "OP_DISTINCT",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 10,
+      "path": "OP_JOIN",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 11,
+      "path": "OP_SETOP",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 12,
+      "path": "OP_SAMPLE",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 13,
+      "path": "OP_METADATA",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 14,
+      "path": "OP_PANDAS_ONLY",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 15,
+      "path": "OP_COLUMNAR",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 16,
+      "path": "OP_FILTER_SIMPLE",
+      "kind": "Const { is_type_const: false }",
+      "has_body": true,
+      "selected": false,
+      "required": true
+    },
+    {
+      "def_id": 17,
+      "path": "decide",
+      "kind": "Fn",
+      "has_body": true,
+      "selected": true,
+      "required": true
+    }
+  ],
+  "selected": [
+    {
+      "def_id": 17,
+      "path": "decide",
+      "body_index": 0
+    }
+  ],
+  "unsupported": [],
+  "program": {
+    "scope": {
+      "kind": "selected_unit",
+      "roots": [
+        "decide"
+      ]
+    },
+    "overflow_checks": false,
+    "panic": "unwind",
+    "has_local_panic_handler": false,
+    "mir_profile_version": 1,
+    "bodies": [
+      {
+        "arg_count": 7,
+        "is_unsafe": false,
+        "local_tys": [
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "unit"
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "never"
+          },
+          {
+            "kind": "unit"
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "never"
+          },
+          {
+            "kind": "unit"
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "never"
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "bool"
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          },
+          {
+            "kind": "int",
+            "width": "i64",
+            "signed": true
+          }
+        ],
+        "blocks": [
+          {
+            "statements": [
+              {
+                "kind": "storage_live",
+                "local": 8
+              },
+              {
+                "kind": "storage_live",
+                "local": 9
+              },
+              {
+                "kind": "storage_live",
+                "local": 10
+              },
+              {
+                "kind": "assign",
+                "local": 10,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 1
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 9,
+                "value": {
+                  "kind": "binary",
+                  "op": "eq",
+                  "left": {
+                    "kind": "move",
+                    "local": 10
+                  },
+                  "right": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "2"
+                    }
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 9
+              },
+              "targets": [
+                [
+                  "0",
+                  4
+                ]
+              ],
+              "otherwise": 1
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 10
+              },
+              {
+                "kind": "storage_live",
+                "local": 12
+              },
+              {
+                "kind": "storage_live",
+                "local": 13
+              },
+              {
+                "kind": "storage_live",
+                "local": 14
+              },
+              {
+                "kind": "assign",
+                "local": 14,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 2
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 13,
+                "value": {
+                  "kind": "binary",
+                  "op": "eq",
+                  "left": {
+                    "kind": "move",
+                    "local": 14
+                  },
+                  "right": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "8"
+                    }
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 13
+              },
+              "targets": [
+                [
+                  "0",
+                  3
+                ]
+              ],
+              "otherwise": 2
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 14
+              },
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "0"
+                    }
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "storage_dead",
+                "local": 13
+              },
+              {
+                "kind": "storage_dead",
+                "local": 12
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 28
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 14
+              },
+              {
+                "kind": "assign",
+                "local": 12,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "unit"
+                    },
+                    "lit": {
+                      "kind": "zero_sized"
+                    }
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "storage_dead",
+                "local": 13
+              },
+              {
+                "kind": "storage_dead",
+                "local": 12
+              },
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 7
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 28
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 10
+              },
+              {
+                "kind": "assign",
+                "local": 8,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "unit"
+                    },
+                    "lit": {
+                      "kind": "zero_sized"
+                    }
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "storage_dead",
+                "local": 9
+              },
+              {
+                "kind": "storage_dead",
+                "local": 8
+              },
+              {
+                "kind": "place_mention",
+                "local": 2
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "copy",
+                "local": 2
+              },
+              "targets": [
+                [
+                  "7",
+                  8
+                ],
+                [
+                  "8",
+                  7
+                ],
+                [
+                  "9",
+                  6
+                ]
+              ],
+              "otherwise": 5
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_live",
+                "local": 16
+              },
+              {
+                "kind": "storage_live",
+                "local": 17
+              },
+              {
+                "kind": "storage_live",
+                "local": 18
+              },
+              {
+                "kind": "assign",
+                "local": 18,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 1
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 17,
+                "value": {
+                  "kind": "binary",
+                  "op": "eq",
+                  "left": {
+                    "kind": "move",
+                    "local": 18
+                  },
+                  "right": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "1"
+                    }
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 17
+              },
+              "targets": [
+                [
+                  "0",
+                  10
+                ]
+              ],
+              "otherwise": 9
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 1
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 29
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "0"
+                    }
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 29
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 1
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 29
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 18
+              },
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "1"
+                    }
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "storage_dead",
+                "local": 17
+              },
+              {
+                "kind": "storage_dead",
+                "local": 16
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 29
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 18
+              },
+              {
+                "kind": "assign",
+                "local": 16,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "unit"
+                    },
+                    "lit": {
+                      "kind": "zero_sized"
+                    }
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "storage_dead",
+                "local": 17
+              },
+              {
+                "kind": "storage_dead",
+                "local": 16
+              },
+              {
+                "kind": "storage_live",
+                "local": 20
+              },
+              {
+                "kind": "place_mention",
+                "local": 2
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "copy",
+                "local": 2
+              },
+              "targets": [
+                [
+                  "1",
+                  12
+                ],
+                [
+                  "2",
+                  12
+                ],
+                [
+                  "3",
+                  12
+                ],
+                [
+                  "10",
+                  12
+                ]
+              ],
+              "otherwise": 11
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "assign",
+                "local": 20,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "bool"
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "0"
+                    }
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 13
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "assign",
+                "local": 20,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "bool"
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "1"
+                    }
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 13
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_live",
+                "local": 21
+              },
+              {
+                "kind": "assign",
+                "local": 21,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 20
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 21
+              },
+              "targets": [
+                [
+                  "0",
+                  26
+                ]
+              ],
+              "otherwise": 14
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_live",
+                "local": 22
+              },
+              {
+                "kind": "storage_live",
+                "local": 23
+              },
+              {
+                "kind": "assign",
+                "local": 23,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 3
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 22,
+                "value": {
+                  "kind": "binary",
+                  "op": "ge",
+                  "left": {
+                    "kind": "move",
+                    "local": 23
+                  },
+                  "right": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "0"
+                    }
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 22
+              },
+              "targets": [
+                [
+                  "0",
+                  25
+                ]
+              ],
+              "otherwise": 15
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 23
+              },
+              {
+                "kind": "storage_live",
+                "local": 24
+              },
+              {
+                "kind": "storage_live",
+                "local": 25
+              },
+              {
+                "kind": "assign",
+                "local": 25,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 3
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "storage_live",
+                "local": 26
+              },
+              {
+                "kind": "assign",
+                "local": 26,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 5
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 24,
+                "value": {
+                  "kind": "binary",
+                  "op": "lt",
+                  "left": {
+                    "kind": "move",
+                    "local": 25
+                  },
+                  "right": {
+                    "kind": "move",
+                    "local": 26
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 24
+              },
+              "targets": [
+                [
+                  "0",
+                  24
+                ]
+              ],
+              "otherwise": 16
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 26
+              },
+              {
+                "kind": "storage_dead",
+                "local": 25
+              },
+              {
+                "kind": "storage_live",
+                "local": 27
+              },
+              {
+                "kind": "storage_live",
+                "local": 28
+              },
+              {
+                "kind": "assign",
+                "local": 28,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 6
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 27,
+                "value": {
+                  "kind": "binary",
+                  "op": "le",
+                  "left": {
+                    "kind": "move",
+                    "local": 28
+                  },
+                  "right": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "0"
+                    }
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 27
+              },
+              "targets": [
+                [
+                  "0",
+                  18
+                ]
+              ],
+              "otherwise": 17
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 28
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 22
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 28
+              },
+              {
+                "kind": "storage_live",
+                "local": 29
+              },
+              {
+                "kind": "storage_live",
+                "local": 30
+              },
+              {
+                "kind": "assign",
+                "local": 30,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 4
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 29,
+                "value": {
+                  "kind": "binary",
+                  "op": "lt",
+                  "left": {
+                    "kind": "move",
+                    "local": 30
+                  },
+                  "right": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "0"
+                    }
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 29
+              },
+              "targets": [
+                [
+                  "0",
+                  20
+                ]
+              ],
+              "otherwise": 19
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 30
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 22
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 30
+              },
+              {
+                "kind": "storage_live",
+                "local": 31
+              },
+              {
+                "kind": "storage_live",
+                "local": 32
+              },
+              {
+                "kind": "assign",
+                "local": 32,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 4
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "storage_live",
+                "local": 33
+              },
+              {
+                "kind": "assign",
+                "local": 33,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "copy",
+                    "local": 6
+                  },
+                  "with_retag": true
+                }
+              },
+              {
+                "kind": "assign",
+                "local": 31,
+                "value": {
+                  "kind": "binary",
+                  "op": "lt",
+                  "left": {
+                    "kind": "move",
+                    "local": 32
+                  },
+                  "right": {
+                    "kind": "move",
+                    "local": 33
+                  }
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "switch_int",
+              "operand": {
+                "kind": "move",
+                "local": 31
+              },
+              "targets": [
+                [
+                  "0",
+                  23
+                ]
+              ],
+              "otherwise": 21
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 33
+              },
+              {
+                "kind": "storage_dead",
+                "local": 32
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 22
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "0"
+                    }
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 27
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 33
+              },
+              {
+                "kind": "storage_dead",
+                "local": 32
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 26
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 26
+              },
+              {
+                "kind": "storage_dead",
+                "local": 25
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 26
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 23
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 26
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "assign",
+                "local": 0,
+                "value": {
+                  "kind": "use",
+                  "operand": {
+                    "kind": "constant",
+                    "ty": {
+                      "kind": "int",
+                      "width": "i64",
+                      "signed": true
+                    },
+                    "lit": {
+                      "kind": "scalar",
+                      "bits": "1"
+                    }
+                  },
+                  "with_retag": true
+                }
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 27
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 31
+              },
+              {
+                "kind": "storage_dead",
+                "local": 29
+              },
+              {
+                "kind": "storage_dead",
+                "local": 27
+              },
+              {
+                "kind": "storage_dead",
+                "local": 24
+              },
+              {
+                "kind": "storage_dead",
+                "local": 22
+              },
+              {
+                "kind": "storage_dead",
+                "local": 21
+              },
+              {
+                "kind": "storage_dead",
+                "local": 20
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 29
+            }
+          },
+          {
+            "statements": [
+              {
+                "kind": "storage_dead",
+                "local": 9
+              },
+              {
+                "kind": "storage_dead",
+                "local": 8
+              }
+            ],
+            "terminator": {
+              "kind": "goto",
+              "block": 29
+            }
+          },
+          {
+            "statements": [],
+            "terminator": {
+              "kind": "ret"
+            }
+          }
+        ],
+        "identity": "rust-path-v1::decide"
+      }
+    ]
+  }
+}

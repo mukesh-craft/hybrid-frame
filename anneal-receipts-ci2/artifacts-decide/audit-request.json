@@ -1,0 +1,978 @@
+{
+  "modules": [
+    {
+      "module": "Trusted",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted.lean",
+      "expectedSha256": "8bb98f113dac0e03064c65d601676a071431cdef289dcc7aa0a3014aa584eed5",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.Framework",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/Framework.lean",
+      "expectedSha256": "9505d2b7d4747a407e9545f5a4cfc7818a43ea21ade3e03e544e8892a808edfa",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.Framework.Bridge",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/Framework/Bridge.lean",
+      "expectedSha256": "08c2698ce24f3297d6bc6fa11fe74e596e0e4d86d9dff6a2cf7f5e4c8431044b",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.Framework.Instances",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/Framework/Instances.lean",
+      "expectedSha256": "9ab8cac3b8800198ee7280d9ac32c3123006b2f365f5b041dc399674e955e0b9",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.Framework.Link",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/Framework/Link.lean",
+      "expectedSha256": "a32788899044532457652b38abebc413f5338b681792704f13c43c9a7b9c47e4",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst.lean",
+      "expectedSha256": "33ce52d90efec56931dd3db6815dae56317d7cc973a4457160f72ae62d83644b",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst.Body",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst/Body.lean",
+      "expectedSha256": "743ed5a901f081912469a717c5ff8982cab8092fa3ddbcb21457119af4191b8d",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst.Places",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst/Places.lean",
+      "expectedSha256": "a238753bdb6c29e4b3a775db361a46c3aff45504f3aac857f131bb9e91946d39",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst.Rvalues",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst/Rvalues.lean",
+      "expectedSha256": "b89ff304ed72cbee9e19bbf935f75bb0b7e61ac9280c809ef36bba59148e2bf7",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst.Statements",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst/Statements.lean",
+      "expectedSha256": "25344542d59257100d6e4470b27415e1512f4a3b6db9bcafcf54fa7c81e95e7b",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst.TargetProfile",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst/TargetProfile.lean",
+      "expectedSha256": "c4196bf70220c84593e8cdc8a7f0a9d25b7e79fb8c672f9eaf3d2a4d6573787e",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst.Terminators",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst/Terminators.lean",
+      "expectedSha256": "236dc800081e42990789dd6b4c092f14e5904986997c56e094ba00e54020e7da",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirAst.Types",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirAst/Types.lean",
+      "expectedSha256": "45b8c975ca9aad439cfb38cb2d4e45982de54781c0c3fe2de38d3d809facd7f9",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirModel",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirModel.lean",
+      "expectedSha256": "e4e758390eee6762e5b954236c719054711e03c2701cbe487acc07be63423a39",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics.lean",
+      "expectedSha256": "5e2671e3593a128cbc4cdfe90a6485ec14f57256e21499c8036d85e61e8f9d9e",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.AllocContracts",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/AllocContracts.lean",
+      "expectedSha256": "7dae2c34026ead3e9541ee0a418a25a5afa508bac659afde3e8e9d5918d24b9a",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Boundary",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Boundary.lean",
+      "expectedSha256": "efbeb9bfde173644fd0fc1aa9e5e2440299209db0df9597ccf151ecce42dab0f",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Bytes",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Bytes.lean",
+      "expectedSha256": "4116e1c71d128811e6dfdf401fbe8553db2ceccad7c81f8a50693fc8e8783ba5",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.CanaryFixtures",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/CanaryFixtures.lean",
+      "expectedSha256": "61a1bb15cb82b5dac8055c3109efa17fee96c56c8c6f216a1c8cdd2b3bd39eef",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Contract",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Contract.lean",
+      "expectedSha256": "a0d172827bab02929d7c24cd7c9a1c6b2e52b4df32d85f7066a357aab2eeff50",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.CoreContracts",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/CoreContracts.lean",
+      "expectedSha256": "9620aad7281d65109b83de60a9ef2199e27d20aab8e16c942607274adb2dff06",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Enum",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Enum.lean",
+      "expectedSha256": "513da6942a5b82236276d00970f9e510932f45da7d9e9aac566bd63728bcbe0b",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Layout",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Layout.lean",
+      "expectedSha256": "c20f2fea9d936640ce764ad7671cbf45f659358e523ca05b1a02570c3b01dce9",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Memory",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Memory.lean",
+      "expectedSha256": "0337f99acc3984bc68d7be11e93c43ee5175f232cd2ba5662f032195bd1ba867",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Ops",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Ops.lean",
+      "expectedSha256": "01bc543d73e2819f366f088540e3872b46d59e1036e4ded4513723bd042806d4",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.State",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/State.lean",
+      "expectedSha256": "ff97be32384ebce79af3b3d721eb0210ae70b2a393fea8f07f55c3ff2509382e",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step.lean",
+      "expectedSha256": "e4cf47120e43307035fb845fd95a24a314ec261715a50dfb54e293638058554d",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step.AssignV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step/AssignV2.lean",
+      "expectedSha256": "23ed0022e4270c59be450269530412fbbdca3a2561b414a974281b7cfc6c6a29",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step.CallsTermV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step/CallsTermV2.lean",
+      "expectedSha256": "792c53f7e5089fcca5da36dda3d10f2361624738e37f5d20702080a58a73d40f",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step.CoreDispatchV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step/CoreDispatchV2.lean",
+      "expectedSha256": "cef9fc6e1203dca6e28ba2c61aee8333909071d9244e2a7c633d0c68c7210185",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step.EvalStep",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step/EvalStep.lean",
+      "expectedSha256": "62e929f3b24c81c2eb4eef3f517f4a67327240ae604845fa1eb4295f25d1b62a",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step.PlacesV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step/PlacesV2.lean",
+      "expectedSha256": "29514c84f221cef327c469b7c0634ae19ad380ff7abdb459718bb1e69c1d6beb",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step.RvaluesV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step/RvaluesV2.lean",
+      "expectedSha256": "ba20e8b1507e7c2d32fdaa1068615d203688d7f054c5ea727667b33a1b854bbc",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.Step.V1Core",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/Step/V1Core.lean",
+      "expectedSha256": "1c818960f83c44bdd360f051233bd383744940d0f2293b1530bc3c9b1890e1bf",
+      "role": "model"
+    },
+    {
+      "module": "Trusted.MirSemantics.TreeBorrows",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/trusted/lean/Trusted/MirSemantics/TreeBorrows.lean",
+      "expectedSha256": "91d5534ef31f43f2cc2a62e85e80252906339a93e853d22e5de8e0f8681c9844",
+      "role": "model"
+    },
+    {
+      "module": "Anneal.AiPcc",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc.lean",
+      "expectedSha256": "dfe347fc8cc7d5b11051325d8b2f5b49c71946e1a068751b0ba6354352bec50b",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.AiPcc.BitArith",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc/BitArith.lean",
+      "expectedSha256": "02aaf81d58f1efe6b2feb91ff62d97d578a5ef14bdea0db26126110de06a2c0b",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.AiPcc.MirBridge",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc/MirBridge.lean",
+      "expectedSha256": "08a3ce74e52412f9c6c1b83b5f0320bb4bbaea04259daef1b233527b12b10eb1",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.AiPcc.MirPcc",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc/MirPcc.lean",
+      "expectedSha256": "907fa6c44c16588553b22e0e2b70fdb8806a2f07ce0bd2a5673c7a949542d7e4",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.AiPcc.MirTransfer",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc/MirTransfer.lean",
+      "expectedSha256": "c9965c2cccbc1c02bf9fbb1b9997bf5d8075e27222e19cb4679fe2d75e3ff4dc",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.AiPcc.ReducedProduct",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc/ReducedProduct.lean",
+      "expectedSha256": "5d10b558bc61594f82713c904680285d5929c34f9c88c933c33beeb398b09c14",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.AiPcc.Tnum",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc/Tnum.lean",
+      "expectedSha256": "67ebfd926558a326317848ca7aadffa06240465248bb6adea878d51e0d726ced",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.AiPcc.WrappedInterval",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/AiPcc/WrappedInterval.lean",
+      "expectedSha256": "101e10211324ef455c79722c9901717945ba373770d01aa4c095ef413de7856d",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Auto",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Auto.lean",
+      "expectedSha256": "0fa411a3b40f0f5592a91c51e591e1ebc9aa863553599648c06f016e5790b97b",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Auto.LinCert",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Auto/LinCert.lean",
+      "expectedSha256": "878ccbed5f3b20c65411bdf484383e12d7c8a0573228c4c0261fd3cd77d3aef4",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Backend",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Backend.lean",
+      "expectedSha256": "9927b32bed75ea32c014d195623ae6d673e635db83582cf987cdf65f3a24fb4f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Backend.CongruenceDagCtx",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Backend/CongruenceDagCtx.lean",
+      "expectedSha256": "b2f9884a90e6e7bd0ca73a54a94253743c4803dd6135a79f681f88d5fc7b7e49",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Backend.CtxFact",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Backend/CtxFact.lean",
+      "expectedSha256": "0376562bcf51392c10c8463bbb1eb5d5a8b30aae7d3263f8cd9c0739bf0dcda9",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Backend.PassRefines",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Backend/PassRefines.lean",
+      "expectedSha256": "ba0b7f191c7719fd271537f083c87346091cda2e344f5ff756a9af1e52c31c6c",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Backend.Rules",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Backend/Rules.lean",
+      "expectedSha256": "56c2b7444e83108676c1ab660c7275ef764782fc0b06c1f243e3cdebce003a96",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.BitTrieLrat",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/BitTrieLrat.lean",
+      "expectedSha256": "cbef4e6b8f77e9992c530484c4ea54a2d069bf38f1933ef469a8eb826e27bea8",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.BitVec",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/BitVec.lean",
+      "expectedSha256": "11d43649a88ca87e37764099eb2526d5255ab49180d3518a0f1e780af4cf9984",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.BitVecArith",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/BitVecArith.lean",
+      "expectedSha256": "dc805f9e4f6a318d3de7dd0da7090f98725e9792f77fe106f7516ba9a4e2fdc6",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.CallSummaryV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/CallSummaryV2.lean",
+      "expectedSha256": "57df32c0266aacd542e10894597022d6c98816fa69351e58b2da7c005405738f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ClassicalEm",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ClassicalEm.lean",
+      "expectedSha256": "8e8822f0a680590c229fdb36ca348c7df269eb7d1f4a4ba111bb7193d0d6a78f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Codec.Utf",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Codec/Utf.lean",
+      "expectedSha256": "fea13f20ec00dceece4ed7a09183411442ab7e23e934093b75aa083e21e5f744",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ConjunctiveWp.Wlp",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ConjunctiveWp/Wlp.lean",
+      "expectedSha256": "e33194f5a35e861c816042712657c61d1d268e74abb110202c7d287e9f81ee54",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Core.BlockTree",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Core/BlockTree.lean",
+      "expectedSha256": "b4c668dc6c706571213e83dd8d7fdeff900ad376922ca90d1b40d1fedbb54555",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Core.SpecRealizability",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Core/SpecRealizability.lean",
+      "expectedSha256": "fee419257d164b1ffde172965ab756b9f8f5b58e01cd5bf2a1170f3f65757911",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Core.StageCut",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Core/StageCut.lean",
+      "expectedSha256": "1f4d5012cac738f9aa9d9f42c11973f36e55d293ef76d43bee5c74193f2f0111",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.EffectGenV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/EffectGenV2.lean",
+      "expectedSha256": "290cdd644c3bbfb64f78dfd50cd2bc047abac6bab816f426e51d1d5d9f00d331",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfAArch64",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfAArch64.lean",
+      "expectedSha256": "431636949e501a0a5580560bdb0cca5122b64ae960c1229ff39fa7554e217bcf",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfAArch64.AbiAndStride",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfAArch64/AbiAndStride.lean",
+      "expectedSha256": "f2765922085bcc7efcee2612fda7e67faf6648eebe9f14577a4ced59f531e550",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfAArch64.Decode",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfAArch64/Decode.lean",
+      "expectedSha256": "86d5b1bc3a4ad437b4bf6584a600c90a85919aacc684e387a75766c783b66fa4",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfAArch64.ProgramHdrsAndCt",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfAArch64/ProgramHdrsAndCt.lean",
+      "expectedSha256": "d200f784850965fbc5ba33cde02bf3b5e72f6ef899c5d2eb02a36537734a8b07",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfAArch64.RelocAndElf",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfAArch64/RelocAndElf.lean",
+      "expectedSha256": "15034d6c872295d1f07636ee228b58a014676917a51d69e0e9ccfe3129c3ac92",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfX86",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfX86.lean",
+      "expectedSha256": "7b35bc75ed655666f87dc5f18adb72639595a9bb6f59724ec14d77af75ae6d81",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfX86.DeadFlagAndSfi",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfX86/DeadFlagAndSfi.lean",
+      "expectedSha256": "a8f9d57b15c28370a542099c94841c557849afca8c94ab2fa294b0a69fc6f05c",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfX86.PrefixDecode",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfX86/PrefixDecode.lean",
+      "expectedSha256": "e01f518d2072ef36d59c3eddc4bf05832e096dd51f002542475c3a212b6181ac",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfX86.ProgramHdrsAndCt",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfX86/ProgramHdrsAndCt.lean",
+      "expectedSha256": "7ad7b8c0e886db4150e229c6805018f7371b0237a54d59a1307b89c48acd48ec",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ElfX86.RelocAndElf",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ElfX86/RelocAndElf.lean",
+      "expectedSha256": "7ebb7fea35ef77f781c012fb1ddfd26ffc8bb3fb6fc3e60dcd81c88445fb82e9",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Firewall",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Firewall.lean",
+      "expectedSha256": "e9a60b586f337fd4a33f32492c4a61f556b3c892b55b08053f3e63871d70cd84",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Framework",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Framework.lean",
+      "expectedSha256": "3a06462e9e2ede055d2876550b071707562a5d4e6fd41d5685d6d75fe2f1471e",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Framework.Link",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Framework/Link.lean",
+      "expectedSha256": "aa6f06ef98e00a15500e543d3963150fd94f52d8b125b78292c8ceaee4207234",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Framework.StepWp",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Framework/StepWp.lean",
+      "expectedSha256": "ddd07897cd8fb07d6447741271db0dfd514f37103ac500ef63503f58f630e524",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Hybrid",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Hybrid.lean",
+      "expectedSha256": "b53ccf4d6bd09c61a5b7ea05087c349ea26feee1f300086788ff59c9f3187912",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Hybrid.ExtGateKit",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Hybrid/ExtGateKit.lean",
+      "expectedSha256": "425081635dcc6c60cb9d4ebdf7506ac57ba987dc75b7259f3e380e1677a230a2",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.InitLemmas",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/InitLemmas.lean",
+      "expectedSha256": "5bec0460da13b7a9c40c4e462aa9c5278b6ca73b118a1fb0e96a70e0a589f90f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.LeBytes",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/LeBytes.lean",
+      "expectedSha256": "6948e5a9535cb21201bf7abdbc56f0aacdf260b5068becc54e7076b5429f1978",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.LinearArith",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/LinearArith.lean",
+      "expectedSha256": "1b0225d32813d32eda1330c873126bfb7036d849dee5257e8a4a60165758c7e9",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.ListChunks",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/ListChunks.lean",
+      "expectedSha256": "e5d02764bb624ed31edae1cb9a8fb5d49142ddd5c072d6598d14a3fe0b6848ed",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.LoopInv",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/LoopInv.lean",
+      "expectedSha256": "eb994633e7e8b07456299cbd8c4290a697e032508cb0be781b7335a3c032d7e0",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.LoopInvV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/LoopInvV2.lean",
+      "expectedSha256": "dc9bfc3b20a3bb3a46e4e3e6262f204a6aec5678fb4cadaa53bbef101ec4e5c7",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec.lean",
+      "expectedSha256": "44fee349bb1649bb8e0ce7c2504cae87fa87a73614cb6e33e517cdaf57267546",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.Bits",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/Bits.lean",
+      "expectedSha256": "e22ccbf37a70a5877e0797da44ac717488d018e4187070851d281b2b52d723d3",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.Exec",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/Exec.lean",
+      "expectedSha256": "73200862a2b20f09148a38aba9d182c11da4469a478a650265db869158db3e13",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.Expr",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/Expr.lean",
+      "expectedSha256": "ea6af0fd269726ada323e79e85914ac780ca93432aab83f8f6253d17737e3d04",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.Stmt",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/Stmt.lean",
+      "expectedSha256": "eca20f3d5ef7b1b25f4a0b70dca831eb75b8e19232f828b2cf306a8e1be82ee1",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.SymTree",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/SymTree.lean",
+      "expectedSha256": "542d3253f08e3d4402395d7c003f3fa549d49047e5e36fc0f9f8b27e151726e7",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.TyEq",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/TyEq.lean",
+      "expectedSha256": "562c2d3431477ad3c28f78f5b74728e20d78486d7209a242cc65a5e3c1f02d33",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2.lean",
+      "expectedSha256": "a92d962b29fd9102a3ba1e7bc853e3df9c2d64672f1a4d695c18d32e7ddfe8b9",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.AutoCuts",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/AutoCuts.lean",
+      "expectedSha256": "32a82f8b6c4d3a4bea91fabb4add3efc9d59e7649454b0fa5a87eaed34f23f30",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.BinTreeLocals",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/BinTreeLocals.lean",
+      "expectedSha256": "45d0efd4c518cdec6b70651e82c80049cc789c8affda4d8768e29a535a018d59",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Exec",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Exec.lean",
+      "expectedSha256": "3e9600d3f1f466c50957c68c99a970bdbbc58746500332b317990c7e95db7b84",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Exec.AstHelpers",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Exec/AstHelpers.lean",
+      "expectedSha256": "b415be1091a709498dc323487a636e7d0e807a6520d3201d08d6c9d7995d6593",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Exec.CopyHazard",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Exec/CopyHazard.lean",
+      "expectedSha256": "0b28ec491dd4ecbfa0e65a757d861681daeabbc58162a1c0a89c6c797a614b77",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Exec.Eval",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Exec/Eval.lean",
+      "expectedSha256": "bfd24833f86bad96320aa7affc1b1d0b269d84bad7aa272cefde90f95c37777a",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Exec.OpsAndCoreCalls",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Exec/OpsAndCoreCalls.lean",
+      "expectedSha256": "4e718814aaa1de50a2d834c6891fc9d3f6b044abf448b39189f7ca3cd1540d3b",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Exec.Step",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Exec/Step.lean",
+      "expectedSha256": "a7d1a5266937b891f3610ef5549ab956bf4ca69d6cf41dfba94bd909dbfeb6b5",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.MemLaws",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/MemLaws.lean",
+      "expectedSha256": "1629b81c1c53565b1ecab75dfe04a71547122a257d7660b0c7ebbb4da30429ee",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.MemLawsBytes",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/MemLawsBytes.lean",
+      "expectedSha256": "2f530a0c1214b7c3f8134559f1e85341e33108fea836a277c999e3056f6eef50",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.MemLawsCodec",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/MemLawsCodec.lean",
+      "expectedSha256": "bddec2052e27a0c4da01c8ba85a864030aa15667370e7189c6f990f86edf81dc",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Soundness",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Soundness.lean",
+      "expectedSha256": "20af82e5a007c78785c2f15b6003641c91993bd55c00fffb763492d41df0746d",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Soundness.Adequacy",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Soundness/Adequacy.lean",
+      "expectedSha256": "07800c0b3979f4ae1d21983cabfc90aa56931dfce4104c8d229f81922223543c",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Soundness.CoreCalls",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Soundness/CoreCalls.lean",
+      "expectedSha256": "9407ef445f8dca8dafba35669da79e7024caf80130f7339155380837c1ccd5e0",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Soundness.TermSteps",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Soundness/TermSteps.lean",
+      "expectedSha256": "25192e145c533ef912601e391fd1a6b85e042400a5591dc2edb1742c9127cebd",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Soundness.Tree",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Soundness/Tree.lean",
+      "expectedSha256": "cbdb8e5936ed93dce8fba5fdd1f86208a7be297fccdcc28f656ff8558255aab0",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.SoundnessCopyHazard",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/SoundnessCopyHazard.lean",
+      "expectedSha256": "9787ff3efb67d0f4455dfbd130a9a491deaa1a6117d070c192a0b94fd95e5493",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.SoundnessHelpers",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/SoundnessHelpers.lean",
+      "expectedSha256": "376e749d99be68a85f03eb7770aac5b5a6628c2485e592bf386f95d5f5c8edb0",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.SoundnessOperand",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/SoundnessOperand.lean",
+      "expectedSha256": "6be980d8711c31d055772d96ca0d16c645b7148118ba6f424a9c25e1e34b55a8",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.SoundnessStmt",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/SoundnessStmt.lean",
+      "expectedSha256": "56042a1178d141ca72c254f9a38baae95d930b23f2961761b5180011a2f11ab5",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExec.V2.Values",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExec/V2/Values.lean",
+      "expectedSha256": "c62710d9b68cfc87341a17f2dc1b307795e18b8516ed56fb2aed5e11335093b2",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirSymExecCall",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirSymExecCall.lean",
+      "expectedSha256": "ce50ef0c18ef15666f390fe32d30fe532551125f68b28fa064f080643ed9406f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirTotal.Ops",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirTotal/Ops.lean",
+      "expectedSha256": "b36d106255020d7aa6f9939c7b0b9a33061eea8ee3e31445bcf78b7c20407a2c",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirTotal.StepCore",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirTotal/StepCore.lean",
+      "expectedSha256": "7ae83c18b51d50476f27d452a32bd0d5fa480d83822550866d03eb56a01dab4c",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp.lean",
+      "expectedSha256": "974b2a1392e4e3aebcb4fee10a5caf30e379020992c474492d13dbb8e03dcb84",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.Core",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/Core.lean",
+      "expectedSha256": "1fccf7efedb022a5ce228738433c7635fe1172028411a1eb701703227f0c8f5b",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.Execution",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/Execution.lean",
+      "expectedSha256": "f6e3e3e214f2d97dbe352f79eccffabab8067e636074f2c53172066e1652c651",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.LeBytesBridge",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/LeBytesBridge.lean",
+      "expectedSha256": "efa4509174926a759d6071cc6bbd1ad104aff83a1449daf2754abfafab3a95d9",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.MarkerCrate",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/MarkerCrate.lean",
+      "expectedSha256": "9569f31c24d2fee91aab82c2ce6ed12a8b76c16a52b75c1753ff6ebd889548ad",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.ProofErgonomics",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/ProofErgonomics.lean",
+      "expectedSha256": "b67cce4148ea8d684e20449f97a26d0aee8dfbcc32d2bf3054f387d7438c8b2b",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.Reflection",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/Reflection.lean",
+      "expectedSha256": "dd56b54315a5ac35c69a9a0752f7cdc39dd8a7b8c3aaa9a2c833a5507610e2a0",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.Scalars",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/Scalars.lean",
+      "expectedSha256": "67277863f9b10643c9f02d74fac4de41fb32c5008afb9e7abd41b27d245b5d05",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.TbFraming",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/TbFraming.lean",
+      "expectedSha256": "1875d94321805b532a36e78c8481b94ce4532ee8b37778c01ac9f5f53ba4208e",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2Memory",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2Memory.lean",
+      "expectedSha256": "5d2183efacbd0607010853e98f95f702b11b04ae403800eee5629d98b3cceea0",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2Memory.Core",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2Memory/Core.lean",
+      "expectedSha256": "21770a060c7d41f89225bd959e0ea2f28ba92a7467d914f8378e904c13008979",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2Memory.InitPlaces",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2Memory/InitPlaces.lean",
+      "expectedSha256": "57acf200fd15fedff389b2f5b9a1eef4b83900eed223f02b2a08949cb357bd8c",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2Memory.RefValidCore",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2Memory/RefValidCore.lean",
+      "expectedSha256": "a855d78c41b82685ed7505c62c0e86481f77bb248ee23e90d9478f1ae2efd6c6",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2Memory.RefValidVec",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2Memory/RefValidVec.lean",
+      "expectedSha256": "c89f26ee7273e1ffe2e6a1d161edd651dea87f83999b6462c8bd74f06cd006d6",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2Memory.Refs",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2Memory/Refs.lean",
+      "expectedSha256": "2f7d08f2c4e5ffb51cf81587ad210166c86a610bdcb16d44875be70a91641cc9",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2ReturnMem",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2ReturnMem.lean",
+      "expectedSha256": "2b463fb7a2c70b950ee48413d4b44f877f57fd238b435f343d7cbb06f0074a52",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.MirWp.V2StepShield",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/MirWp/V2StepShield.lean",
+      "expectedSha256": "0d672cd53137a09650d4b352e8682ebb72750e7ca48015d306f9ce9302f154fa",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.NatBitwise",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/NatBitwise.lean",
+      "expectedSha256": "40f88fa07de86ef2151b063f8975dceec9bd8c88ebb87ad9a0c1dfd2ab857338",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.PTree",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/PTree.lean",
+      "expectedSha256": "7b0704a918fe1ab8d4ead1af3b008a61eb94f5ca763fd5a38e54b4fec069fd40",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.PureExecV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/PureExecV2.lean",
+      "expectedSha256": "efc46cb7dc2a2b921a2bec4775ccbff0aa508b501df97359cf1911b655f25e02",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.PureLift.BvLin",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/PureLift/BvLin.lean",
+      "expectedSha256": "9fa01666dcb728c92f4c89ffaac7f723c9b24ab7129508c88682d90346461da7",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.PushElemV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/PushElemV2.lean",
+      "expectedSha256": "b42b3ef1174742c18682f5c48cfb5224d10e2778c39236d7362a021ff9388dfc",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.RepAlgebra.Core",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/RepAlgebra/Core.lean",
+      "expectedSha256": "2530c05abecbc630e4864e0a9ee83b39487d47fd33dc8c67efb47342a07ec8cd",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.RepAlgebra.Dst",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/RepAlgebra/Dst.lean",
+      "expectedSha256": "5a7e5fc8c00b367f37e571a64d04aff6a7ce43e8ee73da135378678feeb37a5f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.RepAlgebra.RoundUp",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/RepAlgebra/RoundUp.lean",
+      "expectedSha256": "70414803e5e011181290fa60220c1c07e5a7c790a0a6fa5fe3d7a3e54a3957f3",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.RepAlgebra.SubobjectSpan",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/RepAlgebra/SubobjectSpan.lean",
+      "expectedSha256": "227a29420abd24546bcf210356adcb3da12753ba3ed87993d26ef1eaf297574f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SafeTwin",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SafeTwin.lean",
+      "expectedSha256": "ce920409b0ecfc2fbd7bd1f6ad274ab470fca97060e91c8621020879e8a700fa",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SafeTwin.BiAlign",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SafeTwin/BiAlign.lean",
+      "expectedSha256": "1729425bc42b1296841bd8288160097e36098231f3aa2c549f56b8d81add6aca",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SafeTwin.Equiv",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SafeTwin/Equiv.lean",
+      "expectedSha256": "cccf9e10e6a3e7fcd7ddf5ce2df078e891234297a472f517bb36b4bb04fe4f10",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SafeTwin.V2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SafeTwin/V2.lean",
+      "expectedSha256": "b8536cc7553fa64cce8a9240b239fd55e8f7781a3dddd4b748cbbae93405332f",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Scalar",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Scalar.lean",
+      "expectedSha256": "b003849202da82fdb400e94d032bbd815d22ab7b465e7e3b269f4636d55fe1f5",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SccSharding",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SccSharding.lean",
+      "expectedSha256": "1338d5b66eea5926335b4fee630e9c769ff824462b2afe5ff355fd95ab970d19",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SccSharding.BinChunkTree",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SccSharding/BinChunkTree.lean",
+      "expectedSha256": "6053c33cf7d91339e47fdead1318274daae93fd64153ed11ae90292002f6295c",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SccSharding.InterprocCallModel",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SccSharding/InterprocCallModel.lean",
+      "expectedSha256": "33f2f14d00c5a7c5aca12dd3a218955b3d031818beea471843f83124df85db88",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SetterExecV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SetterExecV2.lean",
+      "expectedSha256": "7f1394333629b741dd60b8bc5f364a20132aca669c5ef0d0e750271bc8af9900",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.SpineForce",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/SpineForce.lean",
+      "expectedSha256": "77bb30c2c8873ac358c1751c721380d340114ad67c8d7fd5f76478192d54c535",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.VecBytesV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/VecBytesV2.lean",
+      "expectedSha256": "54d2f2f118fe614d77f3f8a01527c8cc11d4fb6ce0bb05bad6bcfaf027ef34dd",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.VecFrameV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/VecFrameV2.lean",
+      "expectedSha256": "511c46141cf2265ee0ad6f6aee581b5e23b0820e2f585bf7e0f10e960e009a32",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.WlpInvV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/WlpInvV2.lean",
+      "expectedSha256": "cf671bf85be76199df8615d8bd023d731c45d4871651894c16528e0c782556c1",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.WlpStepV2",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/WlpStepV2.lean",
+      "expectedSha256": "ea618e4a029943148c76579ef8222489b2b052f050607e180c9fe3d895f9069d",
+      "role": "proof"
+    },
+    {
+      "module": "Anneal.Wp",
+      "source": "/tmp/anneal-verification-EUaNEC/anneal/theory/Anneal/Wp.lean",
+      "expectedSha256": "a89e2b76559cae64b1156c4e0b5eab92203a89ffd85cff0d996a4578156d14e1",
+      "role": "proof"
+    },
+    {
+      "module": "Captured",
+      "source": "/tmp/anneal-verification-EUaNEC/capture/Captured.lean",
+      "expectedSha256": "75f25fe9129a3ccc7d8c68bc79a7f5f40e64d386e10ab9f76b9c4eff5bf001d4",
+      "role": "capture"
+    },
+    {
+      "module": "Spec",
+      "source": "/tmp/anneal-verification-EUaNEC/authored/Spec.lean",
+      "expectedSha256": "7df954aa957bfe31eedd64ca79a4b710c2e139a010c20e575c9f7ad8f4d075aa",
+      "role": "specification"
+    },
+    {
+      "module": "Proof",
+      "source": "/tmp/anneal-verification-EUaNEC/authored/Proof.lean",
+      "expectedSha256": "1b0e666918443625909c96cdfdf0442f090686bd2ecb39001380506586f7d6eb",
+      "role": "proof"
+    },
+    {
+      "module": "Expected",
+      "source": "/tmp/anneal-verification-EUaNEC/generated/Expected.lean",
+      "expectedSha256": "2972c989ec97a74d311842dac00dcf41dd9204e9535783c9d94d81cfd4ce52ee",
+      "role": "expected"
+    }
+  ],
+  "theoremModule": "Proof",
+  "theoremName": "Proof.verify",
+  "expectedModule": "Expected",
+  "expectedDeclaration": "Expected.claim",
+  "canonicalRoot": "Trusted.MirSemantics.UnitTheorem",
+  "subjectDeclaration": "Captured.program",
+  "specificationDeclaration": "Spec.specs",
+  "allowSorryInProof": false,
+  "bindings": {
+    "requestSha256": "0eeaafdbd6bcdc489dad36ee32cfd2deaefd5535b2bd21cd164dbcef57cd147e",
+    "captureSha256": "546e80e7da4dbb4a56bc747d1b238990484e17660556f243b5219d1e7143e54d",
+    "modelManifestSha256": "847ff43c6ebfe09ff61fdfa820c32f04b9008e362d011e69f603f4de40a16afd",
+    "specificationManifestSha256": "695a450e4705fa6e92350e89adafff55a34d69125a3076c5eb58de286b49de18"
+  }
+}

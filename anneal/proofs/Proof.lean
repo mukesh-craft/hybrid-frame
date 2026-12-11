@@ -2,6 +2,7 @@ module
 prelude
 public import Expected
 import Anneal.MirWp
+import Anneal.AiPcc.MirPcc
 
 namespace Proof
 
@@ -24,5 +25,12 @@ open Trusted.MirAst Trusted.MirSemantics Anneal.MirWp
 -- Spec.decideProperty states.
 public theorem verify : Expected.claim := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_⟩
+  · intro defId body found
+    cases defId with
+    | zero =>
+      injection found with hEq
+      subst hEq
+      exact AutoProve.bodyVerified_of_autoVerifyAcyclic rfl rfl rfl
+    | succ _ => cases found
 
 end Proof

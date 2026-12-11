@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "reference_lean_id": "v4.35.0",
+  "polarized_bridge_rustc_commit": "f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1",
+  "cartridges": [
+    {
+      "id": "Trusted",
+      "namespace_prefix": "Trusted",
+      "stability": "vetted",
+      "parents": [],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    },
+    {
+      "id": "Trusted.MirAst",
+      "namespace_prefix": "Trusted.MirAst",
+      "stability": "candidate:mir_ast",
+      "parents": [
+        "Trusted"
+      ],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    },
+    {
+      "id": "Trusted.MirModel",
+      "namespace_prefix": "Trusted.MirModel",
+      "stability": "candidate:mir_semantics",
+      "parents": [
+        "Trusted",
+        "Trusted.MirAst"
+      ],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    },
+    {
+      "id": "Trusted.MirSemantics",
+      "namespace_prefix": "Trusted.MirSemantics",
+      "stability": "candidate:mir_semantics",
+      "parents": [
+        "Trusted",
+        "Trusted.MirAst",
+        "Trusted.MirModel"
+      ],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    },
+    {
+      "id": "Trusted.Correspondence",
+      "namespace_prefix": "Trusted.Correspondence",
+      "stability": "candidate:mir_semantics",
+      "parents": [
+        "Trusted",
+        "Trusted.MirAst",
+        "Trusted.MirModel",
+        "Trusted.MirSemantics"
+      ],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    },
+    {
+      "id": "Trusted.Framework",
+      "namespace_prefix": "Trusted.Framework",
+      "stability": "candidate:refinement",
+      "parents": [
+        "Trusted",
+        "Trusted.MirAst",
+        "Trusted.MirModel",
+        "Trusted.MirSemantics"
+      ],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    },
+    {
+      "id": "Trusted.Framework.Bridge",
+      "namespace_prefix": "Trusted.Framework.Bridge",
+      "stability": "candidate:mir_semantics",
+      "parents": [
+        "Trusted.Framework",
+        "Trusted.Framework.Instances",
+        "Trusted.MirSemantics"
+      ],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    },
+    {
+      "id": "Trusted.Framework.Instances",
+      "namespace_prefix": "Trusted.Framework.Instances",
+      "stability": "candidate:mir_semantics",
+      "parents": [
+        "Trusted.Framework",
+        "Trusted.MirAst",
+        "Trusted.MirModel",
+        "Trusted.MirSemantics"
+      ],
+      "stage_l_required": true,
+      "required_semantic_epoch": 1,
+      "decl_map_sha256": null
+    }
+  ]
+}
