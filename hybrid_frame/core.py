@@ -1511,6 +1511,13 @@ class _PlotDescriptor:
             return self
         return _PlotAccessor(obj)
 
+def _arrow_reader(_rel, _batch_size):
+    _fn = getattr(_rel, "to_arrow_reader", None)
+    if _fn is not None:
+        return _fn(_batch_size)
+    return _rel.fetch_arrow_reader(_batch_size)
+
+
 def _flatten_nested_rpq(_vals, _valid, _depth):
     _counts = [0] * (_depth + 1)
     _valids = [bytearray() for _ in range(_depth + 1)]
@@ -2396,7 +2403,7 @@ class HybridFrame:
         if HAS_PYARROW and self._relation is not None:
             try:
                 table = pa.Table.from_batches(
-                    self._relation.fetch_arrow_reader(8192)
+                    _arrow_reader(self._relation, 8192)
                 )
                 if arrow_dtype:
                     return table.to_pandas(
@@ -74292,7 +74299,7 @@ class HybridFrame:
             return
         if self._engine is Engine.DUCKDB_RELATION and self._relation is not None:
             if use_arrow and HAS_PYARROW:
-                reader = self._relation.fetch_arrow_reader(batch_size)
+                reader = _arrow_reader(self._relation, batch_size)
                 for batch in reader:
                     if len(batch) == 0:
                         break
@@ -74342,7 +74349,7 @@ class HybridFrame:
         if not HAS_PYARROW:
             raise HybridFrameError("pyarrow is required for to_arrow_reader(). Install with: pip install pyarrow")
         if self._engine is Engine.DUCKDB_RELATION and self._relation is not None:
-            return self._relation.fetch_arrow_reader(batch_size)
+            return _arrow_reader(self._relation, batch_size)
         df = self._df if self._engine is Engine.PANDAS_DATAFRAME else self.to_pandas(copy=False)
         schema = pa.Schema.from_pandas(df)
 
