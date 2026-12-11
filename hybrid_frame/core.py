@@ -15457,7 +15457,7 @@ class HybridFrame:
                         if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
                             raise ValueError("arrow timestamp outside rust gate")
                         if isinstance(_dt, pd.DatetimeTZDtype):
-                            if _dt.unit != "ns" or str(_dt.tz) not in ("UTC", "utc"):
+                            if _dt.unit != "ns":
                                 raise ValueError("tz timestamp gate")
                             _unit_rpq = "ns"
                             _tz_rpq = str(_dt.tz)
@@ -15744,7 +15744,7 @@ class HybridFrame:
                                 )
                             elif _lvl_dt.kind == "M":
                                 if isinstance(_lvl_dt, pd.DatetimeTZDtype):
-                                    if _lvl_dt.unit != "ns" or str(_lvl_dt.tz) not in ("UTC", "utc"):
+                                    if _lvl_dt.unit != "ns":
                                         raise ValueError("tz MI level gate")
                                     _unit_lvl = "ns"
                                     _tz_lvl = str(_lvl_dt.tz)
@@ -15919,7 +15919,7 @@ class HybridFrame:
                             if HAS_PYARROW and isinstance(_ix_dt, pd.ArrowDtype):
                                 raise ValueError("arrow timestamp index gate")
                             if isinstance(_ix_dt, pd.DatetimeTZDtype):
-                                if _ix_dt.unit != "ns" or str(_ix_dt.tz) not in ("UTC", "utc"):
+                                if _ix_dt.unit != "ns":
                                     raise ValueError("tz datetime index gate")
                                 _unit_ix = "ns"
                                 _tz_ix = str(_ix_dt.tz)
@@ -16058,7 +16058,9 @@ class HybridFrame:
                 ).encode("utf-8")
                 _arrow_schema_rpq = b""
                 if any(
-                    isinstance(_dt2, (pd.ArrowDtype, pd.StringDtype)) or _dt2.kind == "m"
+                    isinstance(_dt2, (pd.ArrowDtype, pd.StringDtype, pd.DatetimeTZDtype))
+                    or _dt2.kind == "m"
+                    or isinstance(_df.index.dtype, pd.DatetimeTZDtype)
                     for _dt2 in _df.dtypes
                 ):
                     import base64 as _b64_rpq

@@ -959,3 +959,59 @@ def test_to_parquet_rust_writer_schema_kwarg(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_tz_aware(tmp_path):
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "ny_col",
+            pd.DataFrame(
+                {
+                    "t": pd.date_range(
+                        "2024-03-10", periods=4, freq="3h", tz="America/New_York"
+                    ),
+                    "v": [1, 2, 3, 4],
+                }
+            ),
+            {"index": False},
+        ),
+        (
+            "tokyo_col",
+            pd.DataFrame(
+                {
+                    "t": pd.date_range(
+                        "2024-01-01", periods=3, freq="5h", tz="Asia/Tokyo"
+                    ),
+                    "v": [1, 2, 3],
+                }
+            ),
+            {"index": False},
+        ),
+        (
+            "ny_index",
+            pd.DataFrame(
+                {"v": [1, 2, 3, 4]},
+                index=pd.date_range(
+                    "2024-03-10", periods=4, freq="3h", tz="America/New_York"
+                ).rename("t"),
+            ),
+            {},
+        ),
+    ]
+    for label, df, kw in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine, **kw)
+        md = pq.read_metadata(mine)
+        assert md.created_by.startswith("hybrid-frame rust writer"), label
+        assert b"ARROW:schema" in (md.metadata or {}), label
+        df.to_parquet(ref, **kw)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
