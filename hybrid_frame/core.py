@@ -15454,6 +15454,50 @@ class HybridFrame:
                                 "metadata": None,
                             }
                         )
+                    elif _ix_rpq.dtype.kind == "M":
+                        _ix_dt = _ix_rpq.dtype
+                        if HAS_PYARROW and isinstance(_ix_dt, pd.ArrowDtype):
+                            raise ValueError("arrow timestamp index gate")
+                        if isinstance(_ix_dt, pd.DatetimeTZDtype):
+                            if _ix_dt.unit != "ns" or str(_ix_dt.tz) not in ("UTC", "utc"):
+                                raise ValueError("tz datetime index gate")
+                            _unit_ix = "ns"
+                            _tz_ix = str(_ix_dt.tz)
+                        else:
+                            _unit_ix = np.datetime_data(_ix_dt)[0]
+                            _tz_ix = None
+                            if _unit_ix == "s":
+                                raise ValueError("s-unit datetime index gate")
+                        _ix_s = pd.Series(_ix_rpq)
+                        _valid_ix = (~_ix_s.isna()).to_numpy(dtype=np.uint8)
+                        _vals_ix = np.ascontiguousarray(
+                            _ix_s.to_numpy(dtype=f"datetime64[{_unit_ix}]").view("int64")
+                        )
+                        _vals_ix = np.where(_valid_ix == 1, _vals_ix, 0).astype(
+                            np.int64, copy=False
+                        )
+                        _aux_ix = {"ms": 1, "us": 2, "ns": 3}[_unit_ix] | (
+                            (1 << 8) if _tz_ix is not None else 0
+                        )
+                        _names_rpq.append(_phys_rpq)
+                        _kinds_rpq.append(7)
+                        _datas_rpq.append(_vals_ix.tobytes())
+                        _offs_rpq.append(b"")
+                        _valids_rpq.append(np.ascontiguousarray(_valid_ix))
+                        _auxs_rpq.append(int(_aux_ix))
+                        _meta_cols_rpq.append(
+                            {
+                                "name": _ix_rpq.name,
+                                "field_name": _phys_rpq,
+                                "pandas_type": "datetimetz"
+                                if _tz_ix is not None
+                                else "datetime",
+                                "numpy_type": f"datetime64[{_unit_ix}]",
+                                "metadata": {"timezone": _tz_ix}
+                                if _tz_ix is not None
+                                else None,
+                            }
+                        )
                     elif _ix_rpq.dtype.kind == "O" or _is_arrow_string_dtype(
                         _ix_rpq.dtype
                     ):

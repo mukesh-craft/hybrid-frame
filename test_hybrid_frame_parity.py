@@ -500,3 +500,21 @@ def test_to_parquet_rust_writer_timestamps(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_datetime_index(tmp_path):
+    import pyarrow.parquet as pq
+
+    idx = pd.date_range("2024-01-01", periods=4, freq="h")
+    df = pd.DataFrame({"v": [1, 2, 3, 4]}, index=pd.Index(idx, name="t"))
+    mine = tmp_path / "mine.parquet"
+    ref = tmp_path / "ref.parquet"
+    HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df.to_parquet(ref)
+    for eng in ("pyarrow", "fastparquet"):
+        if eng == "fastparquet":
+            pytest.importorskip("fastparquet")
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine=eng), pd.read_parquet(ref, engine=eng)
+        )
