@@ -1,85 +1,47 @@
 # HybridFrame Video Demo
 
-This directory contains a HyperFrames composition for creating a promotional video for HybridFrame.
+`hybridframe-demo.mp4` — a 56-second general overview of HybridFrame:
+one DataFrame API over pandas ergonomics, parallel Rust kernels, and
+DuckDB scale. Deliberately not version-specific; it describes the
+product, not a release.
 
-## Prerequisites
+## Direction & storyboard
 
-1. **Node.js** >= 22 - [Install](https://nodejs.org/)
-2. **FFmpeg** - Install with `brew install ffmpeg`
+Warm editorial slide-film (bone paper, ink smudge type in Georgia serif,
+clay/olive/brass accents, film grain + vignette, cross-dissolves) —
+intentionally unlike the dark-navy/neon-gradient template look.
 
-## Quick Start
+| # | Scene | Beat |
+|---|---|---|
+| 1 | Hook (dark) | Typewriter frustration — "…still waiting on one thread." — resolves into the serif title on a slow zoom |
+| 2 | Problem | Single-thread bars tick by; DuckDB setup friction listed with ✗ marks |
+| 3 | Architecture | Diagram draws itself: your code → selector → Rust kernels / DuckDB / pandas |
+| 4 | Everyday ops | Code types itself in a terminal window; result bars grow |
+| 5 | File I/O | ".parquet, written in Rust" — codec/type chips pop in, writing progress completes, dual-reader checks |
+| 6 | Interlude (dark) | "Fast is easy. Parity is the work." held on a slow zoom — the emotional beat |
+| 7 | Performance | Animated bar races with counting milliseconds (indicative local medians) |
+| 8 | CTA | `pip install hybrid-frame` types in; end card settles |
 
-### Option 1: Using the render script
+## Re-render
 
-```bash
-chmod +x render.sh
-./render.sh
-```
-
-### Option 2: Manual steps
-
-```bash
-# Install HyperFrames
-npm install -g hyperframes
-
-# Initialize project
-npx hyperframes init my-video
-cd my-video
-
-# Copy composition
-cp ../composition.html .
-
-# Preview in browser
-npx hyperframes preview
-
-# Render to MP4
-npx hyperframes render --output hybridframe-demo.mp4
-```
-
-## Adding to README
-
-Once rendered, add the video to your README.md:
-
-```markdown
-## Demo
-
-https://github.com/user-attachments/assets/hybridframe-demo.mp4
-```
-
-Or as a GIF:
-
-```markdown
-## Demo
-
-![HybridFrame Demo](hybridframe-demo.gif)
-```
-
-To convert MP4 to GIF:
+Requirements: Python 3 with Pillow + numpy, and `ffmpeg` on PATH
+(macOS: `brew install ffmpeg`).
 
 ```bash
-ffmpeg -i hybridframe-demo.mp4 -vf "fps=10,scale=800:-1" hybridframe-demo.gif
+python3 video/render_video.py
+# or
+./video/render.sh
 ```
 
-## Composition Structure
+The renderer draws every frame with PIL (1920×1080 @ 24fps, eased motion,
+grain/vignette post), pipes raw frames to ffmpeg (libx264, CRF 23,
+yuv420p, silent AAC track, faststart) and writes
+`video/hybridframe-demo.mp4`. Scene timings and copy live in the
+`SCENES` table / scene functions at the top of `render_video.py` —
+edit text there and re-run.
 
-The video consists of 7 slides:
+QA: extract frames and look at them before shipping —
 
-1. **Title** - HybridFrame branding
-2. **Problem** - Why Pandas alone isn't enough
-3. **Solution** - How HybridFrame solves it
-4. **Code Example** - Simple API demonstration
-5. **Performance** - Benchmark comparison
-6. **Features** - Key capabilities
-7. **CTA** - Installation and GitHub link
-
-## Customization
-
-Edit `composition.html` to:
-- Change colors (modify CSS variables)
-- Update text content
-- Adjust timing (change `data-duration` attributes)
-- Add your own branding
-
-## License
-
-MIT License - Same as HybridFrame
+```bash
+ffmpeg -ss 26 -i video/hybridframe-demo.mp4 -frames:v 1 frame.jpg
+```

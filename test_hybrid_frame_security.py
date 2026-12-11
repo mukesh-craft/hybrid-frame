@@ -1,0 +1,115 @@
+"""Security/robustness regressions from the exhaustive audit.
+
+C1: filter-expression parser stack overflow (SIGSEGV) — subprocess
+crash-regression test plus in-process depth-cap checks.
+M3: resample after set_index on a parquet-sourced frame.
+M4: set_max_memory_gb validation (no global-state poisoning).
+L3: from_pandas(None) / filter(None) raise HybridFrameError.
+"""
+import subprocess
+import sys
+import textwrap
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from hybrid_frame import HybridFrame
+from hybrid_frame._common import HybridFrameError
+
+
+def test_filter_deep_nesting_crashes_no_more():
+    code = textwrap.dedent(
+        """
+        import warnings; warnings.filterwarnings("ignore")
+        import pandas as pd
+        from hybrid_frame import HybridFrame
+        df = pd.DataFrame({"a": [1, 2, 3]})
+        for make in (lambda: "(" * 200000 + "a > 1" + ")" * 200000,
+                     lambda: "NOT " * 100000 + "a > 1",
+                     lambda: "ABS(" * 100000 + "a" + ")" * 100000 + " > 1"):
+            try:
+                HybridFrame.from_pandas(df.copy()).filter(make())
+                print("NO-ERROR")
+            except Exception as e:
+                print("EXC", type(e).__name__)
+        """
+    )
+    r = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        cwd=str(__import__("pathlib").Path(__file__).resolve().parent),
+    )
+    # A segfault would give a negative returncode; a handled error exits 0.
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert r.stdout.count("EXC HybridFrameError") == 3
+    assert "NO-ERROR" not in r.stdout
+
+
+def test_filter_moderate_nesting_still_works():
+    df = pd.DataFrame({"a": [1, 2, 3]})
+    expr = "(" * 100 + "a > 1" + ")" * 100
+    out = HybridFrame.from_pandas(df.copy()).filter(expr).to_pandas(copy=False)
+    assert out["a"].tolist() == [2, 3]
+
+
+def test_resample_after_set_index_from_parquet(tmp_path):
+    p = tmp_path / "r.parquet"
+    idx = pd.date_range("2024-01-01", periods=48, freq="h")
+    pd.DataFrame({"t": idx, "v": np.arange(48, dtype=float)}).to_parquet(p)
+    hf = HybridFrame.from_parquet(p)
+    hf.set_index("t")
+    got = hf.resample_mean("6h").to_pandas(copy=False)
+    assert got["v"].tolist() == [2.5, 8.5, 14.5, 20.5, 26.5, 32.5, 38.5, 44.5]
+
+
+def test_set_max_memory_gb_validation():
+    try:
+        HybridFrame.set_max_memory_gb(1.5)
+        assert HybridFrame._MAX_MEMORY_GB == 1.5
+        HybridFrame.set_max_memory_gb("0.25")
+        assert HybridFrame._MAX_MEMORY_GB == 0.25
+        for bad in ["1GB'); CREATE TABLE x(a int); --", "abc", -1, float("nan"), float("inf"), None]:
+            with pytest.raises(HybridFrameError):
+                HybridFrame.set_max_memory_gb(bad)
+        # state untouched by rejected values
+        assert HybridFrame._MAX_MEMORY_GB == 0.25
+    finally:
+        HybridFrame.set_max_memory_gb(0.0)
+
+
+def test_input_validation_none():
+    with pytest.raises(HybridFrameError):
+        HybridFrame.from_pandas(None)
+    with pytest.raises(HybridFrameError):
+        HybridFrame.from_pandas(pd.DataFrame({"a": [1]})).filter(None)
+
+
+def test_filter_strict_mode_rejects_sql_surface():
+    df = pd.DataFrame({"a": [1, 2, 3], "b": [10, 20, 30]})
+    out = HybridFrame.from_pandas(df.copy()).filter("a > 1", strict=True)
+    assert out.to_pandas(copy=False)["a"].tolist() == [2, 3]
+    out = HybridFrame.from_pandas(df.copy()).filter("b IN (10, 30)", strict=True)
+    assert out.to_pandas(copy=False)["a"].tolist() == [1, 3]
+    for expr in [
+        "(a > 1) OR (SELECT 1)=1",
+        "a IN (SELECT a FROM t)",
+        "a > 1; DROP TABLE t",
+        "a > 1 UNION SELECT 1",
+    ]:
+        with pytest.raises(HybridFrameError):
+            HybridFrame.from_pandas(df.copy()).filter(expr, strict=True)
+
+
+def test_to_pickle_url_never_writes_locally(tmp_path, monkeypatch):
+    # Regression: s3://bucket/x.pkl must not succeed as a local
+    # ./s3:/bucket/x.pkl write when that directory exists (pandas
+    # raises the fsspec ImportError instead).
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "s3:" / "bucket").mkdir(parents=True)
+    df = pd.DataFrame({"a": [1, 2]})
+    with pytest.raises(ImportError):
+        HybridFrame.from_pandas(df.copy()).to_pickle("s3://bucket/x.pkl")
+    assert not (tmp_path / "s3:" / "bucket" / "x.pkl").exists()

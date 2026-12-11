@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "compilation": {
+    "source_root": "../probe",
+    "crate_root": "lib.rs",
+    "crate_name": "probe",
+    "source_files": [
+      "lib.rs"
+    ]
+  },
+  "scope": {
+    "kind": "selected_unit",
+    "roots": [
+      "decide"
+    ]
+  },
+  "proof": {
+    "source_root": "../proofs",
+    "sources": [
+      {
+        "module": "Spec",
+        "path": "Spec.lean",
+        "role": "specification"
+      },
+      {
+        "module": "Proof",
+        "path": "Proof.lean",
+        "role": "proof"
+      }
+    ]
+  }
+}
