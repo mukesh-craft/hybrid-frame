@@ -21232,6 +21232,357 @@ fn xr_flat_indices<'py>(
     Ok(PyBytes::new_bound(py, bytes))
 }
 
+
+/// Minimal Parquet writer: PLAIN encoding, UNCOMPRESSED, one row group,
+/// flat schema over bool/int64/float64/string columns with RLE
+/// definition levels. Used by the gated native to_parquet subset
+/// (index=False, compression=None/uncompressed); everything else
+/// routes to pyarrow. Footer is Thrift compact protocol.
+struct Tw {
+    buf: Vec<u8>,
+    last_stack: Vec<i64>,
+    last: i64,
+}
+
+impl Tw {
+    fn new() -> Self {
+        Tw {
+            buf: Vec::new(),
+            last_stack: Vec::new(),
+            last: 0,
+        }
+    }
+    fn varint(&mut self, mut v: u64) {
+        loop {
+            let b = (v & 0x7f) as u8;
+            v >>= 7;
+            if v == 0 {
+                self.buf.push(b);
+                break;
+            }
+            self.buf.push(b | 0x80);
+        }
+    }
+    fn zigzag(&mut self, v: i64) {
+        self.varint(((v << 1) ^ (v >> 63)) as u64);
+    }
+    fn field(&mut self, fid: i64, ttype: u8) {
+        let delta = fid - self.last;
+        if (1..=15).contains(&delta) {
+            self.buf.push(((delta as u8) << 4) | ttype);
+        } else {
+            self.buf.push(ttype);
+            self.zigzag(fid);
+        }
+        self.last = fid;
+    }
+    fn begin(&mut self) {
+        self.last_stack.push(self.last);
+        self.last = 0;
+    }
+    fn end(&mut self) {
+        self.buf.push(0);
+        self.last = self.last_stack.pop().unwrap_or(0);
+    }
+    fn f_i32(&mut self, fid: i64, v: i32) {
+        self.field(fid, 5);
+        self.zigzag(v as i64);
+    }
+    fn f_i64(&mut self, fid: i64, v: i64) {
+        self.field(fid, 6);
+        self.zigzag(v);
+    }
+    fn f_str(&mut self, fid: i64, s: &[u8]) {
+        self.field(fid, 8);
+        self.varint(s.len() as u64);
+        self.buf.extend_from_slice(s);
+    }
+    fn f_list(&mut self, fid: i64, elem: u8, len: usize) {
+        self.field(fid, 9);
+        if len < 15 {
+            self.buf.push(((len as u8) << 4) | elem);
+        } else {
+            self.buf.push(0xf0 | elem);
+            self.varint(len as u64);
+        }
+    }
+    fn e_i32(&mut self, v: i32) {
+        self.zigzag(v as i64);
+    }
+    fn e_str(&mut self, s: &[u8]) {
+        self.varint(s.len() as u64);
+        self.buf.extend_from_slice(s);
+    }
+}
+
+fn pq_def_levels(valid: &[u8]) -> Vec<u8> {
+    // DataPageV1 definition levels: 4-byte LE length + RLE/bit-packed
+    // hybrid payload (matched against parquet-cpp byte layout).
+    let n = valid.len();
+    let groups = n.div_ceil(8);
+    let mut payload: Vec<u8> = Vec::with_capacity(2 + groups);
+    let mut v = ((groups as u64) << 1) | 1;
+    loop {
+        let b = (v & 0x7f) as u8;
+        v >>= 7;
+        if v == 0 {
+            payload.push(b);
+            break;
+        }
+        payload.push(b | 0x80);
+    }
+    for g in 0..groups {
+        let mut byte = 0u8;
+        for k in 0..8usize {
+            let idx = g * 8 + k;
+            if idx < n && valid[idx] != 0 {
+                byte |= 1 << k;
+            }
+        }
+        payload.push(byte);
+    }
+    let mut out: Vec<u8> = Vec::with_capacity(4 + payload.len());
+    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    out.extend_from_slice(&payload);
+    out
+}
+
+fn pq_page_header(page_data_len: usize, num_values: i64) -> Vec<u8> {
+    let mut w = Tw::new();
+    // PageHeader {1: type=DATA_PAGE(0), 2: uncompressed, 3: compressed,
+    //             5: data_page_header{1: num_values, 2: PLAIN(0),
+    //                                  3: RLE(3), 4: RLE(3)}}
+    w.f_i32(1, 0);
+    w.f_i32(2, page_data_len as i32);
+    w.f_i32(3, page_data_len as i32);
+    w.field(5, 12);
+    w.begin();
+    w.f_i32(1, num_values as i32);
+    w.f_i32(2, 0);
+    w.f_i32(3, 3);
+    w.f_i32(4, 3);
+    w.end();
+    w.end();
+    w.buf
+}
+
+/// Write a simple Parquet file. kinds: 0=bool, 1=int64, 2=float64,
+/// 3=string (BYTE_ARRAY). datas: per-column raw bytes (bool: one byte
+/// per row 0/1; i64/f64: little-endian fixed width; string: utf8 data).
+/// offsets_list: string columns only (int64 LE offsets, nrows+1);
+/// empty for other kinds. valids: one byte per row (1 = defined).
+/// pandas_meta: bytes of the "pandas" key-value metadata JSON (may be
+/// empty). Returns total bytes written.
+#[pyfunction]
+fn write_parquet_rust<'py>(
+    py: Python<'py>,
+    path: String,
+    names: Vec<String>,
+    kinds: Vec<i64>,
+    datas: Vec<Bound<'py, PyAny>>,
+    offsets_list: Vec<Bound<'py, PyAny>>,
+    valids: Vec<Bound<'py, PyAny>>,
+    nrows: i64,
+    pandas_meta: Vec<u8>,
+) -> PyResult<i64> {
+    let bad = |m: &str| PyValueError::new_err(format!("write_parquet_rust: {m}"));
+    let ncols = names.len();
+    if ncols == 0
+        || kinds.len() != ncols
+        || datas.len() != ncols
+        || offsets_list.len() != ncols
+        || valids.len() != ncols
+        || nrows <= 0
+    {
+        return Err(bad("bad args"));
+    }
+    let n = nrows as usize;
+    let grab = |objs: &Vec<Bound<'py, PyAny>>, i: usize| -> PyResult<PyBuffer<u8>> {
+        let buf = PyBuffer::<u8>::get_bound(&objs[i])
+            .map_err(|_| PyValueError::new_err("write_parquet_rust: bad buffer"))?;
+        if buf.shape().len() != 1 {
+            return Err(PyValueError::new_err("write_parquet_rust: buffer not 1-D"));
+        }
+        Ok(buf)
+    };
+    let mut data_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
+    let mut off_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
+    let mut valid_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
+    for i in 0..ncols {
+        data_bufs.push(grab(&datas, i)?);
+        off_bufs.push(grab(&offsets_list, i)?);
+        valid_bufs.push(grab(&valids, i)?);
+    }
+    let bytes_of = |buf: &PyBuffer<u8>| -> &[u8] {
+        // SAFETY: shape/item_size validated at grab (u8, 1-D); buffers
+        // are kept alive in the vectors above for the whole call.
+        unsafe { std::slice::from_raw_parts(buf.buf_ptr() as *const u8, buf.shape()[0]) }
+    };
+    // Validate everything before touching the filesystem.
+    let mut pages: Vec<Vec<u8>> = Vec::with_capacity(ncols);
+    for i in 0..ncols {
+        let valid = bytes_of(&valid_bufs[i]);
+        if valid.len() != n {
+            return Err(bad("validity length mismatch"));
+        }
+        let mut page = pq_def_levels(valid);
+        match kinds[i] {
+            0 => {
+                let data = bytes_of(&data_bufs[i]);
+                if data.len() != n {
+                    return Err(bad("bool data length mismatch"));
+                }
+                let mut cur = 0u8;
+                let mut fill = 0usize;
+                for (row, &is_def) in valid.iter().enumerate() {
+                    if is_def != 0 {
+                        if data[row] != 0 {
+                            cur |= 1 << fill;
+                        }
+                        fill += 1;
+                        if fill == 8 {
+                            page.push(cur);
+                            cur = 0;
+                            fill = 0;
+                        }
+                    }
+                }
+                if fill > 0 {
+                    page.push(cur);
+                }
+            }
+            1 | 2 => {
+                let data = bytes_of(&data_bufs[i]);
+                if data.len() != n * 8 {
+                    return Err(bad("numeric data length mismatch"));
+                }
+                for row in 0..n {
+                    if valid[row] != 0 {
+                        page.extend_from_slice(&data[row * 8..row * 8 + 8]);
+                    }
+                }
+            }
+            3 => {
+                let data = bytes_of(&data_bufs[i]);
+                let offb = bytes_of(&off_bufs[i]);
+                if offb.len() != (n + 1) * 8 {
+                    return Err(bad("string offsets length mismatch"));
+                }
+                let mut offs: Vec<i64> = Vec::with_capacity(n + 1);
+                for c in offb.as_chunks::<8>().0 {
+                    offs.push(i64::from_le_bytes(*c));
+                }
+                if offs[0] != 0 || *offs.last().unwrap_or(&-1) != data.len() as i64 {
+                    return Err(bad("string offsets out of range"));
+                }
+                for row in 0..n {
+                    if valid[row] != 0 {
+                        let (s0, s1) = (offs[row], offs[row + 1]);
+                        if s0 < 0 || s1 < s0 || s1 as usize > data.len() {
+                            return Err(bad("string offsets out of range"));
+                        }
+                        page.extend_from_slice(&(s1 - s0).to_le_bytes()[..4]);
+                        page.extend_from_slice(&data[s0 as usize..s1 as usize]);
+                    }
+                }
+            }
+            _ => return Err(bad("unknown column kind")),
+        }
+        pages.push(page);
+    }
+    // Physical types: bool 0, int64 2, double 5, byte_array 6.
+    let ptype = |kind: i64| -> i32 {
+        match kind {
+            0 => 0,
+            1 => 2,
+            2 => 5,
+            _ => 6,
+        }
+    };
+    let mut chunks: Vec<(i64, i64, i64)> = Vec::with_capacity(ncols); // (page_off, total, file_off)
+    let mut out: Vec<u8> = Vec::new();
+    out.extend_from_slice(b"PAR1");
+    for page in &pages {
+        let hdr = pq_page_header(page.len(), nrows);
+        let page_off = out.len() as i64;
+        out.extend_from_slice(&hdr);
+        out.extend_from_slice(page);
+        chunks.push((page_off, (hdr.len() + page.len()) as i64, 0));
+    }
+    for c in chunks.iter_mut() {
+        c.2 = c.0 + c.1;
+    }
+    // Footer FileMetaData.
+    let mut w = Tw::new();
+    w.f_i32(1, 1);
+    w.f_list(2, 12, ncols + 1);
+    // root schema element
+    w.begin();
+    w.f_str(4, b"schema");
+    w.f_i32(5, ncols as i32);
+    w.end();
+    for i in 0..ncols {
+        w.begin();
+        w.f_i32(1, ptype(kinds[i]));
+        w.f_i32(3, 1); // OPTIONAL
+        w.f_str(4, names[i].as_bytes());
+        if kinds[i] == 3 {
+            w.f_i32(6, 0); // converted_type UTF8
+            w.field(10, 12); // logicalType STRING union
+            w.begin();
+            w.field(1, 12);
+            w.begin();
+            w.end();
+            w.end();
+        }
+        w.end();
+    }
+    w.f_i64(3, nrows);
+    w.f_list(4, 12, 1); // row_groups
+    w.begin();
+    w.f_list(1, 12, ncols);
+    let total_byte_size: i64 = chunks.iter().map(|c| c.1).sum();
+    for i in 0..ncols {
+        w.begin(); // ColumnChunk
+        w.f_i64(2, chunks[i].2);
+        w.field(3, 12); // meta_data
+        w.begin();
+        w.f_i32(1, ptype(kinds[i]));
+        w.f_list(2, 5, 2);
+        w.e_i32(0); // PLAIN
+        w.e_i32(3); // RLE
+        w.f_list(3, 8, 1);
+        w.e_str(names[i].as_bytes());
+        w.f_i32(4, 0); // UNCOMPRESSED
+        w.f_i64(5, nrows);
+        w.f_i64(6, chunks[i].1);
+        w.f_i64(7, chunks[i].1);
+        w.f_i64(9, chunks[i].0);
+        w.end(); // meta_data
+        w.end(); // ColumnChunk
+    }
+    w.f_i64(2, total_byte_size);
+    w.f_i64(3, nrows);
+    w.end(); // RowGroup
+    if !pandas_meta.is_empty() {
+        w.f_list(5, 12, 1);
+        w.begin();
+        w.f_str(1, b"pandas");
+        w.f_str(2, &pandas_meta);
+        w.end();
+    }
+    w.f_str(6, b"hybrid-frame rust writer version 0.4.0");
+    w.end();
+    let footer_len = w.buf.len() as i32;
+    out.extend_from_slice(&w.buf);
+    out.extend_from_slice(&footer_len.to_le_bytes());
+    out.extend_from_slice(b"PAR1");
+    std::fs::write(&path, &out)
+        .map_err(|e| PyValueError::new_err(format!("write_parquet_rust: {e}")))?;
+    let _ = py;
+    Ok(out.len() as i64)
+}
+
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(select_engine, m)?)?;
@@ -21321,6 +21672,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(kde_eval, m)?)?;
     m.add_function(wrap_pyfunction!(memory_usage_total, m)?)?;
     m.add_function(wrap_pyfunction!(xr_flat_indices, m)?)?;
+    m.add_function(wrap_pyfunction!(write_parquet_rust, m)?)?;
     m.add_class::<EnsureEngine>()?;
     m.add_class::<WrappedMethod>()?;
     m.add_function(wrap_pyfunction!(parallel_quantile, m)?)?;

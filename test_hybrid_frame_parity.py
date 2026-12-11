@@ -387,3 +387,33 @@ def test_plot_scatter_hexbin_by_native():
         HybridFrame.from_pandas(df2.copy(), copy=False).plot(
             kind="scatter", x="a", y="b", by="g"
         )
+
+
+def test_to_parquet_rust_writer_gated(tmp_path):
+    import pyarrow.parquet as pq
+
+    df = pd.DataFrame(
+        {
+            "i": [1, 2, 3000000000],
+            "f": [1.5, np.nan, -2.25],
+            "b": [True, False, True],
+            "s": ["aa", None, "ccc"],
+        }
+    )
+    p = tmp_path / "rust.parquet"
+    HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+        p, index=False, compression=None
+    )
+    assert pq.read_metadata(p).created_by.startswith("hybrid-frame rust writer")
+    for eng in ("pyarrow", "fastparquet"):
+        pytest.importorskip("fastparquet") if eng == "fastparquet" else None
+        back = pd.read_parquet(p, engine=eng)
+        pd.testing.assert_frame_equal(back, df)
+    # masked int column is outside the gate -> pyarrow writer
+    df2 = pd.DataFrame({"i": pd.array([1, None], dtype="Int64")})
+    p2 = tmp_path / "masked.parquet"
+    HybridFrame.from_pandas(df2.copy(), copy=False).to_parquet(
+        p2, index=False, compression=None
+    )
+    assert pq.read_metadata(p2).created_by.startswith("parquet-cpp")
+    pd.testing.assert_frame_equal(pd.read_parquet(p2), df2)

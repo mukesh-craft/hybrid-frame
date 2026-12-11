@@ -15194,6 +15194,141 @@ class HybridFrame:
                         return False
                     if _ix.dtype.kind == "O" and not _fp_infer_ok(pd.Series(_ix)):
                         return False
+        if (
+            not _is_fastparquet
+            and _partition_cols is None
+            and _index_opt is False
+            and _compression in (None, "uncompressed", "UNCOMPRESSED")
+            and not _df.attrs
+            and len(_df.columns) > 0
+            and len(_df) > 0
+            and HAS_RUST
+            and isinstance(path, (str, os.PathLike))
+            and not (set(kwargs) - {"engine", "compression", "index"})
+            and _df.columns.is_unique
+            and all(isinstance(_c, str) for _c in _df.columns)
+        ):
+            # Rust PLAIN/uncompressed writer subset: primitive
+            # columns, index=False. Any prep/kernel failure falls
+            # through to the pyarrow writer below.
+            try:
+                _names_rpq = []
+                _kinds_rpq = []
+                _datas_rpq = []
+                _offs_rpq = []
+                _valids_rpq = []
+                _meta_cols_rpq = []
+                for _c in _df.columns:
+                    _s = _df[_c]
+                    _dt = _s.dtype
+                    _valid_rpq = np.ascontiguousarray(
+                        (~_s.isna()).to_numpy(dtype=np.uint8)
+                    )
+                    if _dt.kind == "b" or (
+                        HAS_PYARROW
+                        and isinstance(_dt, pd.ArrowDtype)
+                        and pa.types.is_boolean(_dt.pyarrow_dtype)
+                    ):
+                        if not bool(_valid_rpq.all()):
+                            raise ValueError("masked bool outside rust parquet gate")
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.uint8, na_value=0)
+                        )
+                        if _vals_rpq.dtype != np.uint8:
+                            _vals_rpq = _vals_rpq.astype(np.uint8)
+                        _kind_rpq = 0
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq, _nt_rpq = "bool", "bool"
+                    elif _dt.kind == "i" and getattr(_dt, "itemsize", 8) == 8:
+                        if not bool(_valid_rpq.all()):
+                            raise ValueError("masked int outside rust parquet gate")
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.int64, na_value=0)
+                        )
+                        _kind_rpq = 1
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq, _nt_rpq = "int64", "int64"
+                    elif _dt.kind == "f" and getattr(_dt, "itemsize", 8) == 8:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.float64, na_value=0.0)
+                        )
+                        _kind_rpq = 2
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq, _nt_rpq = "float64", "float64"
+                    elif _dt.kind == "O" or _is_arrow_string_dtype(_dt):
+                        if _is_arrow_string_dtype(_dt):
+                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                _arrow_string_buffers(_s)
+                            )
+                        else:
+                            _chunked_rpq = pa.chunked_array([pa.array(_s.tolist())])
+                            if not (
+                                pa.types.is_string(_chunked_rpq.type)
+                                or pa.types.is_large_string(_chunked_rpq.type)
+                            ):
+                                raise ValueError("non-string object column gate")
+                            from pandas.core.arrays.arrow.array import (
+                                ArrowExtensionArray as _AEA_rpq,
+                            )
+
+                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                _arrow_string_buffers(
+                                    pd.Series(_AEA_rpq(_chunked_rpq))
+                                )
+                            )
+                        _offs64_rpq = np.ascontiguousarray(_o_rpq, dtype=np.int64)
+                        _base_rpq = int(_offs64_rpq[0]) if len(_offs64_rpq) else 0
+                        _kind_rpq = 3
+                        _data_rpq = bytes(np.asarray(_d_rpq, dtype=np.uint8)[_base_rpq:])
+                        _off_rpq = (_offs64_rpq - _base_rpq).tobytes()
+                        _pt_rpq, _nt_rpq = "unicode", "object"
+                    else:
+                        raise ValueError(f"dtype {_dt} outside rust parquet gate")
+                    _names_rpq.append(_c)
+                    _kinds_rpq.append(_kind_rpq)
+                    _datas_rpq.append(_data_rpq)
+                    _offs_rpq.append(_off_rpq)
+                    _valids_rpq.append(_valid_rpq)
+                    _meta_cols_rpq.append(
+                        {
+                            "name": _c,
+                            "field_name": _c,
+                            "pandas_type": _pt_rpq,
+                            "numpy_type": _nt_rpq,
+                            "metadata": None,
+                        }
+                    )
+                import json as _json_rpq
+
+                _pmeta_rpq = _json_rpq.dumps(
+                    {
+                        "index_columns": [],
+                        "column_indexes": [],
+                        "columns": _meta_cols_rpq,
+                        "creator": {
+                            "library": "hybrid-frame-rust",
+                            "version": "0.4.0",
+                        },
+                        "pandas_version": pd.__version__,
+                    },
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                _core.write_parquet_rust(
+                    str(path),
+                    _names_rpq,
+                    _kinds_rpq,
+                    _datas_rpq,
+                    _offs_rpq,
+                    _valids_rpq,
+                    int(len(_df)),
+                    _pmeta_rpq,
+                )
+                return True
+            except Exception:
+                pass  # fall through to the pyarrow writer
         _write_kw = {
             _k: _v
             for _k, _v in kwargs.items()
