@@ -15204,7 +15204,8 @@ class HybridFrame:
             and len(_df) > 0
             and HAS_RUST
             and isinstance(path, (str, os.PathLike))
-            and not (set(kwargs) - {"engine", "compression", "index"})
+            and not (set(kwargs) - {"engine", "compression", "index", "schema"})
+            and (kwargs.get("schema", None) is None or _index_opt is False)
             and _df.columns.is_unique
             and all(isinstance(_c, str) for _c in _df.columns)
         ):
@@ -15212,6 +15213,98 @@ class HybridFrame:
             # columns, index=False. Any prep/kernel failure falls
             # through to the pyarrow writer below.
             try:
+                _schema_rpq = kwargs.get("schema", None)
+                if _schema_rpq is not None:
+                    if not isinstance(_schema_rpq, pa.Schema):
+                        raise ValueError("schema kwarg gate")
+                    if list(_schema_rpq.names) != list(_df.columns):
+                        raise ValueError("schema names gate")
+                    for _f_rpq in _schema_rpq:
+                        _dt0_rpq = _df[_f_rpq.name].dtype
+                        _ft_rpq = _f_rpq.type
+                        _ok_rpq = False
+                        if pa.types.is_int64(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "i" and getattr(
+                                _dt0_rpq, "itemsize", 8
+                            ) == 8
+                        elif pa.types.is_int32(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "i" and getattr(
+                                _dt0_rpq, "itemsize", None
+                            ) == 4
+                        elif pa.types.is_uint32(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "u" and getattr(
+                                _dt0_rpq, "itemsize", None
+                            ) == 4
+                        elif pa.types.is_float64(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "f" and getattr(
+                                _dt0_rpq, "itemsize", 8
+                            ) == 8
+                        elif pa.types.is_float32(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "f" and getattr(
+                                _dt0_rpq, "itemsize", None
+                            ) == 4
+                        elif pa.types.is_boolean(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "b"
+                        elif pa.types.is_string(_ft_rpq) or pa.types.is_large_string(
+                            _ft_rpq
+                        ):
+                            _ok_rpq = _dt0_rpq.kind == "O"
+                        elif pa.types.is_timestamp(_ft_rpq):
+                            if isinstance(_dt0_rpq, pd.DatetimeTZDtype):
+                                _ok_rpq = (
+                                    _dt0_rpq.unit == _ft_rpq.unit
+                                    and _ft_rpq.tz is not None
+                                    and str(_dt0_rpq.tz) == str(_ft_rpq.tz)
+                                )
+                            elif _dt0_rpq.kind == "M":
+                                _ok_rpq = (
+                                    np.datetime_data(_dt0_rpq)[0] == _ft_rpq.unit
+                                    and _ft_rpq.tz is None
+                                )
+                        elif pa.types.is_date(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "O"
+                        elif pa.types.is_decimal128(_ft_rpq):
+                            if _dt0_rpq.kind == "O":
+                                from decimal import Decimal as _Dec_rpq2
+
+                                _vals_rpq = [
+                                    _v
+                                    for _v in _df[_f_rpq.name].tolist()
+                                    if _v is not None
+                                ]
+                                if _vals_rpq and all(
+                                    isinstance(_v, _Dec_rpq2) and _v.is_finite()
+                                    for _v in _vals_rpq
+                                ):
+                                    _sc_rpq = 0
+                                    _pr_rpq = 1
+                                    for _v in _vals_rpq:
+                                        _e2_rpq = _v.as_tuple().exponent
+                                        if _e2_rpq < 0 and -_e2_rpq > _sc_rpq:
+                                            _sc_rpq = -_e2_rpq
+                                    for _v in _vals_rpq:
+                                        _pr_rpq = max(
+                                            _pr_rpq,
+                                            len(
+                                                str(
+                                                    abs(
+                                                        int(
+                                                            _v.scaleb(_sc_rpq)
+                                                        )
+                                                    )
+                                                )
+                                            ),
+                                        )
+                                    _ok_rpq = (
+                                        _pr_rpq == _ft_rpq.precision
+                                        and _sc_rpq == _ft_rpq.scale
+                                    )
+                        elif pa.types.is_duration(_ft_rpq):
+                            _ok_rpq = _dt0_rpq.kind == "m" and (
+                                np.datetime_data(_dt0_rpq)[0] == _ft_rpq.unit
+                            )
+                        if not _ok_rpq:
+                            raise ValueError("schema type gate")
                 _names_rpq = []
                 _kinds_rpq = []
                 _datas_rpq = []

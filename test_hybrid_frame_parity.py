@@ -919,3 +919,43 @@ def test_to_parquet_rust_writer_period(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_schema_kwarg(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "int64",
+            pd.DataFrame({"x": pd.array([1, 2, 3], dtype="Int64")}),
+            pa.schema([("x", pa.int64())]),
+        ),
+        (
+            "string",
+            pd.DataFrame({"x": ["aa", "bb", "aa"]}),
+            pa.schema([("x", pa.string())]),
+        ),
+        (
+            "duration",
+            pd.DataFrame({"x": pd.to_timedelta(["1 days", "2 days"])}),
+            pa.schema([("x", pa.duration("ns"))]),
+        ),
+    ]
+    for label, df, sch in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, index=False, schema=sch
+        )
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, index=False, schema=sch)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
