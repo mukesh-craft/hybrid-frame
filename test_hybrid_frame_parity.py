@@ -518,3 +518,32 @@ def test_to_parquet_rust_writer_datetime_index(tmp_path):
         pd.testing.assert_frame_equal(
             pd.read_parquet(mine, engine=eng), pd.read_parquet(ref, engine=eng)
         )
+
+
+def test_to_parquet_rust_writer_dictionary_strings(tmp_path):
+    import pyarrow.parquet as pq
+
+    df = pd.DataFrame(
+        {
+            "s": ["aa", "bb", "aa", "cc", None, "aa"],
+            "n": [1, 2, 3, 4, 5, 6],
+        }
+    )
+    mine = tmp_path / "mine.parquet"
+    ref = tmp_path / "ref.parquet"
+    HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine, index=False)
+    md = pq.read_metadata(mine)
+    assert md.created_by.startswith("hybrid-frame rust writer")
+    assert md.row_group(0).column(0).encodings == (
+        "PLAIN",
+        "RLE",
+        "RLE_DICTIONARY",
+    )
+    df.to_parquet(ref, index=False)
+    for eng in ("pyarrow", "fastparquet"):
+        if eng == "fastparquet":
+            pytest.importorskip("fastparquet")
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine=eng),
+            pd.read_parquet(ref, engine=eng),
+        )

@@ -15218,6 +15218,7 @@ class HybridFrame:
                 _offs_rpq = []
                 _valids_rpq = []
                 _auxs_rpq = []
+                _codes_list_rpq = []
                 _meta_cols_rpq = []
                 for _c in _df.columns:
                     _s = _df[_c]
@@ -15226,6 +15227,7 @@ class HybridFrame:
                         (~_s.isna()).to_numpy(dtype=np.uint8)
                     )
                     _aux_rpq = 0
+                    _code_rpq = b""
                     _meta_extra_rpq = None
                     if _dt.kind == "b" or (
                         HAS_PYARROW
@@ -15334,33 +15336,73 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq, _nt_rpq = "float64", "float64"
-                    elif _dt.kind == "O" or _is_arrow_string_dtype(_dt):
-                        if _is_arrow_string_dtype(_dt):
-                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
-                                _arrow_string_buffers(_s)
-                            )
-                        else:
-                            _chunked_rpq = pa.chunked_array([pa.array(_s.tolist())])
-                            if not (
-                                pa.types.is_string(_chunked_rpq.type)
-                                or pa.types.is_large_string(_chunked_rpq.type)
-                            ):
-                                raise ValueError("non-string object column gate")
-                            from pandas.core.arrays.arrow.array import (
-                                ArrowExtensionArray as _AEA_rpq,
-                            )
-
-                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
-                                _arrow_string_buffers(
-                                    pd.Series(_AEA_rpq(_chunked_rpq))
+                    elif _dt.kind == "O" and not isinstance(
+                        _dt, (pd.StringDtype, pd.ArrowDtype)
+                    ):
+                        _codes64_rpq, _uniques_rpq = pd.factorize(
+                            _s, use_na_sentinel=True
+                        )
+                        if 1 <= len(_uniques_rpq) <= 4096 and len(_uniques_rpq) < len(_s):
+                            _uniq_s_rpq = pd.Series(_uniques_rpq)
+                            if _is_arrow_string_dtype(_uniq_s_rpq.dtype):
+                                _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                    _arrow_string_buffers(_uniq_s_rpq)
                                 )
-                            )
-                        _offs64_rpq = np.ascontiguousarray(_o_rpq, dtype=np.int64)
-                        _base_rpq = int(_offs64_rpq[0]) if len(_offs64_rpq) else 0
-                        _kind_rpq = 3
-                        _data_rpq = bytes(np.asarray(_d_rpq, dtype=np.uint8)[_base_rpq:])
-                        _off_rpq = (_offs64_rpq - _base_rpq).tobytes()
-                        _pt_rpq, _nt_rpq = "unicode", "object"
+                            else:
+                                _chunked_u = pa.chunked_array(
+                                    [pa.array(_uniq_s_rpq.tolist())]
+                                )
+                                if not (
+                                    pa.types.is_string(_chunked_u.type)
+                                    or pa.types.is_large_string(_chunked_u.type)
+                                ):
+                                    raise ValueError("non-string object column gate")
+                                from pandas.core.arrays.arrow.array import (
+                                    ArrowExtensionArray as _AEA_u,
+                                )
+
+                                _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                    _arrow_string_buffers(
+                                        pd.Series(_AEA_u(_chunked_u))
+                                    )
+                                )
+                            _offs64_rpq = np.ascontiguousarray(_o_rpq, dtype=np.int64)
+                            _base_rpq = int(_offs64_rpq[0]) if len(_offs64_rpq) else 0
+                            _kind_rpq = 8
+                            _data_rpq = bytes(np.asarray(_d_rpq, dtype=np.uint8)[_base_rpq:])
+                            _off_rpq = (_offs64_rpq - _base_rpq).tobytes()
+                            _code_rpq = np.ascontiguousarray(
+                                np.where(_codes64_rpq >= 0, _codes64_rpq, 0),
+                                dtype=np.int64,
+                            ).tobytes()
+                            _pt_rpq, _nt_rpq = "unicode", "object"
+                        else:
+                            if _is_arrow_string_dtype(_dt):
+                                _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                    _arrow_string_buffers(_s)
+                                )
+                            else:
+                                _chunked_rpq = pa.chunked_array([pa.array(_s.tolist())])
+                                if not (
+                                    pa.types.is_string(_chunked_rpq.type)
+                                    or pa.types.is_large_string(_chunked_rpq.type)
+                                ):
+                                    raise ValueError("non-string object column gate")
+                                from pandas.core.arrays.arrow.array import (
+                                    ArrowExtensionArray as _AEA_rpq,
+                                )
+
+                                _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                    _arrow_string_buffers(
+                                        pd.Series(_AEA_rpq(_chunked_rpq))
+                                    )
+                                )
+                            _offs64_rpq = np.ascontiguousarray(_o_rpq, dtype=np.int64)
+                            _base_rpq = int(_offs64_rpq[0]) if len(_offs64_rpq) else 0
+                            _kind_rpq = 3
+                            _data_rpq = bytes(np.asarray(_d_rpq, dtype=np.uint8)[_base_rpq:])
+                            _off_rpq = (_offs64_rpq - _base_rpq).tobytes()
+                            _pt_rpq, _nt_rpq = "unicode", "object"
                     else:
                         raise ValueError(f"dtype {_dt} outside rust parquet gate")
                     _names_rpq.append(_c)
@@ -15369,6 +15411,7 @@ class HybridFrame:
                     _offs_rpq.append(_off_rpq)
                     _valids_rpq.append(_valid_rpq)
                     _auxs_rpq.append(int(_aux_rpq))
+                    _codes_list_rpq.append(_code_rpq)
                     _meta_cols_rpq.append(
                         {
                             "name": _c,
@@ -15421,6 +15464,8 @@ class HybridFrame:
                         _offs_rpq.append(b"")
                         _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
                         _auxs_rpq.append(0)
+                        _codes_list_rpq.append(b"")
+                        _codes_list_rpq.append(b"")
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
@@ -15445,6 +15490,7 @@ class HybridFrame:
                         _offs_rpq.append(b"")
                         _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
                         _auxs_rpq.append(0)
+                        _codes_list_rpq.append(b"")
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
@@ -15538,6 +15584,7 @@ class HybridFrame:
                             )
                         )
                         _auxs_rpq.append(0)
+                        _codes_list_rpq.append(b"")
                         _meta_cols_rpq.append(
                             {
                                 "name": _ix_rpq.name,
@@ -15598,6 +15645,7 @@ class HybridFrame:
                     int(len(_df)),
                     int(_codec_rpq),
                     _auxs_rpq,
+                    _codes_list_rpq,
                     _pmeta_rpq,
                 )
                 return True

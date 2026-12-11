@@ -21413,18 +21413,35 @@ fn pq_snappy_literal(data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn pq_page_header(page_data_len: usize, comp_len: usize, num_values: i64) -> Vec<u8> {
+fn pq_page_header(
+    page_data_len: usize,
+    comp_len: usize,
+    num_values: i64,
+    encoding: i32,
+    dict_values: Option<i32>,
+) -> Vec<u8> {
     let mut w = Tw::new();
-    // PageHeader {1: type=DATA_PAGE(0), 2: uncompressed, 3: compressed,
-    //             5: data_page_header{1: num_values, 2: PLAIN(0),
-    //                                  3: RLE(3), 4: RLE(3)}}
-    w.f_i32(1, 0);
+    // PageHeader {1: type, 2: uncompressed, 3: compressed,
+    //             5: data_page_header{...} | 7: dictionary_page_header{...}}
+    if let Some(nd) = dict_values {
+        w.f_i32(1, 2); // DICTIONARY_PAGE
+        w.f_i32(2, page_data_len as i32);
+        w.f_i32(3, comp_len as i32);
+        w.field(7, 12);
+        w.begin();
+        w.f_i32(1, nd);
+        w.f_i32(2, 0); // PLAIN
+        w.end();
+        w.end();
+        return w.buf;
+    }
+    w.f_i32(1, 0); // DATA_PAGE
     w.f_i32(2, page_data_len as i32);
     w.f_i32(3, comp_len as i32);
     w.field(5, 12);
     w.begin();
     w.f_i32(1, num_values as i32);
-    w.f_i32(2, 0);
+    w.f_i32(2, encoding);
     w.f_i32(3, 3);
     w.f_i32(4, 3);
     w.end();
@@ -21451,12 +21468,13 @@ fn write_parquet_rust<'py>(
     nrows: i64,
     codec: i64,
     auxs: Vec<i64>,
+    codes_list: Vec<Bound<'py, PyAny>>,
     pandas_meta: Vec<u8>,
 ) -> PyResult<i64> {
     let bad = |m: &str| PyValueError::new_err(format!("write_parquet_rust: {m}"));
     let ncols = names.len();
-    if auxs.len() != ncols {
-        return Err(bad("auxs length mismatch"));
+    if auxs.len() != ncols || codes_list.len() != ncols {
+        return Err(bad("auxs/codes length mismatch"));
     }
     if ncols == 0
         || kinds.len() != ncols
@@ -21479,10 +21497,12 @@ fn write_parquet_rust<'py>(
     let mut data_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
     let mut off_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
     let mut valid_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
+    let mut code_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
     for i in 0..ncols {
         data_bufs.push(grab(&datas, i)?);
         off_bufs.push(grab(&offsets_list, i)?);
         valid_bufs.push(grab(&valids, i)?);
+        code_bufs.push(grab(&codes_list, i)?);
     }
     let bytes_of = |buf: &PyBuffer<u8>| -> &[u8] {
         // SAFETY: shape/item_size validated at grab (u8, 1-D); buffers
@@ -21490,13 +21510,14 @@ fn write_parquet_rust<'py>(
         unsafe { std::slice::from_raw_parts(buf.buf_ptr() as *const u8, buf.shape()[0]) }
     };
     // Validate everything before touching the filesystem.
-    let mut pages: Vec<Vec<u8>> = Vec::with_capacity(ncols);
+    let mut pages: Vec<(Option<(i32, Vec<u8>)>, Vec<u8>)> = Vec::with_capacity(ncols);
     for i in 0..ncols {
         let valid = bytes_of(&valid_bufs[i]);
         if valid.len() != n {
             return Err(bad("validity length mismatch"));
         }
         let mut page = pq_def_levels(valid);
+        let mut dict_page: Option<(i32, Vec<u8>)> = None;
         match kinds[i] {
             0 => {
                 let data = bytes_of(&data_bufs[i]);
@@ -21568,9 +21589,82 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
+            8 => {
+                // Dictionary-encoded strings: datas = dictionary bytes,
+                // offsets = dict offsets (n_uniq+1 int64 LE), codes =
+                // int64 LE codes per row (placeholder for null rows).
+                let data = bytes_of(&data_bufs[i]);
+                let offb = bytes_of(&off_bufs[i]);
+                let codeb = bytes_of(&code_bufs[i]);
+                if offb.len() % 8 != 0 || codeb.len() != n * 8 {
+                    return Err(bad("dict offsets/codes length mismatch"));
+                }
+                let n_uniq = offb.len() / 8 - 1;
+                let mut offs: Vec<i64> = Vec::with_capacity(n_uniq + 1);
+                for c in offb.as_chunks::<8>().0 {
+                    offs.push(i64::from_le_bytes(*c));
+                }
+                if *offs.first().unwrap_or(&-1) != 0
+                    || *offs.last().unwrap_or(&-1) != data.len() as i64
+                {
+                    return Err(bad("dict offsets out of range"));
+                }
+                let mut dp: Vec<u8> = Vec::new();
+                for j in 0..n_uniq {
+                    let (s0, s1) = (offs[j], offs[j + 1]);
+                    if s0 < 0 || s1 < s0 || s1 as usize > data.len() {
+                        return Err(bad("dict offsets out of range"));
+                    }
+                    dp.extend_from_slice(&(s1 - s0).to_le_bytes()[..4]);
+                    dp.extend_from_slice(&data[s0 as usize..s1 as usize]);
+                }
+                dict_page = Some((n_uniq as i32, dp));
+                let bw: u32 = if n_uniq <= 1 {
+                    0
+                } else {
+                    64 - (n_uniq as u64 - 1).leading_zeros()
+                };
+                page.push(bw as u8);
+                if bw > 0 {
+                    // RLE/bit-packed hybrid: one bit-packed group per
+                    // 8 defined values, groups = ceil(defined/8).
+                    let mut codes: Vec<i64> = Vec::new();
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let code = i64::from_le_bytes(
+                                codeb[row * 8..row * 8 + 8].try_into().unwrap(),
+                            );
+                            if code < 0 || code as usize >= n_uniq {
+                                return Err(bad("dict code out of range"));
+                            }
+                            codes.push(code);
+                        }
+                    }
+                    let groups = codes.len().div_ceil(8);
+                    let mut hv = ((groups as u64) << 1) | 1;
+                    loop {
+                        let b = (hv & 0x7f) as u8;
+                        hv >>= 7;
+                        if hv == 0 {
+                            page.push(b);
+                            break;
+                        }
+                        page.push(b | 0x80);
+                    }
+                    for chunk in codes.chunks(8) {
+                        let mut acc: u128 = 0;
+                        for (k2, &code) in chunk.iter().enumerate() {
+                            acc |= (code as u128) << ((k2 as u32) * bw);
+                        }
+                        for bi in 0..bw as usize {
+                            page.push((acc >> (bi * 8)) as u8);
+                        }
+                    }
+                }
+            }
             _ => return Err(bad("unknown column kind")),
         }
-        pages.push(page);
+        pages.push((dict_page, page));
     }
     // Physical types: bool 0, int64 2, double 5, byte_array 6.
     let ptype = |kind: i64| -> i32 {
@@ -21584,20 +21678,37 @@ fn write_parquet_rust<'py>(
             _ => 6,
         }
     };
-    let mut chunks: Vec<(i64, i64, i64)> = Vec::with_capacity(ncols); // (page_off, total, file_off)
+    // (data_off, total_comp+uncomp bytes, file_off, dict_off)
+    let mut chunks: Vec<(i64, i64, i64, i64)> = Vec::with_capacity(ncols);
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"PAR1");
-    for page in &pages {
+    for (dict_page, page) in &pages {
+        let mut dict_off: i64 = -1;
+        let mut total: i64 = 0;
+        if let Some((nd, dp)) = dict_page {
+            let comp: Vec<u8> = match codec {
+                1 => pq_snappy_literal(dp),
+                2 => pq_gzip_store(dp),
+                _ => dp.clone(),
+            };
+            dict_off = out.len() as i64;
+            let hdr = pq_page_header(dp.len(), comp.len(), 0, 0, Some(*nd));
+            out.extend_from_slice(&hdr);
+            out.extend_from_slice(&comp);
+            total += (hdr.len() + comp.len()) as i64;
+        }
         let comp: Vec<u8> = match codec {
             1 => pq_snappy_literal(page), // SNAPPY
             2 => pq_gzip_store(page),     // GZIP
             _ => page.clone(),
         };
-        let hdr = pq_page_header(page.len(), comp.len(), nrows);
+        let enc: i32 = if dict_page.is_some() { 8 } else { 0 };
+        let hdr = pq_page_header(page.len(), comp.len(), nrows, enc, None);
         let page_off = out.len() as i64;
         out.extend_from_slice(&hdr);
         out.extend_from_slice(&comp);
-        chunks.push((page_off, (hdr.len() + comp.len()) as i64, 0));
+        total += (hdr.len() + comp.len()) as i64;
+        chunks.push((page_off, total, 0, dict_off));
     }
     for c in chunks.iter_mut() {
         c.2 = c.0 + c.1;
@@ -21654,7 +21765,7 @@ fn write_parquet_rust<'py>(
             w.end();
             w.end();
         }
-        if kinds[i] == 3 {
+        if kinds[i] == 3 || kinds[i] == 8 {
             w.f_i32(6, 0); // converted_type UTF8
             w.field(10, 12); // logicalType STRING union
             w.begin();
@@ -21676,9 +21787,16 @@ fn write_parquet_rust<'py>(
         w.field(3, 12); // meta_data
         w.begin();
         w.f_i32(1, ptype(kinds[i]));
-        w.f_list(2, 5, 2);
-        w.e_i32(0); // PLAIN
-        w.e_i32(3); // RLE
+        if kinds[i] == 8 {
+            w.f_list(2, 5, 3);
+            w.e_i32(0); // PLAIN
+            w.e_i32(3); // RLE
+            w.e_i32(8); // RLE_DICTIONARY
+        } else {
+            w.f_list(2, 5, 2);
+            w.e_i32(0); // PLAIN
+            w.e_i32(3); // RLE
+        }
         w.f_list(3, 8, 1);
         w.e_str(names[i].as_bytes());
         w.f_i32(4, codec as i32); // 0=UNCOMPRESSED 1=SNAPPY 2=GZIP
@@ -21686,6 +21804,9 @@ fn write_parquet_rust<'py>(
         w.f_i64(6, chunks[i].1);
         w.f_i64(7, chunks[i].1);
         w.f_i64(9, chunks[i].0);
+        if chunks[i].3 >= 0 {
+            w.f_i64(11, chunks[i].3); // dictionary_page_offset
+        }
         w.end(); // meta_data
         w.end(); // ColumnChunk
     }
