@@ -15,6 +15,16 @@
 //! to a bit-identical Python implementation of `decide` and to
 //! `DataFrame.to_numpy` stacking for packing.
 
+// Clippy allows for PyO3-shaped APIs: pyfunction argument lists and
+// tuple returns are dictated by the Python-facing API, and
+// useless_conversion fires on PyResult returns under pyo3 0.22.
+// needless_range_loop: kernels index several raw buffers in parallel
+// (offsets/data/validity), where iterator zips would obscure the code.
+#![allow(clippy::useless_conversion)]
+#![allow(clippy::type_complexity)]
+#![allow(clippy::too_many_arguments)]
+#![allow(clippy::needless_range_loop)]
+
 use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -338,7 +348,7 @@ fn pack_numeric<'py>(
     }
     let cols: Vec<ColSlice<'_>> = bufs.iter().map(col_slice).collect();
     let ncols = cols.len();
-    let mut matrix = alloc_uninit::<f32>(nrows * ncols);
+    let mut matrix = alloc_zeroed::<f32>(nrows * ncols);
     if nrows > 0 && ncols > 0 {
         let chunk_rows = 8192usize;
         get_pool().install(|| matrix
@@ -393,7 +403,7 @@ fn set_thread_count(n: usize) -> bool {
 }
 
 #[allow(dead_code)]
-trait KernelScalar: Copy + PartialOrd + Send + Sync + 'static {
+trait KernelScalar: Copy + Default + PartialOrd + Send + Sync + 'static {
     const MAXV: Self;
     const MINV: Self;
     fn is_nan_val(self) -> bool;
@@ -562,15 +572,15 @@ const KCHUNK: usize = 65_536;
 
 /// Uninitialized allocation: every kernel below writes each element before
 /// returning, so the zero-fill pass of vec![zero; n] is wasted work.
-fn alloc_uninit<T: Copy>(n: usize) -> Vec<T> {
-    let mut v = Vec::<T>::with_capacity(n);
-    // SAFETY: capacity >= n; callers fill all n elements before any read.
-    unsafe { v.set_len(n) };
-    v
+fn alloc_zeroed<T: Copy + Default>(n: usize) -> Vec<T> {
+    // Zero-initialized: sound even if a kernel path returns early or
+    // panics mid-fill (the previous uninit+set_len contract required
+    // every element to be written before any read/drop).
+    vec![T::default(); n]
 }
 
 fn par_unary<T: KernelScalar>(slice: &[T], f: impl Fn(T) -> T + Sync) -> Vec<T> {
-    let mut out = alloc_uninit::<T>(slice.len());
+    let mut out = alloc_zeroed::<T>(slice.len());
     if slice.len() <= KCHUNK {
         for (o, v) in out.iter_mut().zip(slice.iter()) {
             *o = f(*v);
@@ -588,7 +598,7 @@ fn par_unary<T: KernelScalar>(slice: &[T], f: impl Fn(T) -> T + Sync) -> Vec<T> 
 }
 
 fn col_diff_float<T: KernelScalar>(slice: &[T]) -> Vec<T> {
-    let mut out = alloc_uninit::<T>(slice.len());
+    let mut out = alloc_zeroed::<T>(slice.len());
     if slice.is_empty() {
         return out;
     }
@@ -645,7 +655,7 @@ fn col_diff_int_to_f64<T: KernelScalar>(slice: &[T]) -> Vec<f64> {
 
 fn col_scan<T: KernelScalar>(slice: &[T], op: i64) -> Vec<T> {
     let n = slice.len();
-    let mut out = alloc_uninit::<T>(n);
+    let mut out = alloc_zeroed::<T>(n);
     if n == 0 {
         return out;
     }
@@ -807,7 +817,7 @@ fn run_typed<T: KernelScalar>(slice: &[T], op: i64, a: f64, b: f64) -> Vec<T> {
             // slices diff in-type. Int slices never reach (see parallel_columnar).
             col_diff_float(slice)
         }
-        5 | 6 | 7 | 8 => col_scan(slice, op - 5),
+        5..=8 => col_scan(slice, op - 5),
         _ => slice.to_vec(),
     }
 }
@@ -965,7 +975,7 @@ fn parallel_groupby<'py>(
     if code_slice.iter().any(|&c| c < 0 || c as usize >= n_groups as usize) {
         return Err(PyValueError::new_err("parallel_groupby: code out of range"));
     }
-    let stats = aggregate_by_codes(&code_slice, n_groups as usize, &val_slices);
+    let stats = aggregate_by_codes(code_slice, n_groups as usize, &val_slices);
     Ok(stats_to_pybytes(py, stats))
 }
 
@@ -996,7 +1006,7 @@ fn aggregate_by_codes(
     // Parallel counting partition of rows by code % nshards into a
     // flat index buffer (per-shard slices, rows in original order).
     let nchunks = if n < 65536 { 1 } else { threads * 2 };
-    let chunk_len = (n + nchunks - 1) / nchunks;
+    let chunk_len = n.div_ceil(nchunks);
     let chunk_ranges: Vec<(usize, usize)> = (0..nchunks)
         .map(|c| (c * chunk_len, ((c + 1) * chunk_len).min(n)))
         .filter(|&(s, e)| s < e)
@@ -1259,11 +1269,12 @@ impl std::hash::Hasher for FxHasher {
     #[inline]
     fn write(&mut self, bytes: &[u8]) {
         // FNV-1a style absorb of the byte string, chunked by 8 bytes.
-        let mut chunks = bytes.chunks_exact(8);
-        for c in &mut chunks {
-            self.add(u64::from_le_bytes(c.try_into().unwrap()));
+        let mut i = 0;
+        while i + 8 <= bytes.len() {
+            self.add(u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap()));
+            i += 8;
         }
-        let rem = chunks.remainder();
+        let rem = &bytes[i..];
         if !rem.is_empty() {
             let mut buf = [0u8; 8];
             buf[..rem.len()].copy_from_slice(rem);
@@ -2078,7 +2089,7 @@ fn parse_key_bufs(
 fn combined_hash(infos_row: &[KeyInfo]) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for (idx, info) in infos_row.iter().enumerate() {
-        h ^= info.hash.rotate_left((17 * (idx as u32 + 1)) as u32);
+        h ^= info.hash.rotate_left(17 * (idx as u32 + 1));
         if info.null {
             h ^= 0x9e37_79b9_7f4a_7c15u64.rotate_left(idx as u32);
         }
@@ -2132,7 +2143,7 @@ fn hash_join_indices<'py>(
     let pool = get_pool();
     let threads = pool.current_num_threads().max(1);
     let nshards = threads.min(nbuild.max(1)).min(64);
-    fn join_row_key<'a>(infos: &'a Vec<Vec<KeyInfo>>, i: usize, nkeys: usize) -> Vec<(&'a [u8], bool)> {
+    fn join_row_key(infos: &[Vec<KeyInfo>], i: usize, nkeys: usize) -> Vec<(&[u8], bool)> {
         (0..nkeys)
             .map(|k| {
                 let info = &infos[k][i];
@@ -2145,7 +2156,7 @@ fn hash_join_indices<'py>(
             .collect()
     }
     let row_hash = |infos: &Vec<Vec<KeyInfo>>, i: usize| -> u64 {
-        combined_hash(&(0..nkeys).map(|k| infos[k][i].clone()).collect::<Vec<_>>())
+        combined_hash(&(0..nkeys).map(|k| infos[k][i]).collect::<Vec<_>>())
     };
     // Build side buckets (skip rows with any NULL key)
     let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); nshards];
@@ -2574,7 +2585,7 @@ fn hash_join_numeric<'py>(
     let row_hash = |slices: &[ColSlice<'_>], i: usize| -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         for k in 0..nkeys {
-            h ^= slice_bits_key(&slices[k], i).rotate_left((17 * (k as u32 + 1)) as u32);
+            h ^= slice_bits_key(&slices[k], i).rotate_left(17 * (k as u32 + 1));
             h = h.wrapping_mul(0x0000_0100_0000_01b3);
         }
         h
@@ -2791,7 +2802,7 @@ fn hash_join_mixed<'py>(
     let row_hash = |infos: &Vec<PosInfo<'_>>, i: usize| -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         for k in 0..nkeys {
-            h ^= pos_hash(&infos[k], i).rotate_left((17 * (k as u32 + 1)) as u32);
+            h ^= pos_hash(&infos[k], i).rotate_left(17 * (k as u32 + 1));
             h = h.wrapping_mul(0x0000_0100_0000_01b3);
         }
         h
@@ -3283,8 +3294,8 @@ fn hash_join_mixed<'py>(
                 } else {
                     pool.current_num_threads().max(1) * 2
                 };
-                let chunk_len = (p_len + nch - 1) / nch;
-                let nch = (p_len + chunk_len - 1) / chunk_len;
+                let chunk_len = p_len.div_ceil(nch);
+                let nch = p_len.div_ceil(chunk_len);
                 let mut counts: Vec<Vec<usize>> = vec![vec![0usize; d]; nch];
                 pool.install(|| {
                     counts
@@ -3433,7 +3444,7 @@ fn parallel_rolling<'py>(
 }
 fn shift_typed<T: KernelScalar>(slice: &[T], periods: i64, fill: Option<f64>) -> Vec<T> {
     let n = slice.len();
-    let mut out = alloc_uninit::<T>(n);
+    let mut out = alloc_zeroed::<T>(n);
     let fillv = fill.map(T::from_f64).unwrap_or_else(|| T::from_f64(f64::NAN));
     if periods >= 0 {
         let p = periods as usize;
@@ -3469,7 +3480,7 @@ fn shift_int_to_f64<T: KernelScalar>(slice: &[T], periods: i64, fill: Option<f64
 
 fn pct_typed<T: KernelScalar>(slice: &[T], periods: usize) -> Vec<T> {
     let n = slice.len();
-    let mut out = alloc_uninit::<T>(n);
+    let mut out = alloc_zeroed::<T>(n);
     for i in 0..n {
         out[i] = if i >= periods {
             let cur = slice[i].to_f64();
@@ -3624,52 +3635,52 @@ fn reduce_col(col: &ColSlice<'_>, func: i64) -> OutBuf {
         let (mut count, mut sum, mut any, mut all) = (0u64, 0.0f64, false, true);
         match col {
             ColSlice::F32(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::F64(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::I64(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::I32(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::U64(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::U32(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::I16(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::U16(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::I8(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
             ColSlice::U8(s) => {
-                for (c, sm, a, al) in s.par_chunks(65536).map(|c| mom_sum_one(c)).collect::<Vec<_>>() {
+                for (c, sm, a, al) in s.par_chunks(65536).map(mom_sum_one).collect::<Vec<_>>() {
                     count += c; sum += sm; any |= a; all &= al;
                 }
             }
@@ -3758,16 +3769,16 @@ fn reduce_col(col: &ColSlice<'_>, func: i64) -> OutBuf {
     }
     // Chunked partial accumulation (deterministic merge order).
     let partials: Vec<Agg> = match col {
-        ColSlice::F32(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::F64(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::I64(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::I32(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::U64(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::U32(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::I16(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::U16(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::I8(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
-        ColSlice::U8(s) => s.par_chunks(65536).map(|c| agg_one(c)).collect(),
+        ColSlice::F32(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::F64(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::I64(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::I32(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::U64(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::U32(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::I16(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::U16(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::I8(s) => s.par_chunks(65536).map(agg_one).collect(),
+        ColSlice::U8(s) => s.par_chunks(65536).map(agg_one).collect(),
     };
     let mut acc = Agg {
         count: 0,
@@ -3976,11 +3987,10 @@ fn parallel_reduce<'py>(
                                 vals[i] = v[i];
                             }
                         }
-                        3 => {
-                            if counts[i] == 1 || v[i] > vals[i] {
+                        3
+                            if (counts[i] == 1 || v[i] > vals[i]) => {
                                 vals[i] = v[i];
                             }
-                        }
                         _ => {}
                     }
                 }
@@ -4121,7 +4131,7 @@ fn float_mod(a: f64, b: f64) -> f64 {
 /// (use_scalars=true, right_scalars has one entry per column).
 fn arith_pair<T: KernelScalar + std::ops::Add<Output = T> + std::ops::Sub<Output = T> + std::ops::Mul<Output = T> + std::ops::Div<Output = T>>(l: &[T], r: &[T], op: i64) -> Vec<T> {
     fn fill<T: KernelScalar + std::ops::Add<Output = T> + std::ops::Sub<Output = T> + std::ops::Mul<Output = T> + std::ops::Div<Output = T>>(l: &[T], r: &[T], f: impl Fn(T, T) -> T + Sync) -> Vec<T> {
-        let mut out = alloc_uninit::<T>(l.len());
+        let mut out = alloc_zeroed::<T>(l.len());
         out.par_chunks_mut(65536)
             .zip(l.par_chunks(65536))
             .zip(r.par_chunks(65536))
@@ -4143,7 +4153,7 @@ fn arith_pair<T: KernelScalar + std::ops::Add<Output = T> + std::ops::Sub<Output
 
 fn arith_scalar<T: KernelScalar + std::ops::Add<Output = T> + std::ops::Sub<Output = T> + std::ops::Mul<Output = T> + std::ops::Div<Output = T>>(l: &[T], s: T, op: i64) -> Vec<T> {
     fn fill<T: KernelScalar + std::ops::Add<Output = T> + std::ops::Sub<Output = T> + std::ops::Mul<Output = T> + std::ops::Div<Output = T>>(l: &[T], s: T, f: impl Fn(T, T) -> T + Sync) -> Vec<T> {
-        let mut out = alloc_uninit::<T>(l.len());
+        let mut out = alloc_zeroed::<T>(l.len());
         out.par_chunks_mut(65536)
             .zip(l.par_chunks(65536))
             .for_each(|(oc, lc)| {
@@ -4367,7 +4377,7 @@ fn parallel_binary<'py>(
                                 let rv = col_to_i64s(rc);
                                 lv.par_iter()
                                     .zip(rv.par_iter())
-                                    .map(|(a, b)| a.wrapping_pow((*b as u32).min(u32::MAX)))
+                                    .map(|(a, b)| a.wrapping_pow(*b as u32))
                                     .collect()
                             }
                             None => {
@@ -6055,7 +6065,7 @@ fn rolling_typed3<T: KernelScalar>(
     if mode == 7 {
         // Narrow windows: sorted-Vec memmove wins on constants.
         // Wide windows: two-heap O(n log w) wins asymptotically.
-        return if left + right + 1 <= 1024 {
+        return if left + right < 1024 {
             rolling_median_sorted(&vals, left, right, min_periods)
         } else {
             rolling_median_heap(&vals, left, right, min_periods)
@@ -6208,7 +6218,7 @@ fn parallel_rolling3<'py>(
     mode: i64,
     ddof: f64,
 ) -> PyResult<(Vec<Bound<'py, PyBytes>>, Vec<String>)> {
-    if left < 0 || right < 0 || min_periods < 1 || !(0..=7).contains(&mode) || !(ddof >= 0.0) {
+    if left < 0 || right < 0 || min_periods < 1 || !(0..=7).contains(&mode) || ddof.is_nan() || ddof < 0.0 {
         return Err(PyValueError::new_err("parallel_rolling3: bad args"));
     }
     let bufs: Vec<ColBuf> = arrays.iter().map(column_buf).collect::<PyResult<Vec<ColBuf>>>()?;
@@ -6310,7 +6320,7 @@ fn parallel_ewm_times<'py>(
     min_periods: i64,
     ignore_na: bool,
 ) -> PyResult<(Vec<Bound<'py, PyBytes>>, Vec<String>)> {
-    if !(base >= 0.0 && base <= 1.0) || !(halflife_ns > 0.0) || min_periods < 0 {
+    if base.is_nan() || base < 0.0 || base > 1.0 || halflife_ns.is_nan() || (halflife_ns <= 0.0) || min_periods < 0 {
         return Err(PyValueError::new_err("parallel_ewm_times: bad args"));
     }
     let tbuf = PyBuffer::<i64>::get_bound(&times_obj)
@@ -8015,7 +8025,7 @@ fn parallel_corr_cov<'py>(
     min_periods: i64,
     ddof: f64,
 ) -> PyResult<Bound<'py, PyBytes>> {
-    if !(0..=1).contains(&mode) || min_periods < 0 || !(ddof >= 0.0) {
+    if !(0..=1).contains(&mode) || min_periods < 0 || ddof.is_nan() || ddof < 0.0 {
         return Err(PyValueError::new_err("parallel_corr_cov: bad args"));
     }
     let bufs: Vec<ColBuf> = arrays.iter().map(column_buf).collect::<PyResult<Vec<ColBuf>>>()?;
@@ -8328,7 +8338,7 @@ fn write_stata<'py>(
         stata_tag(w, "header", &hdr)?;
         // map placeholder (filled in at the end)
         map_pos[1] = w.pos;
-        stata_tag(w, "map", &vec![0u8; 14 * 8])?;
+        stata_tag(w, "map", &[0u8; 14 * 8])?;
         // variable_types
         map_pos[2] = w.pos;
         let mut vt: Vec<u8> = Vec::with_capacity(nvar * 2);
@@ -8421,9 +8431,7 @@ fn write_stata<'py>(
                             rec.extend_from_slice(&vec![0u8; *width]);
                         } else {
                             rec.extend_from_slice(&data[ptr..ptr + wlen]);
-                            for _ in wlen..*width {
-                                rec.push(0);
-                            }
+                            rec.resize(rec.len() + (*width - wlen), 0);
                         }
                     }
                 }
@@ -9165,8 +9173,8 @@ fn parallel_explode_strings<'py>(
             }
             let llen = (offsets[i + 1] - offsets[i]).max(0) as usize;
             let coff = offsets[i] as usize;
-            let mut epos = estart;
             for k in 0..llen {
+                let epos = estart + k;
                 let pos = coff + k;
                 if !child_null(pos) {
                     let cs = coffsets[pos] as usize;
@@ -9180,7 +9188,6 @@ fn parallel_explode_strings<'py>(
                         *(valid_ptr2 as *mut u8).add(epos) = 1;
                     }
                 }
-                epos += 1;
             }
         });
     });
@@ -9353,7 +9360,7 @@ fn format_tsv<'py>(
         let mut out: Vec<(Vec<u8>, Vec<i64>)> = Vec::with_capacity(ncols);
         for &kind in &col_kinds {
             match kind {
-                0 | 1 | 2 => {
+                0..=2 => {
                     let col = &ncols_slices[num_i];
                     let nkind = num_kinds[num_i];
                     num_i += 1;
@@ -9491,7 +9498,7 @@ impl HdfW {
         self.buf.len() as u64
     }
     fn align8(&mut self) {
-        while self.buf.len() % 8 != 0 {
+        while !self.buf.len().is_multiple_of(8) {
             self.buf.push(0);
         }
     }
@@ -9572,16 +9579,16 @@ fn hdf_attr(name: &str, dtype: &[u8], data: &[u8]) -> Vec<u8> {
     b.extend_from_slice(&8u16.to_le_bytes());
     b.extend_from_slice(name.as_bytes());
     b.push(0);
-    while b.len() % 8 != 0 {
+    while !b.len().is_multiple_of(8) {
         b.push(0);
     }
     b.extend_from_slice(dtype);
-    while b.len() % 8 != 0 {
+    while !b.len().is_multiple_of(8) {
         b.push(0);
     }
     b.extend_from_slice(&[1u8, 0, 0, 0, 0, 0, 0, 0]);
     b.extend_from_slice(data);
-    while b.len() % 8 != 0 {
+    while !b.len().is_multiple_of(8) {
         b.push(0);
     }
     b
@@ -9662,7 +9669,7 @@ fn hdf_heap(w: &mut HdfW, names: &[String]) -> (u64, Vec<u64>) {
         offs.push((w.buf.len() - seg_start) as u64);
         w.w(name.as_bytes());
         w.u8(0);
-        while (w.buf.len() - seg_start) % 8 != 0 {
+        while !(w.buf.len() - seg_start).is_multiple_of(8) {
             w.u8(0);
         }
     }
@@ -9917,7 +9924,7 @@ fn write_hdf5<'py>(
     let _ = root_oh;
     // Root heap + tree + snod.
     let (root_tree, root_heap, root_oh_fields, root_scr0_fields, root_scr1_fields) =
-        hdf_links(&mut w, &[group.clone()], 1);
+        hdf_links(&mut w, std::slice::from_ref(&group), 1);
     // The /{group} group object header.
     let mut group_msgs: Vec<(u16, u8, Vec<u8>)> = vec![
         (0x0011u16, 0u8, vec![0u8; 16]),
@@ -9998,7 +10005,7 @@ fn write_hdf5<'py>(
                 pipe.extend_from_slice(name);
                 pipe.push(0);
                 pipe.extend_from_slice(&cd.to_le_bytes());
-                while (pipe.len() - rec_start) % 8 != 0 {
+                while !(pipe.len() - rec_start).is_multiple_of(8) {
                     pipe.push(0);
                 }
             };
@@ -10146,7 +10153,7 @@ fn write_hdf5<'py>(
                 hdf_itemsize(&ds.tag).unwrap_or(8) as u64
             };
             let esz = ds_elem as usize;
-            let n_elem = if esz == 0 { 0 } else { ds.payload.len() / esz };
+            let n_elem = ds.payload.len().checked_div(esz).unwrap_or(0);
             let mut shuffled = vec![0u8; ds.payload.len()];
             for i in 0..n_elem {
                 for j in 0..esz {
@@ -10397,7 +10404,7 @@ fn write_hdf5_table<'py>(
         let nm = f.name.as_bytes();
         compound.extend_from_slice(nm);
         compound.push(0);
-        while (compound.len() - member_start) % 8 != 0 {
+        while !(compound.len() - member_start).is_multiple_of(8) {
             compound.push(0);
         }
         // Name field is padded relative to the member start.
@@ -10411,7 +10418,7 @@ fn write_hdf5_table<'py>(
             compound.extend_from_slice(&hdf_array_datatype(&f.tag, 0, f.count, base_sz));
         }
     }
-    while compound.len() % 8 != 0 {
+    while !compound.len().is_multiple_of(8) {
         compound.push(0);
     }
 
@@ -10426,7 +10433,7 @@ fn write_hdf5_table<'py>(
     ];
     let (_root_oh, root_msg_offs) = hdf_oh(&mut w, &root_msgs);
     let (root_tree, root_heap, root_oh_fields, root_scr0_fields, root_scr1_fields) =
-        hdf_links(&mut w, &[group.clone()], 1);
+        hdf_links(&mut w, std::slice::from_ref(&group), 1);
     // /{group} group header with table metadata attrs.
     let gp: Vec<&[u8]> = group_pickles.iter().map(|b| b.as_bytes()).collect();
     let group_msgs: Vec<(u16, u8, Vec<u8>)> = vec![
@@ -10471,7 +10478,7 @@ fn write_hdf5_table<'py>(
             pipe.extend_from_slice(name);
             pipe.push(0);
             pipe.extend_from_slice(&cd.to_le_bytes());
-            while (pipe.len() - rec_start) % 8 != 0 {
+            while !(pipe.len() - rec_start).is_multiple_of(8) {
                 pipe.push(0);
             }
         };
@@ -10519,7 +10526,7 @@ fn write_hdf5_table<'py>(
     let (ds_oh, ds_msg_offs) = hdf_oh(&mut w, &msgs);
     w.patch_u64(ds_oh_fields[0], ds_oh);
     // Row payload (then optional shuffle+deflate filtering).
-    let mut payload: Vec<u8> = Vec::with_capacity((nrows as usize) * (rowsize as usize));
+    let mut payload: Vec<u8> = Vec::with_capacity(nrows * (rowsize as usize));
     for r in 0..nrows {
         payload.extend_from_slice(&idx_data[r * idx_sz..(r + 1) * idx_sz]);
         for (_tag, items) in &blocks {
@@ -10694,14 +10701,14 @@ fn parallel_dedup<'py>(
     let nshards: usize = if n < 32768 { 1 } else { 8 };
     let shard_mask: u64 = nshards as u64 - 1;
     let hashes: Vec<u64> = get_pool()
-        .install(|| (0..n).into_par_iter().map(|r| hash_row(r)).collect::<Vec<u64>>());
+        .install(|| (0..n).into_par_iter().map(hash_row).collect::<Vec<u64>>());
     // Counting partition of rows by shard (parallel counts +
     // scatter into a flat index buffer; shard slices preserve
     // original row order).
     let (flat_idx, shard_base, shard_tot) = {
         let threads = get_pool().current_num_threads().max(1);
         let nchunks = if n < 65536 { 1 } else { threads * 2 };
-        let chunk_len = if n == 0 { 1 } else { (n + nchunks - 1) / nchunks };
+        let chunk_len = if n == 0 { 1 } else { n.div_ceil(nchunks) };
         let chunk_ranges: Vec<(usize, usize)> = if n == 0 {
             Vec::new()
         } else {
@@ -10906,7 +10913,7 @@ fn parallel_dedup<'py>(
                 to_bytes(lasts_sorted),
             ])
         }
-        3 | 4 | 5 => {
+        3..=5 => {
             let mask: Vec<i64> = get_pool().install(|| {
                 (0..n)
                     .into_par_iter()
@@ -11003,7 +11010,7 @@ fn parallel_stack_strings<'py>(
     let mut out_offsets: Vec<i32> = Vec::with_capacity(total_elems + 1);
     out_offsets.push(0);
     let mut out_data: Vec<u8> = Vec::new();
-    let mut validity: Vec<u8> = vec![0u8; (total_elems + 7) / 8];
+    let mut validity: Vec<u8> = vec![0u8; total_elems.div_ceil(8)];
     let mut running: i64 = 0;
     let mut e: usize = 0;
     let emit = |r: usize,
@@ -11120,7 +11127,7 @@ fn parallel_stack_strings<'py>(
                 }
             });
         });
-        let mut par_validity: Vec<u8> = vec![0u8; (total_elems + 7) / 8];
+        let mut par_validity: Vec<u8> = vec![0u8; total_elems.div_ceil(8)];
         for (eidx, &v) in valid_bytes.iter().enumerate() {
             if v != 0 {
                 par_validity[eidx / 8] |= 1u8 << (eidx % 8);
@@ -11508,7 +11515,7 @@ fn parallel_kendall<'py>(
                 let mut s: i64 = 0;
                 while idx > 0 {
                     s += bit[idx];
-                    idx -= idx & idx.wrapping_neg();
+                    idx -= idx.isolate_lowest_one();
                 }
                 s
             };
@@ -11536,7 +11543,7 @@ fn parallel_kendall<'py>(
                     let mut idx = r;
                     while idx < bit.len() {
                         bit[idx] += 1;
-                        idx += idx & idx.wrapping_neg();
+                        idx += idx.isolate_lowest_one();
                     }
                 }
                 prev_total += glen;
@@ -11811,7 +11818,7 @@ fn parallel_stack_strings_perm<'py>(
         || nrows < 0
         || s_count <= 0
         || perm.is_empty()
-        || perm.len() % s_count as usize != 0
+        || !perm.len().is_multiple_of(s_count as usize)
         || perm.iter().any(|&p| p < -1 || p >= k as i64)
     {
         return Err(PyValueError::new_err("parallel_stack_strings_perm: bad args"));
@@ -11925,7 +11932,7 @@ fn parallel_stack_strings_perm<'py>(
             }
         });
     });
-    let mut validity: Vec<u8> = vec![0u8; (total_elems + 7) / 8];
+    let mut validity: Vec<u8> = vec![0u8; total_elems.div_ceil(8)];
     for (eidx, &v) in valid_bytes.iter().enumerate() {
         if v != 0 {
             validity[eidx / 8] |= 1u8 << (eidx % 8);
@@ -12492,7 +12499,7 @@ fn eval_sql_filter<'py>(
                     }
                 }
             }
-            5 | 6 | 7 => {
+            5..=7 => {
                 let count = (c & 0xffff_ffff) as usize;
                 let has_null = c >= 0x1_0000_0000;
                 let oo = take_op(&mut vals, a)?;
@@ -12796,7 +12803,7 @@ fn select_target_for_frame<'py>(
 ) -> PyResult<i64> {
     let typ = obj.get_type();
     let get_i64 = |name: &str| -> PyResult<i64> {
-        Ok(typ.getattr(name)?.extract::<i64>()?)
+        typ.getattr(name)?.extract::<i64>()
     };
     let thr_rows_base = get_i64("_PANDAS_THRESHOLD_ROWS")?;
     let thr_bytes = get_i64("_PANDAS_THRESHOLD_BYTES")?;
@@ -13588,7 +13595,7 @@ fn groupby_int_keys<'py>(
     };
     // Parallel counting partition into shard row slices.
     let nchunks = if n < 65536 { 1 } else { threads * 2 };
-    let chunk_len = if n == 0 { 1 } else { (n + nchunks - 1) / nchunks };
+    let chunk_len = if n == 0 { 1 } else { n.div_ceil(nchunks) };
     let chunk_ranges: Vec<(usize, usize)> = if n == 0 {
         Vec::new()
     } else {
@@ -13920,9 +13927,7 @@ fn write_json_float(out: &mut Vec<u8>, v: f64, prec: usize) {
     let tmp = (a - whole as f64) * pow10;
     let mut frac = tmp.trunc() as u64;
     let diff = tmp - frac as f64;
-    if diff > 0.5 {
-        frac += 1;
-    } else if diff == 0.5 && (frac == 0 || (frac & 1) == 1) {
+    if diff > 0.5 || (diff == 0.5 && (frac == 0 || (frac & 1) == 1)) {
         frac += 1;
     }
     if (frac as f64) >= pow10 {
@@ -13931,9 +13936,7 @@ fn write_json_float(out: &mut Vec<u8>, v: f64, prec: usize) {
     }
     if prec == 0 {
         let d2 = a - whole as f64;
-        if d2 > 0.5 {
-            whole += 1;
-        } else if d2 == 0.5 && (whole & 1) == 1 {
+        if d2 > 0.5 || (d2 == 0.5 && (whole & 1) == 1) {
             whole += 1;
         }
         if neg {
@@ -14239,7 +14242,7 @@ fn format_json<'py>(
     index_num2: Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyBytes>> {
     let bad = |m: &str| PyValueError::new_err(format!("format_json: {m}"));
-    if !(0..=5).contains(&orient) || prec < 0 || prec > 15 || nrows < 0 || !(0..=9).contains(&frac_digits) || epoch_div <= 0 || !(0..=1).contains(&date_mode) {
+    if !(0..=5).contains(&orient) || !(0..=15).contains(&prec) || nrows < 0 || !(0..=9).contains(&frac_digits) || epoch_div <= 0 || !(0..=1).contains(&date_mode) {
         return Err(bad("bad args"));
     }
     let prec = prec as usize;
@@ -14274,9 +14277,7 @@ fn format_json<'py>(
     }
     let _keep = (&nbufs, &sbufs);
     // Index column (optional) as its own buffers.
-    let idx_num_buf: Option<ColBuf> = if index_kind == 6 {
-        None
-    } else if index_kind == 3 {
+    let idx_num_buf: Option<ColBuf> = if index_kind == 6 || index_kind == 3 {
         None
     } else {
         Some(column_buf(&index_num)?)
@@ -14369,11 +14370,11 @@ fn format_json<'py>(
         let sl = col_slice(b);
         json_col_blob(index_kind, Some(&sl), None, None, n, prec, force_ascii, date_mode, frac_digits as usize, epoch_div, td_trim).map_err(|e| bad(&e))?
     };
-    fn slice_tok<'a>(formatted: &'a [(Vec<u8>, Vec<i32>)], col: usize, r: usize) -> &'a [u8] {
+    fn slice_tok(formatted: &[(Vec<u8>, Vec<i32>)], col: usize, r: usize) -> &[u8] {
         let (blob, offs) = &formatted[col];
         &blob[offs[r] as usize..offs[r + 1] as usize]
     }
-    fn idx_slice<'a>(blob: &'a (Vec<u8>, Vec<i32>), r: usize) -> &'a [u8] {
+    fn idx_slice(blob: &(Vec<u8>, Vec<i32>), r: usize) -> &[u8] {
         &blob.0[blob.1[r] as usize..blob.1[r + 1] as usize]
     }
     let mut out: Vec<u8> = Vec::new();
@@ -15166,7 +15167,7 @@ fn html_float_columns(
     params: &HtmlFloatParams<'_>,
 ) -> Result<(Vec<u8>, Vec<i64>), String> {
     let chop_wrap = |v: f64, eng: bool, out: &mut Vec<u8>| {
-        let vv = if params.chop_on && !(v.abs() > params.chop) { 0.0 } else { v };
+        let vv = if params.chop_on && (v.abs() <= params.chop || v.is_nan()) { 0.0 } else { v };
         out.extend_from_slice(&fmt_fixed(vv, params.digits, params.leading_space, eng));
     };
     if let Some(spec) = params.pct {
@@ -15620,7 +15621,7 @@ fn format_html<'py>(
     nb_mi_cols: bool,
 ) -> PyResult<Bound<'py, PyBytes>> {
     let bad = |m: &str| PyValueError::new_err(format!("format_html: {m}"));
-    if digits < 0 || digits > 15 || nrows_total < 0 {
+    if !(0..=15).contains(&digits) || nrows_total < 0 {
         return Err(bad("bad args"));
     }
     let nspec = col_kinds.len();
@@ -17141,8 +17142,8 @@ fn format_markdown<'py>(
     // First pass: max decimals for decimal-aligned columns.
     let trimmed_cols: Vec<Vec<&[u8]>> = out_specs
         .iter()
-        .enumerate()
-        .map(|(_oi, &si)| {
+        
+        .map(|&si| {
             let (blob, offs) = &formatted[si];
             (0..n)
                 .map(|r| html_trim_py_ws(&blob[offs[r] as usize..offs[r + 1] as usize]))
@@ -17222,27 +17223,19 @@ fn format_markdown<'py>(
     for (oi, &w) in col_widths.iter().enumerate() {
         let padded = (w.max(0) as usize) + 2;
         if github {
-            for _ in 0..padded {
-                sep_line.push(b'-');
-            }
+            sep_line.extend(std::iter::repeat_n(b'-', padded));
         } else {
             match out_aligns[oi] {
                 1 | 2 => {
-                    for _ in 0..padded.saturating_sub(1) {
-                        sep_line.push(b'-');
-                    }
+                    sep_line.extend(std::iter::repeat_n(b'-', padded.saturating_sub(1)));
                     sep_line.push(b':');
                 }
                 0 => {
                     sep_line.push(b':');
-                    for _ in 0..padded.saturating_sub(1) {
-                        sep_line.push(b'-');
-                    }
+                    sep_line.extend(std::iter::repeat_n(b'-', padded.saturating_sub(1)));
                 }
                 _ => {
-                    for _ in 0..padded {
-                        sep_line.push(b'-');
-                    }
+                    sep_line.extend(std::iter::repeat_n(b'-', padded));
                 }
             }
         }
@@ -17275,9 +17268,7 @@ fn format_markdown<'py>(
             if out_aligns[oi] == 2 {
                 let dec = md_afterpoint(t);
                 let mut adj = t.to_vec();
-                for _ in 0..(col_maxdec[oi] - dec) {
-                    adj.push(b' ');
-                }
+                adj.extend(std::iter::repeat_n(b' ', (col_maxdec[oi] - dec) as usize));
                 row_cells.push(adj);
             } else {
                 row_cells.push(t.to_vec());
@@ -18838,7 +18829,7 @@ fn i64_buf(obj: &Bound<'_, PyAny>) -> PyResult<PyBuffer<i64>> {
     Ok(buf)
 }
 
-fn i64_slice<'a>(buf: &'a PyBuffer<i64>) -> &'a [i64] {
+fn i64_slice(buf: &PyBuffer<i64>) -> &[i64] {
     // SAFETY: shape/contiguity/item_size validated by check_buf above;
     // the PyBuffer stays alive in the caller for the whole call.
     unsafe { std::slice::from_raw_parts(buf.buf_ptr() as *const i64, buf.shape()[0]) }
@@ -19280,7 +19271,7 @@ fn valid_row_range_typed(
 }
 
 
-fn buf2d<'a, T: pyo3::buffer::Element>(
+fn buf2d<T: pyo3::buffer::Element>(
     obj: &Bound<'_, PyAny>,
 ) -> PyResult<(PyBuffer<T>, usize, usize)> {
     let buf = PyBuffer::<T>::get_bound(obj)
@@ -19806,17 +19797,17 @@ fn ts_justify(s: &[u8], width: usize, mode: i64) -> Vec<u8> {
     match mode {
         1 => {
             out.extend_from_slice(s);
-            out.extend(std::iter::repeat(b' ').take(pad));
+            out.extend(std::iter::repeat_n(b' ', pad));
         }
         2 => {
             // Python str.center: left = marg/2 + (marg & width & 1)
             let left = pad / 2 + (pad & width & 1);
-            out.extend(std::iter::repeat(b' ').take(left));
+            out.extend(std::iter::repeat_n(b' ', left));
             out.extend_from_slice(s);
-            out.extend(std::iter::repeat(b' ').take(pad - left));
+            out.extend(std::iter::repeat_n(b' ', pad - left));
         }
         _ => {
-            out.extend(std::iter::repeat(b' ').take(pad));
+            out.extend(std::iter::repeat_n(b' ', pad));
             out.extend_from_slice(s);
         }
     }
@@ -19995,7 +19986,7 @@ fn format_string<'py>(
     let pct: Option<PctSpec> = if float_fmt.is_empty() {
         None
     } else {
-        Some(parse_pct_format(&float_fmt).map_err(|e| PyValueError::new_err(e))?)
+        Some(parse_pct_format(&float_fmt).map_err(PyValueError::new_err)?)
     };
     // Resolve numeric buffers per column (one num_array per column).
     let mut keep_i64: Vec<PyBuffer<i64>> = Vec::new();
@@ -20300,7 +20291,7 @@ fn format_string<'py>(
             12 => {
                 let pairs: Vec<(f64, f64)> = match &cols[ci] {
                     NumCol::F64(a) => a
-                        .chunks_exact(2)
+                        .as_chunks::<2>().0.iter()
                         .map(|p| (p[0], p[1]))
                         .collect(),
                     _ => Vec::new(),
@@ -20440,7 +20431,7 @@ fn format_string<'py>(
                 let cell: &[u8] = if r >= offset { &col[r - offset] } else { &[] };
                 out.extend_from_slice(cell);
                 let pad = widths[ci].saturating_sub(ts_char_len(cell));
-                out.extend(std::iter::repeat(b' ').take(pad));
+                out.extend(std::iter::repeat_n(b' ', pad));
             }
         }
         out
@@ -20450,7 +20441,7 @@ fn format_string<'py>(
         let lines_now = adjoin_block(&strcols);
         let max_len = lines_now
             .split(|b| *b == b'\n')
-            .map(|l| ts_char_len(l))
+            .map(ts_char_len)
             .max()
             .unwrap_or(0) as i64;
         let mut adj_dif = (max_len - terminal_width) + 1;
@@ -20508,7 +20499,8 @@ fn format_string<'py>(
             new_strcols.extend(new_data);
             strcols = new_strcols;
         }
-    }    if line_width >= 0 && terminal_width == 0 {
+    }
+    if line_width >= 0 && terminal_width == 0 {
         // StringFormatter._join_multiline
         let mut cols_all = strcols;
         let idx_col: Option<Vec<Vec<u8>>> = if show_index && !cols_all.is_empty() {
@@ -20516,7 +20508,7 @@ fn format_string<'py>(
         } else {
             None
         };
-        let mut lwidth = line_width as i64;
+        let mut lwidth = line_width;
         if let Some(idx) = &idx_col {
             let iw = idx.iter().map(|s| ts_char_len(s)).max().unwrap_or(0) as i64;
             lwidth -= iw + 1;
@@ -20599,7 +20591,7 @@ fn format_string<'py>(
             let cell: &[u8] = if r >= offset { &col[r - offset] } else { &[] };
             out.extend_from_slice(cell);
             let pad = widths[ci].saturating_sub(ts_char_len(cell));
-            out.extend(std::iter::repeat(b' ').take(pad));
+            out.extend(std::iter::repeat_n(b' ', pad));
         }
     }
     Ok(PyBytes::new_bound(py, &out))
@@ -20794,9 +20786,9 @@ fn asof_positions<'py>(
                             }
                         } else if direction == 1 {
                             let idx = s_ref.partition_point(|&x| x < tv);
-                            if idx >= s_ref.len() {
-                                -1
-                            } else if tolerance >= 0 && s_ref[idx] - tv > tolerance {
+                            if idx >= s_ref.len()
+                                || (tolerance >= 0 && s_ref[idx] - tv > tolerance)
+                            {
                                 -1
                             } else {
                                 idx as i64
@@ -20878,18 +20870,18 @@ fn asof_positions_f64<'py>(
                     .map(|&tv| {
                         let pos: i64 = if direction == 0 {
                             let idx = s_ref.partition_point(|&x| x <= tv);
-                            if idx == 0 {
-                                -1
-                            } else if tolerance >= 0.0 && tv - s_ref[idx - 1] > tolerance {
+                            if idx == 0
+                                || (tolerance >= 0.0 && tv - s_ref[idx - 1] > tolerance)
+                            {
                                 -1
                             } else {
                                 (idx - 1) as i64
                             }
                         } else if direction == 1 {
                             let idx = s_ref.partition_point(|&x| x < tv);
-                            if idx >= s_ref.len() {
-                                -1
-                            } else if tolerance >= 0.0 && s_ref[idx] - tv > tolerance {
+                            if idx >= s_ref.len()
+                                || (tolerance >= 0.0 && s_ref[idx] - tv > tolerance)
+                            {
                                 -1
                             } else {
                                 idx as i64
@@ -21066,7 +21058,7 @@ fn ts_trim_zeros_complex(strings: &mut [Vec<u8>], dec: &[u8]) {
         let rest = &imag_pt[1..];
         let rest_len = ts_char_len(rest);
         if rest_len < padded_length {
-            out.extend(std::iter::repeat(b' ').take(padded_length - rest_len));
+            out.extend(std::iter::repeat_n(b' ', padded_length - rest_len));
         }
         out.extend_from_slice(rest);
         out.push(b'j');
