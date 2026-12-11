@@ -15948,6 +15948,87 @@ class HybridFrame:
                 return True
             except Exception:
                 pass  # fall through to the pyarrow writer
+        if (
+            not _is_fastparquet
+            and _partition_cols is not None
+            and _index_opt is False
+            and _compression
+            in (None, "uncompressed", "UNCOMPRESSED", "gzip", "GZIP", "snappy", "SNAPPY")
+            and not _df.attrs
+            and len(_df) > 0
+            and isinstance(path, (str, os.PathLike))
+            and not (
+                set(kwargs) - {"engine", "compression", "index", "partition_cols"}
+            )
+            and all(_c in _df.columns for _c in _partition_cols)
+        ):
+            # Hive-partitioned write: one Rust-written file per
+            # partition directory (partition columns excluded from
+            # the files, encoded in the path like pyarrow).
+            _made_dirs_ppq = []
+            try:
+                import urllib.parse as _urlparse_ppq
+                from datetime import date as _date_cls_ppq
+                from datetime import datetime as _datetime_cls_ppq
+
+                def _hive_val_ppq(_v):
+                    try:
+                        _isna = _v is None or bool(pd.isna(_v))
+                    except (TypeError, ValueError):
+                        _isna = False
+                    if _isna:
+                        return "__HIVE_DEFAULT_PARTITION__"
+                    if isinstance(_v, (bool, np.bool_)):
+                        return "true" if _v else "false"
+                    if isinstance(_v, _datetime_cls_ppq):
+                        raise ValueError("datetime partition gate")
+                    if isinstance(_v, _date_cls_ppq):
+                        return _v.isoformat()
+                    if isinstance(_v, (int, np.integer)):
+                        return str(int(_v))
+                    if isinstance(_v, str):
+                        return _urlparse_ppq.quote(_v, safe="._-")
+                    raise ValueError("partition value gate")
+
+                for _pc in _partition_cols:
+                    _pdt = _df[_pc].dtype
+                    if _pdt.kind == "f" or (
+                        HAS_PYARROW and isinstance(_pdt, pd.ArrowDtype)
+                    ):
+                        raise ValueError("partition dtype gate")
+                _base_ppq = Path(path)
+                _base_ppq.mkdir(parents=True, exist_ok=True)
+                _sub_kw_ppq = {
+                    _k: _v for _k, _v in kwargs.items() if _k != "partition_cols"
+                }
+                _grouped_ppq = _df.groupby(
+                    _partition_cols, dropna=False, sort=True
+                )
+                for _key_ppq, _grp_ppq in _grouped_ppq:
+                    _keys_ppq = (
+                        _key_ppq if isinstance(_key_ppq, tuple) else (_key_ppq,)
+                    )
+                    _rel_ppq = [
+                        f"{_col}={_hive_val_ppq(_val)}"
+                        for _col, _val in zip(_partition_cols, _keys_ppq)
+                    ]
+                    _dest_dir_ppq = _base_ppq.joinpath(*_rel_ppq)
+                    _dest_dir_ppq.mkdir(parents=True, exist_ok=True)
+                    _made_dirs_ppq.append(_dest_dir_ppq)
+                    _sub_hf_ppq = HybridFrame.from_pandas(
+                        _grp_ppq.drop(columns=_partition_cols), copy=False
+                    )
+                    if not _sub_hf_ppq._try_native_to_parquet(
+                        _dest_dir_ppq / "part-0.parquet", dict(_sub_kw_ppq)
+                    ):
+                        raise ValueError("partition rust write failed")
+                return True
+            except Exception:
+                import shutil as _shutil_ppq
+
+                for _d_ppq in _made_dirs_ppq:
+                    _shutil_ppq.rmtree(_d_ppq, ignore_errors=True)
+                # fall through to the pyarrow dataset writer
         _write_kw = {
             _k: _v
             for _k, _v in kwargs.items()

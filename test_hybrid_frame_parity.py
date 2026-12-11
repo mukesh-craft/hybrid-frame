@@ -690,3 +690,64 @@ def test_to_parquet_rust_writer_timedelta_arrow(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_partitions(tmp_path):
+    import pyarrow.parquet as pq
+
+    def sorted_read(path, eng):
+        back = pd.read_parquet(path, engine=eng)
+        return back.sort_values(list(back.columns), kind="mergesort").reset_index(
+            drop=True
+        )
+
+    cases = [
+        (
+            "str",
+            pd.DataFrame({"g": ["a", "b", "a"], "v": [1, 2, 3]}),
+            {"partition_cols": "g"},
+        ),
+        (
+            "int_gzip",
+            pd.DataFrame({"g": [10, 20, 10], "v": [1, 2, 3]}),
+            {"partition_cols": "g", "compression": "gzip"},
+        ),
+        (
+            "multi",
+            pd.DataFrame({"g1": ["a", "a", "b"], "g2": [1, 1, 2], "v": [1, 2, 3]}),
+            {"partition_cols": ["g1", "g2"]},
+        ),
+    ]
+    for label, df, kw in cases:
+        mine = tmp_path / f"{label}-mine"
+        ref = tmp_path / f"{label}-ref"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, index=False, **kw
+        )
+        parts = sorted(mine.rglob("part-0.parquet"))
+        assert parts, label
+        assert pq.read_metadata(parts[0]).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, index=False, **kw)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                sorted_read(mine, eng), sorted_read(ref, eng)
+            )
+    # null partition value: pyarrow reader rejects BOTH files identically
+    df = pd.DataFrame(
+        {"g": pd.Series(["a", None, "a"], dtype=object), "v": [1, 2, 3]}
+    )
+    mine = tmp_path / "null-mine"
+    ref = tmp_path / "null-ref"
+    HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+        mine, partition_cols="g", index=False
+    )
+    assert (mine / "g=__HIVE_DEFAULT_PARTITION__" / "part-0.parquet").exists()
+    df.to_parquet(ref, partition_cols="g", index=False)
+    pytest.importorskip("fastparquet")
+    pd.testing.assert_frame_equal(
+        sorted_read(mine, "fastparquet"), sorted_read(ref, "fastparquet")
+    )
