@@ -30,7 +30,7 @@ public theorem verify : Expected.claim := by
     | zero =>
       injection found with hEq
       subst hEq
-      exact AutoProve.bodyVerified_of_autoVerifyAcyclic rfl rfl rfl
+      exact AutoProve.bodyVerified_of_autoVerifyAcyclic rfl rfl (by decide)
     | succ _ => cases found
 
 end Proof
