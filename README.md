@@ -27,7 +27,10 @@ A short general overview of what HybridFrame is and how it works:
 
 
 
-https://github.com/user-attachments/assets/fc9cb0c1-b3ae-4288-98f5-71fb2e9469ec
+
+https://github.com/user-attachments/assets/3790b78f-424f-48ee-95dd-ae1353fb7641
+
+
 
 
 
