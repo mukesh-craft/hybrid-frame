@@ -30,10 +30,10 @@ dependencies = [
     "duckdb>=1.3.0,<2.0.0",
     "pandas>=2.0.0,<3.0.0",
     "numpy>=1.22.0,<3.0.0",
-    "pyarrow>=14.0.0,<23.0.0",
+    "pyarrow>=14.0.0,<24.0.0",
 ]
 [project.optional-dependencies]
-arrow = ["pyarrow>=14.0.0,<23.0.0"]
+arrow = ["pyarrow>=14.0.0,<24.0.0"]
 memory-guard = ["psutil>=5.9.0"]
 rust = []
 ml = ["scikit-learn>=1.2.0"]
