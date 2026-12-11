@@ -12453,10 +12453,24 @@ class HybridFrame:
         if set(kwargs) - _allowed:
             return None
         _by_param = kwargs.get("by", None)
-        if _by_param is not None and _kind in (
-            "scatter", "hexbin", "pie", "kde"
-        ):
+        if _by_param is not None and _kind in ("pie", "kde"):
             return None
+        if _by_param is not None and _kind in ("scatter", "hexbin"):
+            # pandas by= for scatter/hexbin goes through
+            # reconstruct_data_with_by; callable/array/empty by errors
+            # (or behaves) upstream-specific ways - delegate those.
+            if callable(_by_param) or isinstance(
+                _by_param, (pd.Series, np.ndarray, dict, set)
+            ):
+                return None
+            if isinstance(_by_param, (list, tuple)) and (
+                len(_by_param) == 0
+                or any(
+                    callable(_c) or isinstance(_c, (pd.Series, np.ndarray))
+                    for _c in _by_param
+                )
+            ):
+                return None
         _secondary_early = kwargs.get("secondary_y", False)
         if _secondary_early and _kind in ("pie", "kde"):
             return None
@@ -12471,6 +12485,10 @@ class HybridFrame:
             _subplots_param, (list, tuple, np.ndarray)
         )
         _subplots_on = bool(_subplots_param)
+        if _subplots_grouped and _by_param is not None and _kind in (
+            "scatter", "hexbin"
+        ):
+            return None
         for _lk in ("logx", "logy", "loglog"):
             if _lk in kwargs:
                 _lv = kwargs[_lk]
@@ -12540,8 +12558,17 @@ class HybridFrame:
                 except Exception:
                     return None
 
+            _df_pre_by = _df
             if _by_param is not None:
-                if kwargs.get("x", None) is not None or kwargs.get("y", None) is not None:
+                if _kind not in ("scatter", "hexbin") and (
+                    kwargs.get("x", None) is not None
+                    or kwargs.get("y", None) is not None
+                ):
+                    return None
+                if _kind in ("scatter", "hexbin") and (
+                    kwargs.get("x", None) is None
+                    or kwargs.get("y", None) is None
+                ):
                     return None
                 _by_cols = (
                     [_by_param]
@@ -12771,12 +12798,48 @@ class HybridFrame:
                 return _axr
             # ---------------- scatter ----------------
             if _kind == "scatter":
-                if _subplots_on:
+                if _subplots_on and _by_param is None:
                     return None
                 _x_lab = kwargs.get("x", None)
                 _y_lab = kwargs.get("y", None)
                 if _x_lab is None or _y_lab is None:
                     return None
+                if _by_param is not None:
+                    # pandas resolves int x/y positionally on the
+                    # ORIGINAL frame, then looks them up on the
+                    # reconstructed MI frame (bug-for-bug parity).
+                    if (
+                        isinstance(_x_lab, (int, np.integer))
+                        and not isinstance(_x_lab, (bool, np.bool_))
+                        and not _df_pre_by.columns._holds_integer()
+                    ):
+                        _x_lab = _df_pre_by.columns[int(_x_lab)]
+                    if (
+                        isinstance(_y_lab, (int, np.integer))
+                        and not isinstance(_y_lab, (bool, np.bool_))
+                        and not _df_pre_by.columns._holds_integer()
+                    ):
+                        _y_lab = _df_pre_by.columns[int(_y_lab)]
+                    _c_now = kwargs.get("c", None)
+                    if _c_now is not None and kwargs.get("color", None) is not None:
+                        return None
+                    if isinstance(_c_now, tuple) and _c_now in _df.columns:
+                        return None
+                    _s_now = kwargs.get("s", None)
+                    if isinstance(_s_now, str) and _s_now in _df_pre_by.columns:
+                        return None
+                    from pandas.api.types import (
+                        is_extension_array_dtype as _is_ext_arr,
+                    )
+
+                    try:
+                        _is_ext = _is_ext_arr(_df[_x_lab]) or _is_ext_arr(
+                            _df[_y_lab]
+                        )
+                    except Exception:
+                        return None
+                    if _is_ext:
+                        return None
                 if _x_lab not in _df.columns or _y_lab not in _df.columns:
                     return None
                 _c_kw = kwargs.get("c", None)
@@ -12795,6 +12858,39 @@ class HybridFrame:
                     _skw.pop("cmap")
                 if _colormap is not None:
                     _skw["cmap"] = _colormap
+                if _by_param is not None:
+                    _skw.setdefault("s", 20)
+                    _skw["label"] = (
+                        kwargs.get("label") if _legend_param else None
+                    )
+                    _coll = _ax.scatter(
+                        _df[_x_lab].values, _df[_y_lab].values, **_skw
+                    )
+                    if _legend_param:
+                        import warnings as _warnings_plot
+
+                        with _warnings_plot.catch_warnings():
+                            _warnings_plot.simplefilter("ignore")
+                            _ax.legend(loc="best")
+                    for _ax_i in _axes_list:
+                        _ax_i.set_xlabel(
+                            _ppt_plot(kwargs["xlabel"])
+                            if kwargs.get("xlabel") is not None
+                            else _ppt_plot(_x_lab)
+                        )
+                        _ax_i.set_ylabel(
+                            _ppt_plot(kwargs["ylabel"])
+                            if kwargs.get("ylabel") is not None
+                            else _ppt_plot(_y_lab)
+                        )
+                        _apply_common(_ax_i)
+                    _apply_title(_fig, _axes_list, _nseries=1)
+                    _res = np.array(_axes_list, dtype=object)
+                    if _layout is not None and not isinstance(
+                        _ax_param, (list, tuple, np.ndarray, pd.Index)
+                    ):
+                        _res = _res.reshape(*_layout)
+                    return _res
                 _coll = _ax.scatter(_df[_x_lab], _df[_y_lab], **_skw)
                 if kwargs.get("label") is not None and _legend_param:
                     _ax.legend([_coll], [kwargs["label"]], loc="best")
@@ -12818,12 +12914,44 @@ class HybridFrame:
                 _y_lab = kwargs.get("y", None)
                 if _x_lab is None or _y_lab is None:
                     return None
-                if _x_lab not in _df.columns or _y_lab not in _df.columns:
-                    return None
-                if not _is_num2(_df[_x_lab].dtype):
-                    raise ValueError("hexbin requires x column to be numeric")
-                if not _is_num2(_df[_y_lab].dtype):
-                    raise ValueError("hexbin requires y column to be numeric")
+                if _by_param is not None:
+                    # pandas resolves int x/y on the ORIGINAL frame,
+                    # numeric-checks there, then looks up on the
+                    # reconstructed MI frame (bug-for-bug parity).
+                    if (
+                        isinstance(_x_lab, (int, np.integer))
+                        and not isinstance(_x_lab, (bool, np.bool_))
+                        and not _df_pre_by.columns._holds_integer()
+                    ):
+                        _x_lab = _df_pre_by.columns[int(_x_lab)]
+                    if (
+                        isinstance(_y_lab, (int, np.integer))
+                        and not isinstance(_y_lab, (bool, np.bool_))
+                        and not _df_pre_by.columns._holds_integer()
+                    ):
+                        _y_lab = _df_pre_by.columns[int(_y_lab)]
+                    if _x_lab not in _df_pre_by.columns or _y_lab not in _df_pre_by.columns:
+                        return None
+                    if not _is_num2(_df_pre_by[_x_lab].dtype):
+                        raise ValueError("hexbin requires x column to be numeric")
+                    if not _is_num2(_df_pre_by[_y_lab].dtype):
+                        raise ValueError("hexbin requires y column to be numeric")
+                    if _x_lab not in _df.columns or _y_lab not in _df.columns:
+                        return None
+                    _C_pre = kwargs.get("C", None)
+                    if isinstance(_C_pre, (int, np.integer)) and not isinstance(
+                        _C_pre, (bool, np.bool_)
+                    ):
+                        return None
+                    if _C_pre is not None and _C_pre not in _df.columns:
+                        return None
+                else:
+                    if _x_lab not in _df.columns or _y_lab not in _df.columns:
+                        return None
+                    if not _is_num2(_df[_x_lab].dtype):
+                        raise ValueError("hexbin requires x column to be numeric")
+                    if not _is_num2(_df[_y_lab].dtype):
+                        raise ValueError("hexbin requires y column to be numeric")
                 _fig, _axes_list = _make_axes(1, "box")
                 _ax = _axes_list[0]
                 _apply_log_scales(_axes_list)
@@ -12833,9 +12961,18 @@ class HybridFrame:
                     _colormap if _colormap is not None else "BuGn"
                 )
                 _C = kwargs.get("C", None)
-                if isinstance(_C, (int, np.integer)) and not _df.columns._holds_integer():
-                    _C = _df.columns[int(_C)]
-                _c_values = _df[_C].to_numpy(copy=False) if _C is not None else None
+                if _by_param is not None:
+                    if isinstance(_C, (int, np.integer)) and not isinstance(
+                        _C, (bool, np.bool_)
+                    ):
+                        return None
+                    if _C is not None and _C not in _df.columns:
+                        return None
+                    _c_values = _df[_C].values if _C is not None else None
+                else:
+                    if isinstance(_C, (int, np.integer)) and not _df.columns._holds_integer():
+                        _C = _df.columns[int(_C)]
+                    _c_values = _df[_C].to_numpy(copy=False) if _C is not None else None
                 _hkw = {
                     _k: _v
                     for _k, _v in kwargs.items()
@@ -12844,16 +12981,46 @@ class HybridFrame:
                         "gridsize", "bins", "mincnt", "linewidths", "alpha",
                         "reduce_C_function", "extent", "norm", "vmin", "vmax",
                     }
+                    or (_by_param is not None and _k == "label")
                 }
-                _ax.hexbin(
-                    _df[_x_lab].to_numpy(copy=False),
-                    _df[_y_lab].to_numpy(copy=False),
-                    C=_c_values,
-                    cmap=_cmap_obj,
-                    **_hkw,
-                )
+                if _by_param is not None:
+                    _ax.hexbin(
+                        _df[_x_lab].values,
+                        _df[_y_lab].values,
+                        C=_c_values,
+                        cmap=_cmap_obj,
+                        **_hkw,
+                    )
+                else:
+                    _ax.hexbin(
+                        _df[_x_lab].to_numpy(copy=False),
+                        _df[_y_lab].to_numpy(copy=False),
+                        C=_c_values,
+                        cmap=_cmap_obj,
+                        **_hkw,
+                    )
                 if kwargs.get("colorbar", True):
                     _fig.colorbar(_ax.collections[-1], ax=_ax)
+                if _by_param is not None:
+                    for _ax_i in _axes_list:
+                        _ax_i.set_xlabel(
+                            _ppt_plot(kwargs["xlabel"])
+                            if kwargs.get("xlabel") is not None
+                            else _ppt_plot(_x_lab)
+                        )
+                        _ax_i.set_ylabel(
+                            _ppt_plot(kwargs["ylabel"])
+                            if kwargs.get("ylabel") is not None
+                            else _ppt_plot(_y_lab)
+                        )
+                        _apply_common(_ax_i)
+                    _apply_title(_fig, _axes_list, _nseries=1)
+                    _res = np.array(_axes_list, dtype=object)
+                    if _layout is not None and not isinstance(
+                        _ax_param, (list, tuple, np.ndarray, pd.Index)
+                    ):
+                        _res = _res.reshape(*_layout)
+                    return _res
                 _ax.set_xlabel(
                     _ppt_plot(kwargs["xlabel"])
                     if kwargs.get("xlabel") is not None

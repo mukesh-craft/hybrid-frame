@@ -336,3 +336,54 @@ def test_to_parquet_fastparquet_gated_native(tmp_path):
         pd.read_parquet(tmp_path / "t2.parquet", engine="fastparquet"),
         df2.to_parquet(tmp_path / "t3.parquet", engine="fastparquet") or df2,
     )
+
+
+def _plot_collections(ax):
+    flat = ax.ravel() if hasattr(ax, "ravel") else [ax]
+    out = []
+    for a in flat:
+        for c in a.collections:
+            off = c.get_offsets()
+            filled = np.ma.filled(off, np.nan) if np.ma.isMaskedArray(off) else off
+            mask = (
+                np.ma.getmaskarray(off) if np.ma.isMaskedArray(off) else None
+            )
+            out.append((a.get_title(), a.get_xlabel(), a.get_ylabel(), filled, mask))
+    return out
+
+
+def test_plot_scatter_hexbin_by_native():
+    matplotlib = pytest.importorskip("matplotlib")
+    matplotlib.use("Agg")
+    df = pd.DataFrame(
+        {
+            "g": ["x", "x", "y", "y", "z", "z"],
+            "x": [1, 2, 3, 4, 5, 6],
+            "y": [5, 6, 7, 8, 9, 10],
+        }
+    )
+    for kind in ("scatter", "hexbin"):
+        hf = HybridFrame.from_pandas(df.copy(), copy=False)
+        native = hf._try_native_plot(
+            (), {"kind": kind, "x": "x", "y": "y", "by": "g"}
+        )
+        assert native is not None  # handled natively, not delegated
+        exp = _plot_collections(df.plot(kind=kind, x="x", y="y", by="g"))
+        got = _plot_collections(native)
+        assert len(exp) == len(got)
+        for (et, exl, eyl, eoff, emask), (gt, gxl, gyl, goff, gmask) in zip(exp, got):
+            assert (et, exl, eyl) == (gt, gxl, gyl)
+            assert np.allclose(eoff, goff, equal_nan=True)
+            assert (emask is None and gmask is None) or (
+                emask is not None
+                and gmask is not None
+                and bool((emask == gmask).all())
+            )
+    # normal names: pandas KeyError parity (bug-for-bug)
+    df2 = pd.DataFrame({"g": ["gx", "gy"], "a": [1, 2], "b": [3, 4]})
+    with pytest.raises(KeyError):
+        df2.plot(kind="scatter", x="a", y="b", by="g")
+    with pytest.raises(KeyError):
+        HybridFrame.from_pandas(df2.copy(), copy=False).plot(
+            kind="scatter", x="a", y="b", by="g"
+        )
