@@ -308,3 +308,31 @@ def test_all_null_parquet_column_head_tail(tmp_path):
         out = make().to_pandas(copy=False)
         assert out["x"].dtype == object
         assert out["x"].tolist() == [None, None]
+
+
+def test_to_parquet_fastparquet_gated_native(tmp_path):
+    pytest.importorskip("fastparquet")
+    df = pd.DataFrame(
+        {"i": [1, 2, 3], "f": [1.5, 2.5, 3.5], "s": ["a", "bb", "ccc"]},
+        index=pd.Index([10, 20, 30], name="idx"),
+    )
+    df.attrs = {"k": "v"}
+    ph = tmp_path / "hf.parquet"
+    pp = tmp_path / "pd.parquet"
+    hf = HybridFrame.from_pandas(df.copy(), copy=False)
+    assert hf._try_native_to_parquet(ph, {"engine": "fastparquet"}) is True
+    df.to_parquet(pp, engine="fastparquet")
+    for eng in ("fastparquet", "pyarrow"):
+        a = pd.read_parquet(ph, engine=eng)
+        b = pd.read_parquet(pp, engine=eng)
+        pd.testing.assert_frame_equal(a, b)
+        assert a.attrs == {"k": "v"}
+    # outside the gate: delegate (timedelta), pandas-identical result
+    df2 = pd.DataFrame({"td": pd.to_timedelta(["1 days", "2 days"])})
+    hf2 = HybridFrame.from_pandas(df2.copy(), copy=False)
+    assert hf2._try_native_to_parquet(tmp_path / "t.parquet", {"engine": "fastparquet"}) is False
+    hf2.to_parquet(tmp_path / "t2.parquet", engine="fastparquet")
+    pd.testing.assert_frame_equal(
+        pd.read_parquet(tmp_path / "t2.parquet", engine="fastparquet"),
+        df2.to_parquet(tmp_path / "t3.parquet", engine="fastparquet") or df2,
+    )

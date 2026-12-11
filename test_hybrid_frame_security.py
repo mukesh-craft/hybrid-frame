@@ -101,3 +101,15 @@ def test_filter_strict_mode_rejects_sql_surface():
     ]:
         with pytest.raises(HybridFrameError):
             HybridFrame.from_pandas(df.copy()).filter(expr, strict=True)
+
+
+def test_to_pickle_url_never_writes_locally(tmp_path, monkeypatch):
+    # Regression: s3://bucket/x.pkl must not succeed as a local
+    # ./s3:/bucket/x.pkl write when that directory exists (pandas
+    # raises the fsspec ImportError instead).
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "s3:" / "bucket").mkdir(parents=True)
+    df = pd.DataFrame({"a": [1, 2]})
+    with pytest.raises(ImportError):
+        HybridFrame.from_pandas(df.copy()).to_pickle("s3://bucket/x.pkl")
+    assert not (tmp_path / "s3:" / "bucket" / "x.pkl").exists()

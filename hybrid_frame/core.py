@@ -14694,9 +14694,22 @@ class HybridFrame:
         if set(kwargs) - {"compression", "protocol", "storage_options"}:
             return False
         _so = kwargs.get("storage_options", None)
+        if isinstance(path, (str, os.PathLike)):
+            # Classify exactly like pandas (stringified path): URL and
+            # fsspec targets always delegate. The previous check only
+            # fired with non-empty storage_options, letting e.g.
+            # "s3://bucket/x.pkl" write to a local ./s3:/bucket path.
+            try:
+                from pandas.io.common import is_fsspec_url as _is_fsspec_url
+                from pandas.io.common import is_url as _is_url_fn
+
+                _pstr = str(path)
+                if _is_url_fn(_pstr) or _is_fsspec_url(_pstr):
+                    return False
+            except Exception:
+                if "://" in str(path):
+                    return False
         if _so:
-            if isinstance(path, (str, os.PathLike)) and "://" in str(path):
-                return False
             raise ValueError(
                 "storage_options passed with file object or "
                 "non-fsspec file path"
@@ -14907,8 +14920,31 @@ class HybridFrame:
         if not HAS_PYARROW:
             return False
         _engine = kwargs.get("engine", None)
-        if _engine not in (None, "auto", "pyarrow"):
+        if _engine not in (None, "auto", "pyarrow", "fastparquet"):
             return False
+        _is_fastparquet = _engine == "fastparquet"
+        if _is_fastparquet:
+            # Narrow gate: route through the pyarrow writer only where
+            # the resulting file is readback-identical to a
+            # fastparquet-written file under BOTH readers. Everything
+            # else delegates (preserving pandas-fast behavior/errors,
+            # including the missing-fastparquet ImportError).
+            import importlib.util as _ilu_fp
+
+            if _ilu_fp.find_spec("fastparquet") is None:
+                return False
+            if not isinstance(path, (str, os.PathLike)):
+                return False
+            if kwargs.get("partition_cols", None) is not None:
+                return False
+            if kwargs.get("storage_options", None) is not None:
+                return False
+            if set(kwargs) - {"engine", "compression", "index"}:
+                return False
+            if kwargs.get("compression", "snappy") not in (
+                None, "snappy", "gzip", "zstd", "brotli", "lz4",
+            ):
+                return False
         _partition_cols = kwargs.get("partition_cols", None)
         if _partition_cols is not None:
             if isinstance(_partition_cols, str):
@@ -14936,6 +14972,61 @@ class HybridFrame:
             _df = self.to_pandas(copy=False)
         if _df is None:
             return False
+        if _is_fastparquet:
+            if len(_df.columns) == 0 or not _df.columns.is_unique:
+                return False
+            if not all(isinstance(_c, str) for _c in _df.columns):
+                return False
+            if "__index_level_0__" in _df.columns:
+                return False
+
+            def _fp_dtype_ok(_dt):
+                if isinstance(_dt, np.dtype):
+                    return _dt.kind in "iufbMO"
+                return (
+                    isinstance(_dt, pd.DatetimeTZDtype) and _dt.unit == "ns"
+                )
+
+            def _fp_infer_ok(_series):
+                from pandas.api.types import infer_dtype as _infer_dtype
+
+                try:
+                    return _infer_dtype(_series, skipna=True) in (
+                        "string", "bytes", "datetime",
+                    )
+                except Exception:
+                    return False
+
+            for _c in _df.columns:
+                _dt = _df[_c].dtype
+                if not _fp_dtype_ok(_dt):
+                    return False
+                if _dt.kind == "O" and not _fp_infer_ok(_df[_c]):
+                    return False
+            if _index_opt is None or bool(_index_opt):
+                _ix = _df.index
+                if isinstance(_ix, pd.MultiIndex):
+                    for _nm, _lev in zip(_ix.names, _ix.levels):
+                        if not isinstance(_nm, str) or _nm in _df.columns:
+                            return False
+                        if not _fp_dtype_ok(_lev.dtype):
+                            return False
+                        if _lev.dtype.kind == "O" and not _fp_infer_ok(
+                            pd.Series(_lev)
+                        ):
+                            return False
+                elif isinstance(_ix, pd.RangeIndex):
+                    if _ix.name is not None and (
+                        not isinstance(_ix.name, str) or _ix.name in _df.columns
+                    ):
+                        return False
+                else:
+                    if not isinstance(_ix.name, str) or _ix.name in _df.columns:
+                        return False
+                    if not _fp_dtype_ok(_ix.dtype):
+                        return False
+                    if _ix.dtype.kind == "O" and not _fp_infer_ok(pd.Series(_ix)):
+                        return False
         _write_kw = {
             _k: _v
             for _k, _v in kwargs.items()
@@ -14952,6 +15043,26 @@ class HybridFrame:
                 preserve_index=(None if _index_opt is None else bool(_index_opt)),
                 **_fpk,
             )
+            if _is_fastparquet:
+                for _f in _table.schema:
+                    _ty = _f.type
+                    if (
+                        pa.types.is_date(_ty)
+                        or pa.types.is_time(_ty)
+                        or pa.types.is_decimal(_ty)
+                        or pa.types.is_duration(_ty)
+                        or pa.types.is_list(_ty)
+                        or pa.types.is_large_list(_ty)
+                        or pa.types.is_struct(_ty)
+                        or pa.types.is_map(_ty)
+                        or pa.types.is_dictionary(_ty)
+                        or (
+                            pa.types.is_timestamp(_ty)
+                            and _ty.tz is not None
+                            and _ty.unit != "ns"
+                        )
+                    ):
+                        return False
             if _df.attrs:
                 import json as _json_pq
 
