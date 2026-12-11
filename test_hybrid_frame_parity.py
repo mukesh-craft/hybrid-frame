@@ -1612,3 +1612,85 @@ def test_to_parquet_rust_writer_binary_columns(tmp_path):
     tr = pq.read_table(ref)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_to_parquet_rust_writer_nested_list_columns(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "ints",
+            pd.DataFrame(
+                {
+                    "x": pd.Series(
+                        [[[1, 2], [3]], [], None, [[], [4, None]], [[None]]],
+                        dtype=object,
+                    ),
+                    "v": [1, 2, 3, 4, 5],
+                }
+            ),
+        ),
+        (
+            "strs",
+            pd.DataFrame(
+                {
+                    "x": pd.Series(
+                        [[['a', 'b'], []], [[None, 'c']]], dtype=object
+                    ),
+                    "v": [1, 2],
+                }
+            ),
+        ),
+        (
+            "floats",
+            pd.DataFrame(
+                {
+                    "x": pd.Series([[[1, 2.5], [3]], [[4]]], dtype=object),
+                    "v": [1, 2],
+                }
+            ),
+        ),
+        (
+            "bools",
+            pd.DataFrame(
+                {
+                    "x": pd.Series([[[True, None], [False]]], dtype=object),
+                    "v": [1],
+                }
+            ),
+        ),
+    ]
+    for label, df in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
+
+    # ArrowDtype nested lists: compare via the pyarrow table reader
+    # (pandas' pyarrow-engine conversion fails on Arrow nested
+    # dtypes even for reference files).
+    lt = pa.list_(pa.list_(pa.int64()))
+    arr = pa.array([[[1, 2], None], [], [[3]]], type=lt)
+    df_arrow = pd.DataFrame(
+        {"x": pd.array(arr, dtype=pd.ArrowDtype(lt)), "v": [1, 2, 3]}
+    )
+    mine = tmp_path / "arrow-mine.parquet"
+    ref = tmp_path / "arrow-ref.parquet"
+    HybridFrame.from_pandas(df_arrow.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df_arrow.to_parquet(ref)
+    tm = pq.read_table(mine)
+    tr = pq.read_table(ref)
+    assert tm.schema.equals(tr.schema)
+    assert tm.to_pylist() == tr.to_pylist()

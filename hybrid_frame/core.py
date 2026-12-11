@@ -16296,7 +16296,139 @@ class HybridFrame:
                         _nonnull_rpq = [
                             _v for _v, _ok in zip(_vals_list_rpq, _valid_rpq) if _ok
                         ]
-                        if _nonnull_rpq and all(
+                        _is_nested_rpq = (
+                            bool(_nonnull_rpq)
+                            and all(
+                                isinstance(_v, (list, tuple))
+                                for _v in _nonnull_rpq
+                            )
+                            and all(
+                                _e is None
+                                or _e is pd.NA
+                                or _e is pd.NaT
+                                or isinstance(_e, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                            )
+                            and any(
+                                isinstance(_e, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                            )
+                        )
+                        if _is_nested_rpq:
+                            _elem_kind_n_rpq = None
+                            _flat_n_rpq = []
+                            _inner_valid_n_rpq = bytearray()
+                            _elem_valid_n_rpq = bytearray()
+                            _inner_offs_n_rpq = [0]
+                            _outer_offs_n_rpq = [0]
+                            _m_n_rpq = 0
+                            _total_n_rpq = 0
+                            for _v, _ok in zip(_vals_list_rpq, _valid_rpq):
+                                if not _ok:
+                                    _outer_offs_n_rpq.append(_m_n_rpq)
+                                    continue
+                                for _inner_n_rpq in _v:
+                                    _m_n_rpq += 1
+                                    if (
+                                        _inner_n_rpq is None
+                                        or _inner_n_rpq is pd.NA
+                                        or _inner_n_rpq is pd.NaT
+                                    ):
+                                        _inner_valid_n_rpq.append(0)
+                                    else:
+                                        _inner_valid_n_rpq.append(1)
+                                        for _e_n_rpq in _inner_n_rpq:
+                                            _total_n_rpq += 1
+                                            if (
+                                                _e_n_rpq is None
+                                                or _e_n_rpq is pd.NA
+                                                or _e_n_rpq is pd.NaT
+                                            ):
+                                                _elem_valid_n_rpq.append(0)
+                                                continue
+                                            _elem_valid_n_rpq.append(1)
+                                            if isinstance(
+                                                _e_n_rpq, (bool, np.bool_)
+                                            ):
+                                                _ek_n_rpq = 0
+                                            elif isinstance(
+                                                _e_n_rpq, (int, np.integer)
+                                            ):
+                                                _ek_n_rpq = 1
+                                            elif isinstance(
+                                                _e_n_rpq, (float, np.floating)
+                                            ):
+                                                _ek_n_rpq = 2
+                                            elif isinstance(_e_n_rpq, str):
+                                                _ek_n_rpq = 3
+                                            else:
+                                                raise ValueError(
+                                                    "nested list element gate"
+                                                )
+                                            if _elem_kind_n_rpq is None:
+                                                _elem_kind_n_rpq = _ek_n_rpq
+                                            elif (
+                                                _elem_kind_n_rpq != _ek_n_rpq
+                                            ):
+                                                if {
+                                                    _elem_kind_n_rpq,
+                                                    _ek_n_rpq,
+                                                } == {1, 2}:
+                                                    _elem_kind_n_rpq = 2
+                                                else:
+                                                    raise ValueError(
+                                                        "mixed nested element gate"
+                                                    )
+                                            _flat_n_rpq.append(_e_n_rpq)
+                                    _inner_offs_n_rpq.append(_total_n_rpq)
+                                _outer_offs_n_rpq.append(_m_n_rpq)
+                            if _elem_kind_n_rpq is None:
+                                raise ValueError("nested list no elements gate")
+                            if _elem_kind_n_rpq == 0:
+                                _data_rpq = np.packbits(
+                                    np.array(_flat_n_rpq, dtype=np.uint8),
+                                    bitorder="little",
+                                ).tobytes()
+                                _elem_pt_n_rpq = "bool"
+                            elif _elem_kind_n_rpq == 1:
+                                _data_rpq = np.array(
+                                    _flat_n_rpq, dtype=np.int64
+                                ).tobytes()
+                                _elem_pt_n_rpq = "int64"
+                            elif _elem_kind_n_rpq == 2:
+                                _data_rpq = np.array(
+                                    [float(_e) for _e in _flat_n_rpq],
+                                    dtype=np.float64,
+                                ).tobytes()
+                                _elem_pt_n_rpq = "double"
+                            else:
+                                _buf_n_rpq = bytearray()
+                                for _e_n_rpq in _flat_n_rpq:
+                                    _b_n_rpq = _e_n_rpq.encode("utf-8")
+                                    _buf_n_rpq += len(_b_n_rpq).to_bytes(
+                                        4, "little", signed=True
+                                    )
+                                    _buf_n_rpq += _b_n_rpq
+                                _data_rpq = bytes(_buf_n_rpq)
+                                _elem_pt_n_rpq = "unicode"
+                            _kind_rpq = 20
+                            _off_rpq = np.array(
+                                _inner_offs_n_rpq + _outer_offs_n_rpq,
+                                dtype=np.int64,
+                            ).tobytes()
+                            _code_rpq = bytes(_inner_valid_n_rpq) + bytes(
+                                _elem_valid_n_rpq
+                            )
+                            _aux_rpq = int(_elem_kind_n_rpq) | (_m_n_rpq << 8)
+                            _pt_rpq = f"list[list[{_elem_pt_n_rpq}]]"
+                            _nt_rpq = (
+                                str(_dt)
+                                if isinstance(_dt, pd.ArrowDtype)
+                                else "object"
+                            )
+                        elif _nonnull_rpq and all(
                             isinstance(_v, (list, tuple)) for _v in _nonnull_rpq
                         ):
                             _elem_kind_rpq = None
