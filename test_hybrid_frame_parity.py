@@ -2486,3 +2486,35 @@ def test_to_parquet_rust_writer_septuple_nested_list_columns(tmp_path):
     tr = pq.read_table(ref)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_large_pending_plan_chain_head_tail_limit():
+    # Regression: filter+sort pending plans at DuckDB-transition sizes
+    # used to crash in head()/tail() with AttributeError (_df is None)
+    # because the stepwise flush changed engines mid-method.
+    rng = np.random.default_rng(7)
+    n = 600_000
+    df = pd.DataFrame(
+        {
+            "age": rng.integers(20, 70, n),
+            "salary": rng.normal(75000, 20000, n),
+        }
+    )
+    exp_sorted = df[df["age"] > 30].sort_values("salary", ascending=False)
+    for meth, exp, arg in [
+        ("head", exp_sorted.head(10), 10),
+        ("tail", exp_sorted.tail(5), 5),
+        ("limit", exp_sorted.head(7), 7),
+    ]:
+        got = (
+            HybridFrame.from_pandas(df.copy())
+            .filter("age > 30")
+            .sort_values("salary", ascending=False)
+            .__getattribute__(meth)(arg)
+            .to_pandas(copy=False)
+        )
+        pd.testing.assert_frame_equal(
+            got.reset_index(drop=True),
+            exp.reset_index(drop=True),
+            check_dtype=False,
+        )

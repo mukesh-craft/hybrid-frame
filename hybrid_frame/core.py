@@ -2812,14 +2812,25 @@ class HybridFrame:
                 if _fused is not None:
                     return _fused
                 self._flush_pending_ops()
-            if getattr(self, "_pending_sort", None) is not None:
-                _idx = self._pending_sort_indices()
-                if _idx is not None:
-                    return HybridFrame.from_pandas(
-                        self._df.take(_idx[:n] if n >= 0 else _idx[:n])
-                    )
-                self._flush_pending_sort()
-            return HybridFrame.from_pandas(self._df.head(n))
+            # Flushing may have transitioned to the DuckDB engine
+            # (self._df is None, relation set); only take the pandas
+            # fast path when still pandas-resident, else fall through.
+            if (
+                self._engine is Engine.PANDAS_DATAFRAME
+                and self._df is not None
+            ):
+                if getattr(self, "_pending_sort", None) is not None:
+                    _idx = self._pending_sort_indices()
+                    if _idx is not None:
+                        return HybridFrame.from_pandas(
+                            self._df.take(_idx[:n] if n >= 0 else _idx[:n])
+                        )
+                    self._flush_pending_sort()
+                if (
+                    self._engine is Engine.PANDAS_DATAFRAME
+                    and self._df is not None
+                ):
+                    return HybridFrame.from_pandas(self._df.head(n))
         if self._engine is Engine.DUCKDB_RELATION and self._relation is not None:
             try:
                 limited = self._relation.limit(n)
@@ -2843,7 +2854,12 @@ class HybridFrame:
             if self._df is None:
                 return HybridFrame.from_pandas(pd.DataFrame())
             self._flush_pending_sort()
-            return HybridFrame.from_pandas(self._df.tail(n))
+            if (
+                self._engine is Engine.PANDAS_DATAFRAME
+                and self._df is not None
+            ):
+                return HybridFrame.from_pandas(self._df.tail(n))
+            # Flush transitioned to DuckDB; fall through to relation path.
         if self._engine is Engine.DUCKDB_RELATION and self._relation is not None:
             try:
                 count = self._relation.shape[0]
