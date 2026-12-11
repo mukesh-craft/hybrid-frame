@@ -45,8 +45,3 @@ QA: extract frames and look at them before shipping —
 ```bash
 ffmpeg -ss 26 -i video/hybridframe-demo.mp4 -frames:v 1 frame.jpg
 ```
-
-## Legacy
-
-`composition.html` is the previous HyperFrames (Node) composition this
-pipeline supersedes; it is kept for reference but is no longer rendered.

@@ -1,7 +1,7 @@
 # HybridFrame
 
 <p align="center">
-  <img src="https://img.shields.io/pypi/v/hybrid-frame.svg" alt="PyPI version">
+  <img src="https://img.shields.io/badge/version-0.4.0-informational.svg" alt="Version 0.4.0">
   <img src="https://img.shields.io/pypi/pyversions/hybrid-frame.svg" alt="Python versions">
   <img src="https://img.shields.io/pypi/l/hybrid-frame.svg" alt="License">
 </p>
@@ -24,9 +24,9 @@
 
 A short general overview of what HybridFrame is and how it works:
 
-[![HybridFrame overview video](video/hybridframe-demo.mp4)](video/hybridframe-demo.mp4)
+![HybridFrame overview video](video/hybridframe-demo.mp4)
 
-(See [`video/README.md`](video/README.md) for the storyboard and how to re-render it.)
+*If the player above does not render, [download the MP4](video/hybridframe-demo.mp4). Storyboard and re-render instructions: [`video/README.md`](video/README.md).*
 
 ## Quick Start
 
@@ -116,15 +116,15 @@ The 0.4.0 line turns HybridFrame from a router into an engine:
   pickle URL guards, validated setters, OOM-risk warning on large
   materializations.
 
-### Upgrading from 0.3.3
+### 0.4.0 notes
 
-- Dependency floors raised: `duckdb>=1.3`, `pyarrow>=14` (now required),
+- Dependency floors: `duckdb>=1.3`, `pyarrow>=14` (required),
   `pandas>=2` — see the changelog for details.
 - `to_pandas()` materializes Arrow-backed dtypes by default
   (`arrow_dtype=False` restores classic numpy/object dtypes).
 - `sql()` registers the frame as the literal table name `self`.
-- `resample()` aggregations return a DatetimeIndex (previously a
-  RangeIndex plus an index column).
+- `resample()` aggregations return a DatetimeIndex with freq/tz,
+  like pandas.
 
 ## Performance
 
