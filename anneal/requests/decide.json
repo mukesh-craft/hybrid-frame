@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "compilation": {
-    "source_root": "../..",
-    "crate_root": "src/lib.rs",
-    "crate_name": "_core",
+    "source_root": "../probe",
+    "crate_root": "lib.rs",
+    "crate_name": "probe",
     "source_files": [
-      "src/lib.rs"
+      "lib.rs"
     ]
   },
   "scope": {

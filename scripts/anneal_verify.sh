@@ -31,5 +31,6 @@ cargo anneal verify --manifest-path Cargo.toml --proof-dir anneal/proofs --recei
 echo "crate verify done"
 
 echo "== selected-unit verify (decide) =="
+python3 scripts/extract_decide_probe.py
 cargo anneal verify --request anneal/requests/decide.json --receipt-out anneal/receipt-decide.json 2>&1 | tail -20
 echo "decide verify done"
