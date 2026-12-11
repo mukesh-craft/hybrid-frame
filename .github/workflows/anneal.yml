@@ -34,6 +34,6 @@ jobs:
         with:
           name: anneal-receipts
           path: |
-          anneal/receipt*.json
-          anneal/artifacts-decide/**
+            anneal/receipt*.json
+            anneal/artifacts-decide/**
           if-no-files-found: ignore
