@@ -24,9 +24,8 @@
 
 A short general overview of what HybridFrame is and how it works:
 
-![HybridFrame overview video](video/hybridframe-demo.mp4)
 
-*If the player above does not render, [download the MP4](video/hybridframe-demo.mp4). Storyboard and re-render instructions: [`video/README.md`](video/README.md).*
+https://github.com/user-attachments/assets/97f28f65-6118-4e32-9a86-935ae64ad474
 
 ## Quick Start
 
