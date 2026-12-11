@@ -15849,6 +15849,7 @@ class HybridFrame:
                                 )
                             )
                             _aux_st_rpq = 0
+                            _code_leaf_st_rpq = None
                             _off_st_rpq = b""
                             if pa.types.is_boolean(_ft_st_rpq):
                                 _kind_st_rpq = 0
@@ -15958,6 +15959,81 @@ class HybridFrame:
                                 _off_st_rpq = (
                                     _offs_arr_st_rpq - _base_st_rpq
                                 ).tobytes()
+                                if _kind_st_rpq == 3:
+                                    _leaf_vals_st_rpq = [
+                                        _v_st_rpq if _ok_st_rpq else None
+                                        for _v_st_rpq, _ok_st_rpq in zip(
+                                            _child_st_rpq.to_pylist(),
+                                            _combined_st_rpq,
+                                        )
+                                    ]
+                                    _codes64_st_rpq, _uniques_st_rpq = (
+                                        pd.factorize(
+                                            pd.Series(_leaf_vals_st_rpq),
+                                            use_na_sentinel=True,
+                                        )
+                                    )
+                                    if (
+                                        1 <= len(_uniques_st_rpq) <= 4096
+                                        and len(_uniques_st_rpq)
+                                        < int(_combined_st_rpq.sum())
+                                    ):
+                                        _uniq_s_st_rpq = pd.Series(_uniques_st_rpq)
+                                        _chunked_st_rpq = pa.chunked_array(
+                                            [pa.array(_uniq_s_st_rpq.tolist())]
+                                        )
+                                        if not (
+                                            pa.types.is_string(_chunked_st_rpq.type)
+                                            or pa.types.is_large_string(
+                                                _chunked_st_rpq.type
+                                            )
+                                        ):
+                                            raise ValueError(
+                                                "struct dict uniques gate"
+                                            )
+                                        from pandas.core.arrays.arrow.array import (
+                                            ArrowExtensionArray as _AEA_st_rpq,
+                                        )
+
+                                        _ou_st_rpq, _du_st_rpq = (
+                                            _arrow_string_buffers(
+                                                pd.Series(
+                                                    _AEA_st_rpq(_chunked_st_rpq)
+                                                )
+                                            )[:2]
+                                        )
+                                        _offs64_st_rpq = np.ascontiguousarray(
+                                            _ou_st_rpq, dtype=np.int64
+                                        )
+                                        _baseu_st_rpq = (
+                                            int(_offs64_st_rpq[0])
+                                            if len(_offs64_st_rpq)
+                                            else 0
+                                        )
+                                        _kind_st_rpq = 8
+                                        _data_st_rpq = bytes(
+                                            np.asarray(
+                                                _du_st_rpq, dtype=np.uint8
+                                            )[_baseu_st_rpq:]
+                                        )
+                                        _off_st_rpq = (
+                                            _offs64_st_rpq - _baseu_st_rpq
+                                        ).tobytes()
+                                        _packed_st_rpq = np.where(
+                                            _codes64_st_rpq >= 0,
+                                            _codes64_st_rpq,
+                                            0,
+                                        ).astype(np.int64) | (
+                                            _struct_valid_st_rpq.astype(
+                                                np.int64
+                                            )
+                                            << 32
+                                        )
+                                        _code_leaf_st_rpq = (
+                                            np.ascontiguousarray(
+                                                _packed_st_rpq
+                                            ).tobytes()
+                                        )
                             elif pa.types.is_timestamp(_ft_st_rpq):
                                 _kind_st_rpq = 7
                                 _unit_st_rpq = _ft_st_rpq.unit
@@ -16068,7 +16144,9 @@ class HybridFrame:
                             _valids_rpq.append(_combined_st_rpq)
                             _auxs_rpq.append(int(_aux_st_rpq))
                             _codes_list_rpq.append(
-                                np.ascontiguousarray(
+                                _code_leaf_st_rpq
+                                if _code_leaf_st_rpq is not None
+                                else np.ascontiguousarray(
                                     _struct_valid_st_rpq
                                 ).tobytes()
                             )

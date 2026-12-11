@@ -2188,3 +2188,53 @@ def test_to_parquet_rust_writer_quint_nested_list_columns(tmp_path):
     tr = pq.read_table(ref)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_to_parquet_rust_writer_struct_dict_string_leaves(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    st = pa.struct([("s", pa.string()), ("n", pa.int64())])
+    arr = pa.array(
+        [
+            {"s": "a", "n": 1},
+            {"s": "b", "n": 2},
+            {"s": "a", "n": 3},
+            None,
+            {"s": "a", "n": 4},
+            {"s": None, "n": 5},
+        ],
+        type=st,
+    )
+    df = pd.DataFrame(
+        {"s": pd.array(arr, dtype=pd.ArrowDtype(st)), "v": [1, 2, 3, 4, 5, 6]}
+    )
+    mine = tmp_path / "dict-mine.parquet"
+    ref = tmp_path / "dict-ref.parquet"
+    HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df.to_parquet(ref)
+    tm = pq.read_table(mine)
+    tr = pq.read_table(ref)
+    assert tm.schema.equals(tr.schema)
+    assert tm.to_pylist() == tr.to_pylist()
+    # The string leaf is dictionary-encoded like the reference.
+    enc_mine = pq.read_metadata(mine).row_group(0).column(0).encodings
+    assert "RLE_DICTIONARY" in enc_mine
+
+    # All-unique strings fall back to PLAIN for the leaf.
+    arr2 = pa.array([{"s": f"v{i}", "n": i} for i in range(20)], type=st)
+    df2 = pd.DataFrame(
+        {"s": pd.array(arr2, dtype=pd.ArrowDtype(st)), "v": list(range(20))}
+    )
+    mine2 = tmp_path / "plain-mine.parquet"
+    ref2 = tmp_path / "plain-ref.parquet"
+    HybridFrame.from_pandas(df2.copy(), copy=False).to_parquet(mine2)
+    assert pq.read_metadata(mine2).created_by.startswith("hybrid-frame rust writer")
+    df2.to_parquet(ref2)
+    tm2 = pq.read_table(mine2)
+    tr2 = pq.read_table(ref2)
+    assert tm2.schema.equals(tr2.schema)
+    assert tm2.to_pylist() == tr2.to_pylist()
+    enc2 = pq.read_metadata(mine2).row_group(0).column(0).encodings
+    assert "RLE_DICTIONARY" not in enc2

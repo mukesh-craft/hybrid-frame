@@ -21669,8 +21669,8 @@ fn write_parquet_rust<'py>(
     {
         return Err(bad("non-struct group must be 1"));
     }
-    if (0..nleaf).any(|i| top_kinds[leaf_top[i]] == 13 && (kinds[i] == 12 || kinds[i] == 8)) {
-        return Err(bad("nested/dict struct leaf gate"));
+    if (0..nleaf).any(|i| top_kinds[leaf_top[i]] == 13 && kinds[i] == 12) {
+        return Err(bad("nested struct leaf gate"));
     }
     let n = nrows as usize;
     let grab = |objs: &Vec<Bound<'py, PyAny>>, i: usize| -> PyResult<PyBuffer<u8>> {
@@ -21708,7 +21708,11 @@ fn write_parquet_rust<'py>(
         if valid.len() != n {
             return Err(bad("validity length mismatch"));
         }
-        let mut page = if top_kinds[leaf_top[i]] == 13 {
+        let mut page = if top_kinds[leaf_top[i]] == 13 && kinds[i] == 8 {
+            // Struct validity travels in bit 32 of the packed dict
+            // codes; the dict arm builds the def-level prefix.
+            Vec::new()
+        } else if top_kinds[leaf_top[i]] == 13 {
             let struct_valid = bytes_of(&code_bufs[i]);
             if struct_valid.len() != n {
                 return Err(bad("struct validity length mismatch"));
@@ -22670,6 +22674,27 @@ fn write_parquet_rust<'py>(
                     dp.extend_from_slice(&data[s0 as usize..s1 as usize]);
                 }
                 dict_page = Some((n_uniq as i32, dp));
+                let is_struct_dict = top_kinds[leaf_top[i]] == 13;
+                if is_struct_dict {
+                    let mut def_levels: Vec<u8> = Vec::with_capacity(n);
+                    for row in 0..n {
+                        let raw = i64::from_le_bytes(
+                            codeb[row * 8..row * 8 + 8]
+                                .try_into()
+                                .unwrap(),
+                        );
+                        def_levels.push(
+                            if (raw >> 32) & 1 == 0 {
+                                0
+                            } else if valid[row] != 0 {
+                                2
+                            } else {
+                                1
+                            },
+                        );
+                    }
+                    page = pq_levels(&def_levels, 2);
+                }
                 let bw: u32 = if n_uniq <= 1 {
                     0
                 } else {
@@ -22682,9 +22707,14 @@ fn write_parquet_rust<'py>(
                     let mut codes: Vec<i64> = Vec::new();
                     for row in 0..n {
                         if valid[row] != 0 {
-                            let code = i64::from_le_bytes(
+                            let raw_code = i64::from_le_bytes(
                                 codeb[row * 8..row * 8 + 8].try_into().unwrap(),
                             );
+                            let code = if is_struct_dict {
+                                raw_code & 0xffff_ffff
+                            } else {
+                                raw_code
+                            };
                             if code < 0 || code as usize >= n_uniq {
                                 return Err(bad("dict code out of range"));
                             }
