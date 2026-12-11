@@ -294,3 +294,17 @@ def test_filter_backtick_quoted_identifier():
             .to_pandas(copy=False)
         )
         assert out["a"].tolist() == [6, 7]
+
+
+def test_all_null_parquet_column_head_tail(tmp_path):
+    p = tmp_path / "n.parquet"
+    pd.DataFrame(
+        {"x": pd.Series([None] * 4, dtype=object), "v": [1, 2, 3, 4]}
+    ).to_parquet(p)
+    for make in (
+        lambda: HybridFrame.from_parquet(p).head(2),
+        lambda: HybridFrame.from_parquet(p).tail(2),
+    ):
+        out = make().to_pandas(copy=False)
+        assert out["x"].dtype == object
+        assert out["x"].tolist() == [None, None]

@@ -380,7 +380,7 @@ fn pack_numeric<'py>(
 static POOL: Mutex<Option<Arc<ThreadPool>>> = Mutex::new(None);
 
 fn get_pool() -> Arc<ThreadPool> {
-    let mut guard = POOL.lock().unwrap();
+    let mut guard = POOL.lock().unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
         let pool = ThreadPoolBuilder::new()
             .build()
@@ -392,7 +392,7 @@ fn get_pool() -> Arc<ThreadPool> {
 
 #[pyfunction]
 fn set_thread_count(n: usize) -> bool {
-    let mut guard = POOL.lock().unwrap();
+    let mut guard = POOL.lock().unwrap_or_else(|e| e.into_inner());
     match ThreadPoolBuilder::new().num_threads(n).build() {
         Ok(pool) => {
             *guard = Some(Arc::new(pool));

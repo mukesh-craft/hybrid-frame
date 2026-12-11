@@ -2824,8 +2824,14 @@ class HybridFrame:
             try:
                 limited = self._relation.limit(n)
                 if n <= 1000:
-                    return HybridFrame.from_pandas(limited.df(), copy=False)
-                return HybridFrame.from_pandas(_relation_to_pandas(limited), copy=False)
+                    _res = HybridFrame.from_pandas(limited.df(), copy=False)
+                else:
+                    _res = HybridFrame.from_pandas(
+                        _relation_to_pandas(limited), copy=False
+                    )
+                _res._pq_null_columns = getattr(self, "_pq_null_columns", ())
+                _res._restore_pq_null_columns()
+                return _res
             except duckdb.Error as e:
                 raise HybridFrameError(f"head failed: {e}") from e
         return HybridFrame.from_pandas(pd.DataFrame())
@@ -2847,8 +2853,14 @@ class HybridFrame:
                         f"SELECT * FROM {v} LIMIT {n} OFFSET {offset}"
                     )
                     if n <= 1000:
-                        return HybridFrame.from_pandas(result.df(), copy=False)
-                    return HybridFrame.from_pandas(_relation_to_pandas(result), copy=False)
+                        _res = HybridFrame.from_pandas(result.df(), copy=False)
+                    else:
+                        _res = HybridFrame.from_pandas(
+                            _relation_to_pandas(result), copy=False
+                        )
+                    _res._pq_null_columns = getattr(self, "_pq_null_columns", ())
+                    _res._restore_pq_null_columns()
+                    return _res
             except duckdb.Error as e:
                 raise HybridFrameError(f"tail failed: {e}") from e
         return HybridFrame.from_pandas(pd.DataFrame())
