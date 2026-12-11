@@ -15589,6 +15589,9 @@ class HybridFrame:
                             int(_codec_rpq),
                             _auxs_cpq,
                             _codes_cpq,
+                            _kinds_cpq,
+                            [1] * len(_names_cpq),
+                            list(_names_cpq),
                             _b64_cast_rpq.b64encode(
                                 _tbl_cast_rpq.schema.serialize()
                             ),
@@ -15606,6 +15609,7 @@ class HybridFrame:
                 _auxs_rpq = []
                 _codes_list_rpq = []
                 _meta_cols_rpq = []
+                _struct_spans_rpq = {}
                 for _c in _df.columns:
                     _s = _df[_c]
                     _dt = _s.dtype
@@ -15615,6 +15619,282 @@ class HybridFrame:
                     _aux_rpq = 0
                     _code_rpq = b""
                     _meta_extra_rpq = None
+                    _is_struct_rpq = False
+                    if HAS_PYARROW:
+                        if isinstance(_dt, pd.ArrowDtype) and pa.types.is_struct(
+                            _dt.pyarrow_dtype
+                        ):
+                            _is_struct_rpq = True
+                        elif _dt.kind == "O":
+                            _vals_tmp_rpq = _s.tolist()
+                            _nonnull_tmp_rpq = [
+                                _v
+                                for _v, _ok in zip(_vals_tmp_rpq, _valid_rpq)
+                                if _ok
+                            ]
+                            if _nonnull_tmp_rpq and all(
+                                isinstance(_v, dict) for _v in _nonnull_tmp_rpq
+                            ):
+                                _is_struct_rpq = True
+                    if _is_struct_rpq:
+                        _top_idx_st_rpq = len(_names_rpq)
+                        _tbl_st_rpq = pa.Table.from_pandas(
+                            _df[[_c]], preserve_index=False
+                        )
+                        _arr_st_rpq = _tbl_st_rpq.column(0).combine_chunks()
+                        if not pa.types.is_struct(_arr_st_rpq.type) or len(
+                            _arr_st_rpq.type
+                        ) == 0:
+                            raise ValueError("struct type gate")
+                        _n_st_rpq = len(_df)
+                        _struct_valid_st_rpq = np.ones(
+                            _n_st_rpq, dtype=np.uint8
+                        )
+                        _bm_st_rpq = _arr_st_rpq.buffers()[0]
+                        if _bm_st_rpq is not None:
+                            _bits_st_rpq = np.unpackbits(
+                                np.frombuffer(_bm_st_rpq, dtype=np.uint8),
+                                bitorder="little",
+                            )
+                            _struct_valid_st_rpq = np.ascontiguousarray(
+                                _bits_st_rpq[
+                                    _arr_st_rpq.offset : _arr_st_rpq.offset
+                                    + _n_st_rpq
+                                ]
+                            ).astype(np.uint8, copy=False)
+                        _names_rpq.append(_c)
+                        _leaf_names_st_rpq = []
+                        for _fi_st_rpq, _field_st_rpq in enumerate(
+                            _arr_st_rpq.type
+                        ):
+                            _ft_st_rpq = _field_st_rpq.type
+                            _leaf_names_st_rpq.append(_field_st_rpq.name)
+                            _child_st_rpq = _arr_st_rpq.field(_fi_st_rpq)
+                            if _child_st_rpq.offset != 0:
+                                _child_st_rpq = pa.array(
+                                    _child_st_rpq.to_pylist(), type=_ft_st_rpq
+                                )
+                            _leaf_valid_st_rpq = np.ones(
+                                _n_st_rpq, dtype=np.uint8
+                            )
+                            _cbufs_st_rpq = _child_st_rpq.buffers()
+                            if _cbufs_st_rpq and _cbufs_st_rpq[0] is not None:
+                                _lbits_st_rpq = np.unpackbits(
+                                    np.frombuffer(
+                                        _cbufs_st_rpq[0], dtype=np.uint8
+                                    ),
+                                    bitorder="little",
+                                )
+                                _leaf_valid_st_rpq = np.ascontiguousarray(
+                                    _lbits_st_rpq[:_n_st_rpq]
+                                ).astype(np.uint8, copy=False)
+                            _combined_st_rpq = np.ascontiguousarray(
+                                (_struct_valid_st_rpq & _leaf_valid_st_rpq).astype(
+                                    np.uint8
+                                )
+                            )
+                            _aux_st_rpq = 0
+                            _off_st_rpq = b""
+                            if pa.types.is_boolean(_ft_st_rpq):
+                                _kind_st_rpq = 0
+                                if (
+                                    len(_cbufs_st_rpq) > 1
+                                    and _cbufs_st_rpq[1] is not None
+                                ):
+                                    _data_st_rpq = np.ascontiguousarray(
+                                        np.unpackbits(
+                                            np.frombuffer(
+                                                _cbufs_st_rpq[1], dtype=np.uint8
+                                            ),
+                                            bitorder="little",
+                                        )[:_n_st_rpq]
+                                    ).tobytes()
+                                else:
+                                    _data_st_rpq = b"\x00" * _n_st_rpq
+                            elif (
+                                pa.types.is_int64(_ft_st_rpq)
+                                or pa.types.is_int32(_ft_st_rpq)
+                                or pa.types.is_uint32(_ft_st_rpq)
+                                or pa.types.is_float32(_ft_st_rpq)
+                                or pa.types.is_float64(_ft_st_rpq)
+                            ):
+                                if pa.types.is_int64(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.int64, 1
+                                elif pa.types.is_int32(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.int32, 4
+                                elif pa.types.is_uint32(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.uint32, 5
+                                elif pa.types.is_float32(_ft_st_rpq):
+                                    _npdt_st_rpq, _kind_st_rpq = np.float32, 6
+                                else:
+                                    _npdt_st_rpq, _kind_st_rpq = np.float64, 2
+                                if _cbufs_st_rpq[1] is None:
+                                    _data_st_rpq = b"\x00" * (
+                                        _n_st_rpq * np.dtype(_npdt_st_rpq).itemsize
+                                    )
+                                else:
+                                    _data_st_rpq = np.ascontiguousarray(
+                                        np.frombuffer(
+                                            _cbufs_st_rpq[1], dtype=_npdt_st_rpq
+                                        )[:_n_st_rpq]
+                                    ).tobytes()
+                            elif pa.types.is_string(
+                                _ft_st_rpq
+                            ) or pa.types.is_large_string(_ft_st_rpq):
+                                _kind_st_rpq = 3
+                                _odt_st_rpq = (
+                                    np.int32
+                                    if pa.types.is_string(_ft_st_rpq)
+                                    else np.int64
+                                )
+                                _offs_arr_st_rpq = np.frombuffer(
+                                    _cbufs_st_rpq[1], dtype=_odt_st_rpq
+                                )[: _n_st_rpq + 1].astype(np.int64)
+                                _base_st_rpq = int(_offs_arr_st_rpq[0])
+                                _db_st_rpq = _cbufs_st_rpq[2]
+                                _data_st_rpq = (
+                                    bytes(
+                                        _db_st_rpq[
+                                            _base_st_rpq : int(_offs_arr_st_rpq[-1])
+                                        ]
+                                    )
+                                    if _db_st_rpq is not None
+                                    else b""
+                                )
+                                _off_st_rpq = (
+                                    _offs_arr_st_rpq - _base_st_rpq
+                                ).tobytes()
+                            elif pa.types.is_timestamp(_ft_st_rpq):
+                                _kind_st_rpq = 7
+                                _unit_st_rpq = _ft_st_rpq.unit
+                                if _unit_st_rpq not in ("ns", "us", "ms", "s"):
+                                    raise ValueError("struct ts unit gate")
+                                _vals_st_rpq = np.frombuffer(
+                                    _cbufs_st_rpq[1], dtype=np.int64
+                                )[:_n_st_rpq].astype(np.int64, copy=True)
+                                _vals_st_rpq = np.where(
+                                    _combined_st_rpq == 1, _vals_st_rpq, 0
+                                )
+                                if _unit_st_rpq == "s":
+                                    _vdef_st_rpq = _vals_st_rpq[
+                                        _combined_st_rpq == 1
+                                    ]
+                                    _lim_st_rpq = (2**63 - 1) // 1000
+                                    if len(_vdef_st_rpq) and (
+                                        int(_vdef_st_rpq.min()) < -_lim_st_rpq
+                                        or int(_vdef_st_rpq.max()) > _lim_st_rpq
+                                    ):
+                                        raise ValueError(
+                                            "struct s-unit overflow gate"
+                                        )
+                                    _vals_st_rpq = _vals_st_rpq * 1000
+                                _data_st_rpq = np.ascontiguousarray(
+                                    _vals_st_rpq
+                                ).tobytes()
+                                _aux_st_rpq = {
+                                    "ms": 1,
+                                    "s": 1,
+                                    "us": 2,
+                                    "ns": 3,
+                                }[_unit_st_rpq] | (
+                                    (1 << 8)
+                                    if getattr(_ft_st_rpq, "tz", None) is not None
+                                    else 0
+                                )
+                            elif pa.types.is_date32(_ft_st_rpq):
+                                _kind_st_rpq = 10
+                                if _cbufs_st_rpq[1] is None:
+                                    _data_st_rpq = b"\x00" * (_n_st_rpq * 4)
+                                else:
+                                    _data_st_rpq = np.ascontiguousarray(
+                                        np.frombuffer(
+                                            _cbufs_st_rpq[1], dtype=np.int32
+                                        )[:_n_st_rpq]
+                                    ).tobytes()
+                            elif pa.types.is_date64(_ft_st_rpq):
+                                _kind_st_rpq = 10
+                                _vals_st_rpq = np.frombuffer(
+                                    _cbufs_st_rpq[1], dtype=np.int64
+                                )[:_n_st_rpq].astype(np.int64, copy=True)
+                                _data_st_rpq = np.ascontiguousarray(
+                                    np.where(
+                                        _combined_st_rpq == 1,
+                                        _vals_st_rpq // 86400000,
+                                        0,
+                                    ).astype(np.int32)
+                                ).tobytes()
+                            elif pa.types.is_duration(_ft_st_rpq):
+                                _kind_st_rpq = 11
+                                if _ft_st_rpq.unit not in ("ns", "us", "ms", "s"):
+                                    raise ValueError("struct duration unit gate")
+                                _vals_st_rpq = np.frombuffer(
+                                    _cbufs_st_rpq[1], dtype=np.int64
+                                )[:_n_st_rpq].astype(np.int64, copy=True)
+                                _data_st_rpq = np.ascontiguousarray(
+                                    np.where(
+                                        _combined_st_rpq == 1, _vals_st_rpq, 0
+                                    )
+                                ).tobytes()
+                            elif pa.types.is_decimal128(_ft_st_rpq):
+                                _kind_st_rpq = 9
+                                _prec_st_rpq = int(_ft_st_rpq.precision)
+                                _scale_st_rpq = int(_ft_st_rpq.scale)
+                                if _scale_st_rpq < 0 or _prec_st_rpq > 38:
+                                    raise ValueError("struct decimal gate")
+                                import math as _math_st_rpq
+
+                                _width_st_rpq = max(
+                                    1,
+                                    _math_st_rpq.ceil(
+                                        (_prec_st_rpq * _math_st_rpq.log2(10) + 1)
+                                        / 8
+                                    ),
+                                )
+                                _buf_st_rpq = bytearray()
+                                for _v_st_rpq, _ok_st_rpq in zip(
+                                    _child_st_rpq.to_pylist(), _combined_st_rpq
+                                ):
+                                    if not _ok_st_rpq or _v_st_rpq is None:
+                                        _buf_st_rpq += b"\x00" * _width_st_rpq
+                                    else:
+                                        _buf_st_rpq += int(
+                                            _v_st_rpq.scaleb(_scale_st_rpq)
+                                        ).to_bytes(
+                                            _width_st_rpq, "big", signed=True
+                                        )
+                                _data_st_rpq = bytes(_buf_st_rpq)
+                                _aux_st_rpq = _prec_st_rpq + (
+                                    _scale_st_rpq << 32
+                                )
+                            else:
+                                raise ValueError("struct leaf type gate")
+                            _kinds_rpq.append(int(_kind_st_rpq))
+                            _datas_rpq.append(_data_st_rpq)
+                            _offs_rpq.append(_off_st_rpq)
+                            _valids_rpq.append(_combined_st_rpq)
+                            _auxs_rpq.append(int(_aux_st_rpq))
+                            _codes_list_rpq.append(
+                                np.ascontiguousarray(
+                                    _struct_valid_st_rpq
+                                ).tobytes()
+                            )
+                        _struct_spans_rpq[_top_idx_st_rpq] = list(
+                            _leaf_names_st_rpq
+                        )
+                        if isinstance(_dt, pd.ArrowDtype):
+                            _pt_st_rpq, _nt_st_rpq = "object", str(_dt)
+                        else:
+                            _pt_st_rpq, _nt_st_rpq = "object", "object"
+                        _meta_cols_rpq.append(
+                            {
+                                "name": _c,
+                                "field_name": _c,
+                                "pandas_type": _pt_st_rpq,
+                                "numpy_type": _nt_st_rpq,
+                                "metadata": None,
+                            }
+                        )
+                        continue
                     if _dt.kind == "b" or (
                         HAS_PYARROW
                         and isinstance(_dt, pd.ArrowDtype)
@@ -16559,16 +16839,38 @@ class HybridFrame:
                         for _dt2 in _df.dtypes
                     )
                     or 12 in _kinds_rpq
+                    or _struct_spans_rpq
                     or _is_date_ix_rpq
                     or _df.index.dtype.kind == "m"
                 ):
                     import base64 as _b64_rpq
                     _tbl_rpq = pa.Table.from_pandas(
-                        _df, preserve_index=(_index_opt is not False)
+                        _df,
+                        preserve_index=(
+                            _index_opt is not False
+                            and not isinstance(_df.index, pd.RangeIndex)
+                        ),
                     )
                     _arrow_schema_rpq = _b64_rpq.b64encode(
                         _tbl_rpq.schema.serialize()
                     )
+                _top_kinds_rpq = []
+                _groups_rpq = []
+                _leaf_names_rpq = []
+                _leaf_cursor_rpq = 0
+                for _ti_rpq, _tn_rpq in enumerate(_names_rpq):
+                    if _ti_rpq in _struct_spans_rpq:
+                        _top_kinds_rpq.append(13)
+                        _groups_rpq.append(len(_struct_spans_rpq[_ti_rpq]))
+                        _leaf_names_rpq.extend(_struct_spans_rpq[_ti_rpq])
+                        _leaf_cursor_rpq += len(_struct_spans_rpq[_ti_rpq])
+                    else:
+                        _top_kinds_rpq.append(
+                            int(_kinds_rpq[_leaf_cursor_rpq])
+                        )
+                        _groups_rpq.append(1)
+                        _leaf_names_rpq.append(_tn_rpq)
+                        _leaf_cursor_rpq += 1
                 _core.write_parquet_rust(
                     str(path),
                     _names_rpq,
@@ -16580,6 +16882,9 @@ class HybridFrame:
                     int(_codec_rpq),
                     _auxs_rpq,
                     _codes_list_rpq,
+                    _top_kinds_rpq,
+                    _groups_rpq,
+                    _leaf_names_rpq,
                     _arrow_schema_rpq,
                     _pmeta_rpq,
                 )

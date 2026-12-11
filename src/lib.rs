@@ -21505,6 +21505,102 @@ fn pq_page_header(
 /// empty for other kinds. valids: one byte per row (1 = defined).
 /// pandas_meta: bytes of the "pandas" key-value metadata JSON (may be
 /// empty). Returns total bytes written.
+fn pq_ptype(kind: i64) -> i32 {
+    match kind {
+        0 => 0,
+        1 => 2,
+        2 => 5,
+        4 | 5 => 1,
+        6 => 4,
+        7 => 2,
+        9 => 7,
+        10 => 1,
+        11 => 2,
+        _ => 6,
+    }
+}
+
+fn pq_write_leaf_schema(w: &mut Tw, kind: i64, name: &[u8], aux: i64, dec_width: i32) {
+    w.begin();
+        w.f_i32(1, pq_ptype(kind));
+        if kind == 9 {
+            w.f_i32(2, dec_width); // type_length (FIXED_LEN_BYTE_ARRAY)
+        }
+        w.f_i32(3, 1); // OPTIONAL
+        w.f_str(4, name);
+        if kind == 9 {
+            // converted DECIMAL(5) + logical DECIMAL{scale, precision};
+            // aux = precision | scale<<32.
+            w.f_i32(6, 5);
+            w.f_i32(7, (aux >> 32) as i32); // legacy scale
+            w.f_i32(8, aux as i32); // legacy precision
+            w.field(10, 12);
+            w.begin();
+            w.field(5, 12);
+            w.begin();
+            w.f_i32(1, (aux >> 32) as i32);
+            w.f_i32(2, aux as i32);
+            w.end();
+            w.end();
+        }
+        if kind == 10 {
+            w.f_i32(6, 6); // converted DATE
+            w.field(10, 12);
+            w.begin();
+            w.field(6, 12); // DATE logical (empty struct)
+            w.begin();
+            w.end();
+            w.end();
+        }
+        if kind == 7 {
+            // logicalType TIMESTAMP(isAdjustedToUTC, unit); aux =
+            // unit_member (1=MILLIS 2=MICROS 3=NANOS) | adjusted<<8.
+            // converted_type mirrors parquet-cpp (MILLIS=9, MICROS=10).
+            let unit_member = aux & 0xff;
+            if unit_member == 1 {
+                w.f_i32(6, 9);
+            } else if unit_member == 2 {
+                w.f_i32(6, 10);
+            }
+            w.field(10, 12);
+            w.begin();
+            w.field(8, 12);
+            w.begin();
+            w.field(1, if aux & 0x100 != 0 { 1 } else { 2 });
+            w.field(2, 12);
+            w.begin();
+            w.field(unit_member, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.end();
+        }
+        if kind == 5 {
+            w.f_i32(6, 13); // converted_type UINT_32
+            // logicalType INTEGER(bitWidth=32, isSigned=false)
+            w.field(10, 12);
+            w.begin();
+            w.field(10, 12);
+            w.begin();
+            w.field(1, 3); // BYTE bitWidth
+            w.buf.push(32);
+            w.field(2, 2); // bool isSigned = FALSE
+            w.end();
+            w.end();
+        }
+        if kind == 3 || kind == 8 {
+            w.f_i32(6, 0); // converted_type UTF8
+            w.field(10, 12); // logicalType STRING union
+            w.begin();
+            w.field(1, 12);
+            w.begin();
+            w.end();
+            w.end();
+        }
+    w.end();
+}
+
 #[pyfunction]
 fn write_parquet_rust<'py>(
     py: Python<'py>,
@@ -21518,22 +21614,45 @@ fn write_parquet_rust<'py>(
     codec: i64,
     auxs: Vec<i64>,
     codes_list: Vec<Bound<'py, PyAny>>,
+    top_kinds: Vec<i64>,
+    groups: Vec<i64>,
+    leaf_names: Vec<String>,
     arrow_schema: Vec<u8>,
     pandas_meta: Vec<u8>,
 ) -> PyResult<i64> {
     let bad = |m: &str| PyValueError::new_err(format!("write_parquet_rust: {m}"));
     let ncols = names.len();
-    if auxs.len() != ncols || codes_list.len() != ncols {
-        return Err(bad("auxs/codes length mismatch"));
-    }
-    if ncols == 0
-        || kinds.len() != ncols
-        || datas.len() != ncols
-        || offsets_list.len() != ncols
-        || valids.len() != ncols
+    let nleaf = kinds.len();
+    if top_kinds.len() != ncols
+        || groups.len() != ncols
+        || leaf_names.len() != nleaf
+        || auxs.len() != nleaf
+        || codes_list.len() != nleaf
+        || datas.len() != nleaf
+        || offsets_list.len() != nleaf
+        || valids.len() != nleaf
+        || ncols == 0
         || nrows <= 0
+        || groups.iter().sum::<i64>() != nleaf as i64
+        || groups.iter().any(|&g| g <= 0)
     {
         return Err(bad("bad args"));
+    }
+    let mut leaf_top: Vec<usize> = Vec::with_capacity(nleaf);
+    for (top_i, &g) in groups.iter().enumerate() {
+        for _ in 0..g {
+            leaf_top.push(top_i);
+        }
+    }
+    if top_kinds
+        .iter()
+        .zip(groups.iter())
+        .any(|(&tk, &g)| tk != 13 && g != 1)
+    {
+        return Err(bad("non-struct group must be 1"));
+    }
+    if (0..nleaf).any(|i| top_kinds[leaf_top[i]] == 13 && (kinds[i] == 12 || kinds[i] == 8)) {
+        return Err(bad("nested/dict struct leaf gate"));
     }
     let n = nrows as usize;
     let grab = |objs: &Vec<Bound<'py, PyAny>>, i: usize| -> PyResult<PyBuffer<u8>> {
@@ -21544,11 +21663,11 @@ fn write_parquet_rust<'py>(
         }
         Ok(buf)
     };
-    let mut data_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
-    let mut off_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
-    let mut valid_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
-    let mut code_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(ncols);
-    for i in 0..ncols {
+    let mut data_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(nleaf);
+    let mut off_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(nleaf);
+    let mut valid_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(nleaf);
+    let mut code_bufs: Vec<PyBuffer<u8>> = Vec::with_capacity(nleaf);
+    for i in 0..nleaf {
         data_bufs.push(grab(&datas, i)?);
         off_bufs.push(grab(&offsets_list, i)?);
         valid_bufs.push(grab(&valids, i)?);
@@ -21560,18 +21679,36 @@ fn write_parquet_rust<'py>(
         unsafe { std::slice::from_raw_parts(buf.buf_ptr() as *const u8, buf.shape()[0]) }
     };
     // Validate everything before touching the filesystem.
-    let mut pages: Vec<(Option<(i32, Vec<u8>)>, Vec<u8>)> = Vec::with_capacity(ncols);
-    let mut dec_widths: Vec<i32> = vec![16; ncols];
-    let mut page_nvals: Vec<i64> = vec![nrows; ncols];
+    let mut pages: Vec<(Option<(i32, Vec<u8>)>, Vec<u8>)> = Vec::with_capacity(nleaf);
+    let mut dec_widths: Vec<i32> = vec![16; nleaf];
+    let mut page_nvals: Vec<i64> = vec![nrows; nleaf];
     // Per-column statistics for the footer: (null_count, min_plain, max_plain).
     let mut col_stats: Vec<(i64, Option<Vec<u8>>, Option<Vec<u8>>)> =
-        vec![(0, None, None); ncols];
-    for i in 0..ncols {
+        vec![(0, None, None); nleaf];
+    for i in 0..nleaf {
         let valid = bytes_of(&valid_bufs[i]);
         if valid.len() != n {
             return Err(bad("validity length mismatch"));
         }
-        let mut page = pq_def_levels(valid);
+        let mut page = if top_kinds[leaf_top[i]] == 13 {
+            let struct_valid = bytes_of(&code_bufs[i]);
+            if struct_valid.len() != n {
+                return Err(bad("struct validity length mismatch"));
+            }
+            let mut def_levels: Vec<u8> = Vec::with_capacity(n);
+            for row in 0..n {
+                def_levels.push(if struct_valid[row] == 0 {
+                    0
+                } else if valid[row] != 0 {
+                    2
+                } else {
+                    1
+                });
+            }
+            pq_levels(&def_levels, 2)
+        } else {
+            pq_def_levels(valid)
+        };
         let mut dict_page: Option<(i32, Vec<u8>)> = None;
         match kinds[i] {
             0 => {
@@ -22068,7 +22205,7 @@ fn write_parquet_rust<'py>(
         }
     };
     // (data_off, total_comp+uncomp bytes, file_off, dict_off)
-    let mut chunks: Vec<(i64, i64, i64, i64)> = Vec::with_capacity(ncols);
+    let mut chunks: Vec<(i64, i64, i64, i64)> = Vec::with_capacity(nleaf);
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"PAR1");
     for (col_idx, (dict_page, page)) in pages.iter().enumerate() {
@@ -22097,8 +22234,18 @@ fn write_parquet_rust<'py>(
     // Footer FileMetaData.
     let mut w = Tw::new();
     w.f_i32(1, 1);
-    let schema_elem_count: usize =
-        1 + kinds.iter().map(|k| if *k == 12 { 3 } else { 1 }).sum::<usize>();
+    let schema_elem_count: usize = 1
+        + top_kinds
+              .iter()
+              .zip(groups.iter())
+              .map(|(&tk, &g)| if tk == 13 {
+                  1 + g as usize
+              } else if tk == 12 {
+                  3
+              } else {
+                  1
+              })
+              .sum::<usize>();
     w.f_list(2, 12, schema_elem_count);
     // root schema element
     w.begin();
@@ -22106,11 +22253,31 @@ fn write_parquet_rust<'py>(
     w.f_str(4, b"schema");
     w.f_i32(5, ncols as i32);
     w.end();
-    for i in 0..ncols {
-        w.begin();
-        if kinds[i] == 12 {
+    let mut leaf_cursor: usize = 0;
+    for top_i in 0..ncols {
+        if top_kinds[top_i] == 13 {
+            w.begin();
+            w.f_i32(3, 1); // OPTIONAL group (struct)
+            w.f_str(4, names[top_i].as_bytes());
+            w.f_i32(5, groups[top_i] as i32);
+            w.end();
+            for leaf in 0..nleaf {
+                if leaf_top[leaf] == top_i {
+                    pq_write_leaf_schema(
+                        &mut w,
+                        kinds[leaf],
+                        leaf_names[leaf].as_bytes(),
+                        auxs[leaf],
+                        dec_widths[leaf],
+                    );
+                }
+            }
+            leaf_cursor += groups[top_i] as usize;
+        } else if kinds[leaf_cursor] == 12 {
+            let i = leaf_cursor;
+            w.begin();
             w.f_i32(3, 1); // OPTIONAL (group: no physical type)
-            w.f_str(4, names[i].as_bytes());
+            w.f_str(4, names[top_i].as_bytes());
             w.f_i32(5, 1); // num_children
             w.f_i32(6, 3); // converted LIST
             w.field(10, 12);
@@ -22120,86 +22287,6 @@ fn write_parquet_rust<'py>(
             w.end();
             w.end();
             w.end();
-        } else {
-        w.f_i32(1, ptype(kinds[i]));
-        if kinds[i] == 9 {
-            w.f_i32(2, dec_widths[i]); // type_length (FIXED_LEN_BYTE_ARRAY)
-        }
-        w.f_i32(3, 1); // OPTIONAL
-        w.f_str(4, names[i].as_bytes());
-        if kinds[i] == 9 {
-            // converted DECIMAL(5) + logical DECIMAL{scale, precision};
-            // auxs[i] = precision | scale<<32.
-            w.f_i32(6, 5);
-            w.f_i32(7, (auxs[i] >> 32) as i32); // legacy scale
-            w.f_i32(8, auxs[i] as i32); // legacy precision
-            w.field(10, 12);
-            w.begin();
-            w.field(5, 12);
-            w.begin();
-            w.f_i32(1, (auxs[i] >> 32) as i32);
-            w.f_i32(2, auxs[i] as i32);
-            w.end();
-            w.end();
-        }
-        if kinds[i] == 10 {
-            w.f_i32(6, 6); // converted DATE
-            w.field(10, 12);
-            w.begin();
-            w.field(6, 12); // DATE logical (empty struct)
-            w.begin();
-            w.end();
-            w.end();
-        }
-        if kinds[i] == 7 {
-            // logicalType TIMESTAMP(isAdjustedToUTC, unit); auxs[i] =
-            // unit_member (1=MILLIS 2=MICROS 3=NANOS) | adjusted<<8.
-            // converted_type mirrors parquet-cpp (MILLIS=9, MICROS=10).
-            let unit_member = auxs[i] & 0xff;
-            if unit_member == 1 {
-                w.f_i32(6, 9);
-            } else if unit_member == 2 {
-                w.f_i32(6, 10);
-            }
-            w.field(10, 12);
-            w.begin();
-            w.field(8, 12);
-            w.begin();
-            w.field(1, if auxs[i] & 0x100 != 0 { 1 } else { 2 });
-            w.field(2, 12);
-            w.begin();
-            w.field(unit_member, 12);
-            w.begin();
-            w.end();
-            w.end();
-            w.end();
-            w.end();
-        }
-        if kinds[i] == 5 {
-            w.f_i32(6, 13); // converted_type UINT_32
-            // logicalType INTEGER(bitWidth=32, isSigned=false)
-            w.field(10, 12);
-            w.begin();
-            w.field(10, 12);
-            w.begin();
-            w.field(1, 3); // BYTE bitWidth
-            w.buf.push(32);
-            w.field(2, 2); // bool isSigned = FALSE
-            w.end();
-            w.end();
-        }
-        if kinds[i] == 3 || kinds[i] == 8 {
-            w.f_i32(6, 0); // converted_type UTF8
-            w.field(10, 12); // logicalType STRING union
-            w.begin();
-            w.field(1, 12);
-            w.begin();
-            w.end();
-            w.end();
-        }
-        w.end();
-        }
-        if kinds[i] == 12 {
             // repeated group "list" + required "element" leaf
             let elem_kind = auxs[i] & 0xff;
             let elem_ptype: i32 = match elem_kind {
@@ -22229,14 +22316,24 @@ fn write_parquet_rust<'py>(
                 w.end();
             }
             w.end();
+            leaf_cursor += 1;
+        } else {
+            pq_write_leaf_schema(
+                &mut w,
+                kinds[leaf_cursor],
+                names[top_i].as_bytes(),
+                auxs[leaf_cursor],
+                dec_widths[leaf_cursor],
+            );
+            leaf_cursor += 1;
         }
     }
     w.f_i64(3, nrows);
     w.f_list(4, 12, 1); // row_groups
     w.begin();
-    w.f_list(1, 12, ncols);
+    w.f_list(1, 12, nleaf);
     let total_byte_size: i64 = chunks.iter().map(|c| c.1).sum();
-    for i in 0..ncols {
+    for i in 0..nleaf {
         w.begin(); // ColumnChunk
         w.f_i64(2, chunks[i].2);
         w.field(3, 12); // meta_data
@@ -22266,12 +22363,16 @@ fn write_parquet_rust<'py>(
         }
         if kinds[i] == 12 {
             w.f_list(3, 8, 3);
-            w.e_str(names[i].as_bytes());
+            w.e_str(names[leaf_top[i]].as_bytes());
             w.e_str(b"list");
             w.e_str(b"element");
+        } else if top_kinds[leaf_top[i]] == 13 {
+            w.f_list(3, 8, 2);
+            w.e_str(names[leaf_top[i]].as_bytes());
+            w.e_str(leaf_names[i].as_bytes());
         } else {
             w.f_list(3, 8, 1);
-            w.e_str(names[i].as_bytes());
+            w.e_str(names[leaf_top[i]].as_bytes());
         }
         w.f_i32(4, codec as i32); // 0=UNCOMPRESSED 1=SNAPPY 2=GZIP
         w.f_i64(5, page_nvals[i]);

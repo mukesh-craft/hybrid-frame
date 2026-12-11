@@ -1298,3 +1298,75 @@ def test_to_parquet_rust_writer_timedelta_date_index(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_struct_columns(tmp_path):
+    import datetime
+    import decimal
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    # Object-dict struct columns (inferred struct type).
+    df_obj = pd.DataFrame(
+        {
+            "s": [{"x": 1, "y": "a"}, {"x": 2, "y": None}, None, {"x": None, "y": "b"}],
+            "a": [{"z": 1.5}, {"z": None}, {"z": 2.5}, None],
+            "v": [10, 20, 30, 40],
+        }
+    )
+    mine = tmp_path / "obj-mine.parquet"
+    ref = tmp_path / "obj-ref.parquet"
+    HybridFrame.from_pandas(df_obj.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df_obj.to_parquet(ref)
+    for eng in ("pyarrow", "fastparquet"):
+        if eng == "fastparquet":
+            pytest.importorskip("fastparquet")
+        pd.testing.assert_frame_equal(
+            pd.read_parquet(mine, engine=eng),
+            pd.read_parquet(ref, engine=eng),
+        )
+
+    # ArrowDtype struct with many leaf types: compare via the
+    # pyarrow table reader (pandas' pyarrow-engine conversion of
+    # ArrowDtype struct columns fails even on reference files).
+    st = pa.struct(
+        [
+            ("i", pa.int32()),
+            ("f", pa.float64()),
+            ("f32", pa.float32()),
+            ("b", pa.bool_()),
+            ("u", pa.uint32()),
+            ("d", pa.date32()),
+            ("t", pa.timestamp("us")),
+            ("td", pa.duration("ns")),
+            ("dec", pa.decimal128(10, 2)),
+            ("s", pa.string()),
+        ]
+    )
+    row = {
+        "i": 1,
+        "f": 1.5,
+        "f32": 2.5,
+        "b": True,
+        "u": 7,
+        "d": datetime.date(2024, 1, 2),
+        "t": datetime.datetime(2024, 1, 2, 3, 4, 5),
+        "td": datetime.timedelta(days=1),
+        "dec": decimal.Decimal("12.34"),
+        "s": "hi",
+    }
+    arr = pa.array([row, None, {k: None for k in row}], type=st)
+    df_arrow = pd.DataFrame(
+        {"v": [1, 2, 3], "s": pd.array(arr, dtype=pd.ArrowDtype(st))}
+    )
+    mine2 = tmp_path / "arrow-mine.parquet"
+    ref2 = tmp_path / "arrow-ref.parquet"
+    HybridFrame.from_pandas(df_arrow.copy(), copy=False).to_parquet(mine2)
+    assert pq.read_metadata(mine2).created_by.startswith("hybrid-frame rust writer")
+    df_arrow.to_parquet(ref2)
+    tm = pq.read_table(mine2)
+    tr = pq.read_table(ref2)
+    assert tm.schema.equals(tr.schema)
+    assert tm.to_pylist() == tr.to_pylist()
