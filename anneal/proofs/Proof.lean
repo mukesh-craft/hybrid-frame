@@ -6,7 +6,7 @@ import Anneal.AiPcc.MirPcc
 
 namespace Proof
 
-open Trusted.MirAst Trusted.MirSemantics Anneal.MirWp
+open Trusted.MirAst Trusted.MirSemantics Anneal.MirWp Anneal.AiPcc
 
 -- TODO(CI, Ubuntu): discharge both holes from the generated capture;
 -- neither can be completed from source alone on this macOS host
