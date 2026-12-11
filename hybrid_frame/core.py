@@ -16335,6 +16335,37 @@ class HybridFrame:
                                     else None,
                                 }
                             )
+                        elif isinstance(_ix_rpq.dtype, pd.PeriodDtype):
+                            _freq_ix_rpq = _ix_rpq.freq.freqstr
+                            if _freq_ix_rpq.startswith("QE-"):
+                                _freq_ix_rpq = "Q-" + _freq_ix_rpq[3:]
+                            elif _freq_ix_rpq.startswith("YE-"):
+                                _freq_ix_rpq = "Y-" + _freq_ix_rpq[3:]
+                            elif _freq_ix_rpq == "ME":
+                                _freq_ix_rpq = "M"
+                            elif _freq_ix_rpq.startswith(("QS", "YS")):
+                                raise ValueError("period anchor index gate")
+                            _ix_s = pd.Series(_ix_rpq)
+                            _valid_ix = (~_ix_s.isna()).to_numpy(dtype=np.uint8)
+                            _vals_ix = np.where(
+                                _valid_ix == 1, _ix_rpq.asi8, 0
+                            ).astype(np.int64, copy=False)
+                            _names_rpq.append(_phys_rpq)
+                            _kinds_rpq.append(1)
+                            _datas_rpq.append(_vals_ix.tobytes())
+                            _offs_rpq.append(b"")
+                            _valids_rpq.append(np.ascontiguousarray(_valid_ix))
+                            _auxs_rpq.append(0)
+                            _codes_list_rpq.append(b"")
+                            _meta_cols_rpq.append(
+                                {
+                                    "name": _ix_rpq.name,
+                                    "field_name": _phys_rpq,
+                                    "pandas_type": "object",
+                                    "numpy_type": f"period[{_freq_ix_rpq}]",
+                                    "metadata": None,
+                                }
+                            )
                         elif _ix_rpq.dtype.kind == "O" or _is_arrow_string_dtype(
                             _ix_rpq.dtype
                         ):
@@ -16436,10 +16467,18 @@ class HybridFrame:
                 if (
                     any(
                         isinstance(
-                            _dt2, (pd.ArrowDtype, pd.StringDtype, pd.DatetimeTZDtype)
+                            _dt2,
+                            (
+                                pd.ArrowDtype,
+                                pd.StringDtype,
+                                pd.DatetimeTZDtype,
+                                pd.PeriodDtype,
+                            ),
                         )
                         or _dt2.kind == "m"
-                        or isinstance(_df.index.dtype, pd.DatetimeTZDtype)
+                        or isinstance(
+                        _df.index.dtype, (pd.DatetimeTZDtype, pd.PeriodDtype)
+                    )
                         for _dt2 in _df.dtypes
                     )
                     or 12 in _kinds_rpq
