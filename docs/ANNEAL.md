@@ -1,5 +1,10 @@
 # Anneal — formal verification tester for the Rust kernel
 
+> Status at 0.4.0 (Dec 2026): the CI pipeline runs end to end on
+> Ubuntu (capture + spec preflight pass); the `decide` Lean proof
+> holes remain open — see "Current status" below. Nothing here
+> affects runtime behavior.
+
 [Anneal](https://anneal.rs/) (google/anneal) is Google's formal verifier
 for Rust. It extends Rust's compile-time memory-safety promise to
 `unsafe` code and developer-stated contracts: it captures `rustc` MIR,
@@ -51,7 +56,7 @@ assumptions (what was proven vs. assumed/trusted).
   a real total-correctness contract (`decideProperty` over a Lean
   reference model `decideInt` mirroring the Rust decision table);
   its transcription was machine-checked against the compiled Rust
-  body and the Python mirror over 423,360 input combinations
+  body and the Python mirror over 423,360 input combinations.
   CI status (Ubuntu, runs 48759119169 et seq.): capture of the
   verbatim-extraction probe crate succeeds, Lean toolchain
   admits, and specification preflight passes; verification then

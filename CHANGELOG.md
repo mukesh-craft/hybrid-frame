@@ -2,6 +2,40 @@
 
 ## 0.4.0 (unreleased)
 
+### Added
+- Native Rust Parquet writer (`hybrid_frame._core.write_parquet_rust`):
+  codecs (uncompressed/snappy/gzip/zstd/brotli/LZ4_RAW), dictionary
+  encoding (incl. struct string leaves), column statistics,
+  `ARROW:schema` embedding, Hive `partition_cols`, and `schema=` casts.
+  Gated type coverage: all integer widths (plain/masked/Arrow), floats
+  incl. float16, plain + dictionary strings, binary, timestamps
+  (s/ms/us/ns, tz-aware), date/timedelta/period, decimals, structs
+  (leaf expansion), and lists nested up to five levels. Index
+  preservation for named/datetime/timedelta/period/MultiIndex indexes.
+  Everything outside the gate delegates to pyarrow with identical
+  behavior; gated writes are dual-reader (pyarrow+fastparquet)
+  parity-tested against pyarrow-written references.
+- Rust kernel breadth: hash joins (incl. ordered outer), native chain
+  fusion (filter -> groupby -> top-k), rolling/ewm/expanding/resample,
+  corr/cov/moments, melt/pivot/stack, native CSV/JSON/HTML/Excel/HDF/
+  Stata(117)/ORC/SQL writers, and a pandas-shaped plot family.
+- Public API audit: all 209 pandas DataFrame public names are present
+  on HybridFrame (delegated subsets documented in OWN_ENGINE.md).
+- `filter(strict=True)` whitelist mode; SQL-filter depth guards.
+- Anneal formal-verification CI (`.github/workflows/anneal.yml`) for
+  the engine-selector `decide` function (see docs/ANNEAL.md).
+
+### Fixed
+- Merge: masked-int key matching across float/int views, coalesced key
+  dtype promotion (int32+int64 -> int64), sorted outer order with NA
+  keys last.
+- Resample aggregations return a DatetimeIndex (with freq and tz)
+  instead of a RangeIndex plus index column; `resample(level=...)`
+  supported for MultiIndex datetime levels.
+- Rust memory safety: zero-initialized allocation in kernels, pool
+  lock poison recovery, float-format hardening; clippy `-D warnings`
+  clean.
+
 ### Performance
 - DuckDB->pandas materialization now uses Arrow-backed dtypes by default
   (``to_pandas(arrow_dtype=False)`` for classic numpy/object dtypes):
@@ -38,3 +72,8 @@
 ### Internal
 - Monolith split into ``hybrid_frame/_common.py``, ``_selector.py``, and
   ``core.py`` (public import path unchanged).
+
+## 0.3.3
+
+- Previous release line. 0.4.0 builds on it with the Rust kernel
+  expansion above; see git history for the 0.3.x series.

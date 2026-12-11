@@ -1,5 +1,24 @@
 # Own Engine Possibilities — beyond routing between Pandas and DuckDB
 
+## Current state (0.4.0 development, Dec 2026)
+
+Status snapshot at `branch `checkpoint/rust-kernel-0.4.0`` — see the historical log below for how
+each piece landed. The package version is 0.4.0 (unreleased); 0.3.3 was
+the previous release line. 608 regression tests pass.
+
+| Area | Where it runs today |
+|---|---|
+| Bulk columnar ops (clip/fillna/abs/round/diff, cum-scans, shift, rank, rolling, ewm, resample, groupby, argsort) | Rust kernels (`hybrid_frame._core`), pandas-resident frames |
+| Chained filter -> groupby -> top-k | Fused Rust `native_chain_groupby` (pending-plan layer) |
+| Joins (inner/left/right/full, multi-key, decimal, asof) | Rust hash joins; ordered outer sorted by kernel |
+| Parquet write | Rust writer: codecs (none/snappy/gzip/zstd/brotli/LZ4), dictionary encoding, statistics, structs, binary, float16, nested lists to 5 levels, Hive partitions, `schema=` casts, index preservation. Outside the gate: pyarrow (identical behavior) |
+| Other writers (CSV/JSON/HTML/Excel/HDF/Stata-117/ORC/SQL/pickle-of-frame) | Rust kernels (pickle payload is stdlib pickle of the underlying frame) |
+| Plots | Rust statistical kernels feeding matplotlib artists (pie/kde `by=` broken upstream in pandas) |
+| xarray export | Direct builder; grids over 8M cells delegate |
+| Large/lazy analytics | DuckDB relational engine; spill thresholds tuned by measurement |
+| Stata KMP, `to_gbq`, fastparquet-engine writes, remote pickle URLs | Delegated/blocked upstream (documented below) |
+| Formal verification | Anneal CI on the selector `decide` unit (capture + preflight pass; Lean proof in progress — see `docs/ANNEAL.md`) |
+
 ## Why routing has a ceiling
 
 The selector picks the better of two engines per operation, but every

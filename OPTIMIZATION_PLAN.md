@@ -1,5 +1,10 @@
 # HybridFrame — Verified Optimization & Security Plan
 
+> **Status (0.4.0):** historical planning document. Routing has since
+> moved to the selector + Rust kernels described in `README.md` and the
+> current-state matrix at the top of `OWN_ENGINE.md`; measurements quoted
+> below predate the native Parquet writer and resample/merge parity fixes.
+
 Status: AUDITED against code at v0.3.3 (commit d0a1cbc) + local benchmarks
 (duckdb 1.4.5, pandas 2.3.3, pyarrow 21.0.0, Python 3.9.6, Apple Silicon).
 Baseline tests: 285 pytest + 55 legacy + 7 hypothesis — all passing.
