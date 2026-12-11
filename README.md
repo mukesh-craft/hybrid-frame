@@ -1,11 +1,11 @@
 # HybridFrame
 
 <p align="center">
-  <a href="https://github.com/mukesh-craft/hybrid-frame/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mukesh-craft/hybrid-frame/ci.yml?branch=main" alt="Build status"></a>
-  <a href="https://pypi.org/project/hybrid-frame/"><img src="https://img.shields.io/pypi/v/hybrid-frame.svg" alt="PyPI version"></a>
+  <a href="https://github.com/mukesh-craft/hybrid-frame/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mukesh-craft/hybrid-frame/ci.yml?branch=checkpoint%2Fhybrid-frame-0.4.0-dev" alt="Build status"></a>
+  <a href="https://pypi.org/project/hybrid-frame/"><img src="https://img.shields.io/badge/version-0.4.0-informational.svg" alt="Version 0.4.0 (development)"></a>
   <img src="https://img.shields.io/pypi/pyversions/hybrid-frame.svg" alt="Python versions">
   <img src="https://img.shields.io/pypi/l/hybrid-frame.svg" alt="License">
-  <a href="https://colab.research.google/github/mukesh-craft/hybrid-frame/blob/checkpoint/hybrid-frame-0.4.0-dev/examples/quickstart.ipynb"><img src="https://colab.research.google/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google/github/mukesh-craft/hybrid-frame/blob/checkpoint/hybrid-frame-0.4.0-dev/examples/quickstart.ipynb"><img src="https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white" alt="Open in Colab"></a>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   no configuration — pick the operation, HybridFrame picks the engine.
 </p>
 
-> **Try it now:** [![Open in Colab](https://colab.research.google/assets/colab-badge.svg)](https://colab.research.google/github/mukesh-craft/hybrid-frame/blob/checkpoint/hybrid-frame-0.4.0-dev/examples/quickstart.ipynb) — a runnable [quickstart notebook](examples/quickstart.ipynb) (the badge resolves once this branch is merged).
+> **Try it now:** [![Open in Colab](https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google/github/mukesh-craft/hybrid-frame/blob/checkpoint/hybrid-frame-0.4.0-dev/examples/quickstart.ipynb) — or browse the [quickstart notebook](examples/quickstart.ipynb) right here on GitHub.
 
 ## Table of Contents
 

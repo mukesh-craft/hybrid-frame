@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, checkpoint/hybrid-frame-0.4.0-dev]
   pull_request:
     branches: [main]
 
