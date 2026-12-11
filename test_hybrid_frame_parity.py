@@ -2238,3 +2238,107 @@ def test_to_parquet_rust_writer_struct_dict_string_leaves(tmp_path):
     assert tm2.to_pylist() == tr2.to_pylist()
     enc2 = pq.read_metadata(mine2).row_group(0).column(0).encodings
     assert "RLE_DICTIONARY" not in enc2
+
+
+def test_to_parquet_rust_writer_sextuple_nested_list_columns(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    l6a = [1, 2]
+    l5a = [l6a, [3]]
+    l4a = [l5a, [[4]]]
+    l3a = [l4a, [[[5]]]]
+    l2a = [l3a]
+    ints_row = [l2a]
+    s6 = ["a"]
+    s5 = [s6, []]
+    s4 = [s5, [[None, "b"]]]
+    s3 = [s4]
+    s2 = [s3]
+    strs_row = [s2]
+    f_row1 = [[[[[[1, 2.5]]]]]]
+    f_row2 = [[[[[[3]]]]]]
+    b6 = [True, None]
+    b6b = [False]
+    b5 = [b6, b6b]
+    b4 = [b5]
+    b3 = [b4]
+    b2 = [b3]
+    bools_row = [b2]
+
+    cases = [
+        (
+            "ints",
+            pd.DataFrame(
+                {
+                    "x": pd.Series(
+                        [ints_row, [], None, [[[[[[]]]]]], [[[[[[None]]]]]]],
+                        dtype=object,
+                    ),
+                    "v": [1, 2, 3, 4, 5],
+                }
+            ),
+        ),
+        (
+            "strs",
+            pd.DataFrame({"x": pd.Series([strs_row], dtype=object), "v": [1]}),
+        ),
+        (
+            "floats",
+            pd.DataFrame(
+                {"x": pd.Series([f_row1, f_row2], dtype=object), "v": [1, 2]}
+            ),
+        ),
+        (
+            "bools",
+            pd.DataFrame({"x": pd.Series([bools_row], dtype=object), "v": [1]}),
+        ),
+        (
+            "all_empty_single",
+            pd.DataFrame(
+                {"x": pd.Series([[], []], dtype=object), "v": [1, 2]}
+            ),
+        ),
+    ]
+    for label, df in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
+
+    lt = pa.list_(pa.list_(pa.list_(pa.list_(pa.list_(pa.list_(pa.string()))))))
+    b6c = ["a"]
+    b5c = [b6c, None]
+    b4c = [b5c]
+    b3c = [b4c]
+    b2c = [b3c]
+    a_row1 = [b2c]
+    c6 = ["b", "c"]
+    c5 = [c6]
+    c4 = [c5]
+    c3 = [c4]
+    c2 = [c3]
+    a_row2 = [c2]
+    arr = pa.array([a_row1, a_row2], type=lt)
+    df_arrow = pd.DataFrame(
+        {"x": pd.array(arr, dtype=pd.ArrowDtype(lt)), "v": [1, 2]}
+    )
+    mine = tmp_path / "arrow-mine.parquet"
+    ref = tmp_path / "arrow-ref.parquet"
+    HybridFrame.from_pandas(df_arrow.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df_arrow.to_parquet(ref)
+    tm = pq.read_table(mine)
+    tr = pq.read_table(ref)
+    assert tm.schema.equals(tr.schema)
+    assert tm.to_pylist() == tr.to_pylist()
