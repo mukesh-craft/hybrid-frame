@@ -16675,11 +16675,17 @@ class HybridFrame:
                             _vals_list_rpq = _sample_rpq
                         else:
                             _vals_list_rpq = _s.tolist()
-                            _nonnull_rpq = [
-                                _v
-                                for _v, _ok in zip(_vals_list_rpq, _valid_rpq)
-                                if _ok
-                            ]
+                            # Detection genexps below only need a sample;
+                            # cap at 64 valid rows (flattening still uses
+                            # the full _vals_list_rpq; a misdetection on
+                            # mixed-depth columns raises in the flattener
+                            # and delegates to pyarrow with identical output).
+                            _nonnull_rpq = []
+                            for _v, _ok in zip(_vals_list_rpq, _valid_rpq):
+                                if _ok:
+                                    _nonnull_rpq.append(_v)
+                                    if len(_nonnull_rpq) >= 64:
+                                        break
                         _is_nested_rpq = (
                             bool(_nonnull_rpq)
                             and all(
