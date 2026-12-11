@@ -15408,9 +15408,7 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq, _nt_rpq = "object", f"timedelta64[{_unit_rpq}]"
-                    elif _dt.kind == "O" and not isinstance(
-                        _dt, pd.StringDtype
-                    ):
+                    elif _dt.kind == "O":
                         from datetime import date as _date_cls_rpq
                         from datetime import datetime as _datetime_cls_rpq
                         from decimal import Decimal as _Decimal_rpq
@@ -15545,7 +15543,16 @@ class HybridFrame:
                                 _pt_rpq, _nt_rpq = "unicode", "object"
                     else:
                         raise ValueError(f"dtype {_dt} outside rust parquet gate")
-                    if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype) and _kind_rpq in (3, 8):
+                    if isinstance(_dt, pd.StringDtype):
+                        if _dt.storage == "pyarrow":
+                            _pt_rpq, _nt_rpq = "object", "string"
+                        else:
+                            _pt_rpq, _nt_rpq = "unicode", "string"
+                    elif (
+                        HAS_PYARROW
+                        and isinstance(_dt, pd.ArrowDtype)
+                        and _kind_rpq in (3, 8)
+                    ):
                         _pt_rpq, _nt_rpq = "object", "string"
                     _names_rpq.append(_c)
                     _kinds_rpq.append(_kind_rpq)
@@ -15927,7 +15934,7 @@ class HybridFrame:
                 ).encode("utf-8")
                 _arrow_schema_rpq = b""
                 if any(
-                    isinstance(_dt2, pd.ArrowDtype) or _dt2.kind == "m"
+                    isinstance(_dt2, (pd.ArrowDtype, pd.StringDtype)) or _dt2.kind == "m"
                     for _dt2 in _df.dtypes
                 ):
                     import base64 as _b64_rpq

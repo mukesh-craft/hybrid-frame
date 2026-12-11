@@ -836,3 +836,33 @@ def test_to_parquet_rust_writer_lz4(tmp_path):
             pd.read_parquet(mine, engine=eng),
             pd.read_parquet(ref, engine=eng),
         )
+
+
+def test_to_parquet_rust_writer_string_dtype(tmp_path):
+    import pyarrow.parquet as pq
+
+    for storage in ("python", "pyarrow"):
+        df = pd.DataFrame(
+            {
+                "x": pd.Series(
+                    ["aa", "bb", "aa", None], dtype=f"string[{storage}]"
+                ),
+                "v": [1, 2, 3, 4],
+            }
+        )
+        mine = tmp_path / f"mine-{storage}.parquet"
+        ref = tmp_path / f"ref-{storage}.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, index=False
+        )
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), storage
+        df.to_parquet(ref, index=False)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
