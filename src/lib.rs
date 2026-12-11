@@ -21817,6 +21817,153 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
+            22 => {
+                // LIST<LIST<LIST<element>>>: datas = flattened
+                // present innermost PLAIN elements; offsets_list =
+                // [L3_offsets (c+1), L2_offsets (b+1), L1_offsets
+                // (n+1)]; codes = L2 validity (b) + L3 validity (c)
+                // + per-element validity. auxs: elem_kind | b<<8 |
+                // c<<32. Def: 0 null L1, 1 empty L1, 2 null L2,
+                // 3 empty L2, 4 null L3, 5 empty L3, 6 null scalar,
+                // 7 present scalar. Rep: 0 new row, 1 new L2,
+                // 2 new L3, 3 subsequent scalar.
+                let elem_kind = auxs[i] & 0xff;
+                let elem_width: usize = match elem_kind {
+                    0 => 1,
+                    1 | 2 => 8,
+                    4 | 6 => 4,
+                    3 => 0,
+                    _ => return Err(bad("triple list element kind")),
+                };
+                let b_slots = ((auxs[i] >> 8) & 0xff_ffff) as usize;
+                let c_slots = (auxs[i] >> 32) as usize;
+                let data = bytes_of(&data_bufs[i]);
+                let offb = bytes_of(&off_bufs[i]);
+                if offb.len() != (c_slots + 1 + b_slots + 1 + n + 1) * 8 {
+                    return Err(bad("triple list offsets length mismatch"));
+                }
+                let mut offs_all: Vec<i64> = Vec::with_capacity(c_slots + b_slots + n + 3);
+                for ch in offb.as_chunks::<8>().0 {
+                    offs_all.push(i64::from_le_bytes(*ch));
+                }
+                let l3_offs = &offs_all[..c_slots + 1];
+                let l2_offs = &offs_all[c_slots + 1..c_slots + 2 + b_slots];
+                let l1_offs = &offs_all[c_slots + 2 + b_slots..];
+                if *l3_offs.first().unwrap_or(&-1) != 0
+                    || *l2_offs.first().unwrap_or(&-1) != 0
+                    || *l1_offs.first().unwrap_or(&-1) != 0
+                    || l3_offs.windows(2).any(|w| w[1] < w[0])
+                    || l2_offs.windows(2).any(|w| w[1] < w[0])
+                    || l1_offs.windows(2).any(|w| w[1] < w[0])
+                    || *l2_offs.last().unwrap_or(&-1) != c_slots as i64
+                    || *l1_offs.last().unwrap_or(&-1) != b_slots as i64
+                {
+                    return Err(bad("triple list offsets out of range"));
+                }
+                let total_elems = *l3_offs.last().unwrap_or(&0) as usize;
+                let codeb = bytes_of(&code_bufs[i]);
+                if codeb.len() != b_slots + c_slots + total_elems {
+                    return Err(bad("triple list codes length mismatch"));
+                }
+                let (l2_valid, rest_codes) = codeb.split_at(b_slots);
+                let (l3_valid, elem_valid) = rest_codes.split_at(c_slots);
+                let present_count: usize =
+                    elem_valid.iter().filter(|&&b| b != 0).count();
+                let expected_len = if elem_kind == 0 {
+                    present_count.div_ceil(8)
+                } else {
+                    present_count * elem_width
+                };
+                if elem_kind != 3 && data.len() != expected_len {
+                    return Err(bad("triple list data length mismatch"));
+                }
+                if elem_kind == 3 {
+                    let mut pos = 0usize;
+                    let mut seen = 0usize;
+                    while pos < data.len() {
+                        if pos + 4 > data.len() {
+                            return Err(bad("triple list string truncated"));
+                        }
+                        let ln = i32::from_le_bytes(
+                            data[pos..pos + 4].try_into().unwrap(),
+                        );
+                        if ln < 0 || pos + 4 + ln as usize > data.len() {
+                            return Err(bad("triple list string length range"));
+                        }
+                        pos += 4 + ln as usize;
+                        seen += 1;
+                    }
+                    if seen != present_count {
+                        return Err(bad("triple list string count mismatch"));
+                    }
+                }
+                let mut def_levels: Vec<u8> = Vec::new();
+                let mut rep_levels: Vec<u8> = Vec::new();
+                for row in 0..n {
+                    if valid[row] == 0 {
+                        def_levels.push(0);
+                        rep_levels.push(0);
+                    } else if l1_offs[row + 1] == l1_offs[row] {
+                        def_levels.push(1);
+                        rep_levels.push(0);
+                    } else {
+                        let mut first_l2 = true;
+                        for j2 in l1_offs[row] as usize..l1_offs[row + 1] as usize {
+                            if l2_valid[j2] == 0 {
+                                def_levels.push(2);
+                                rep_levels.push(if first_l2 { 0 } else { 1 });
+                            } else if l2_offs[j2 + 1] == l2_offs[j2] {
+                                def_levels.push(3);
+                                rep_levels.push(if first_l2 { 0 } else { 1 });
+                            } else {
+                                let mut first_l3 = true;
+                                for j3 in
+                                    l2_offs[j2] as usize..l2_offs[j2 + 1] as usize
+                                {
+                                    let rep_first: u8 = if first_l2 && first_l3 {
+                                        0
+                                    } else if first_l3 {
+                                        1
+                                    } else {
+                                        2
+                                    };
+                                    if l3_valid[j3] == 0 {
+                                        def_levels.push(4);
+                                        rep_levels.push(rep_first);
+                                    } else if l3_offs[j3 + 1] == l3_offs[j3] {
+                                        def_levels.push(5);
+                                        rep_levels.push(rep_first);
+                                    } else {
+                                        let mut first_elem = true;
+                                        for k3 in l3_offs[j3] as usize
+                                            ..l3_offs[j3 + 1] as usize
+                                        {
+                                            def_levels.push(
+                                                if elem_valid[k3] == 0 { 6 } else { 7 },
+                                            );
+                                            rep_levels.push(
+                                                if first_elem {
+                                                    rep_first
+                                                } else {
+                                                    3
+                                                },
+                                            );
+                                            first_elem = false;
+                                        }
+                                    }
+                                    first_l3 = false;
+                                }
+                            }
+                            first_l2 = false;
+                        }
+                    }
+                }
+                page_nvals[i] = def_levels.len() as i64;
+                let mut triple_page = pq_levels(&rep_levels, 2);
+                triple_page.extend_from_slice(&pq_levels(&def_levels, 3));
+                triple_page.extend_from_slice(data);
+                page = triple_page;
+            }
             20 => {
                 // LIST<LIST<element>>: datas = flattened present
                 // innermost PLAIN elements; offsets_list =
@@ -22468,6 +22615,8 @@ fn write_parquet_rust<'py>(
                   3
               } else if tk == 20 {
                   5
+              } else if tk == 22 {
+                  7
               } else {
                   1
               })
@@ -22603,6 +22752,83 @@ fn write_parquet_rust<'py>(
             }
             w.end();
             leaf_cursor += 1;
+        } else if kinds[leaf_cursor] == 22 {
+            let i22 = leaf_cursor;
+            let elem_kind22 = auxs[i22] & 0xff;
+            let elem_ptype22: i32 = match elem_kind22 {
+                0 => 0,
+                1 => 2,
+                2 => 5,
+                4 => 1,
+                6 => 4,
+                _ => 6,
+            };
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, names[top_i].as_bytes());
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(1, elem_ptype22);
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            if elem_kind22 == 3 {
+                w.f_i32(6, 0);
+                w.field(10, 12);
+                w.begin();
+                w.field(1, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
+            w.end();
+            leaf_cursor += 1;
         } else {
             pq_write_leaf_schema(
                 &mut w,
@@ -22624,7 +22850,7 @@ fn write_parquet_rust<'py>(
         w.f_i64(2, chunks[i].2);
         w.field(3, 12); // meta_data
         w.begin();
-        if kinds[i] == 12 || kinds[i] == 20 {
+        if kinds[i] == 12 || kinds[i] == 20 || kinds[i] == 22 {
             let elem_ptype: i32 = match auxs[i] & 0xff {
                 0 => 0,
                 1 => 2,
@@ -22655,6 +22881,15 @@ fn write_parquet_rust<'py>(
         } else if kinds[i] == 20 {
             w.f_list(3, 8, 5);
             w.e_str(names[leaf_top[i]].as_bytes());
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+        } else if kinds[i] == 22 {
+            w.f_list(3, 8, 7);
+            w.e_str(names[leaf_top[i]].as_bytes());
+            w.e_str(b"list");
+            w.e_str(b"element");
             w.e_str(b"list");
             w.e_str(b"element");
             w.e_str(b"list");
