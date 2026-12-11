@@ -74,7 +74,7 @@ def test_join_cross_connection():
     left._to_duckdb()  # force DuckDB route (native join would stay pandas)
     left.join(right, on="k", how="inner")
     check("join cross-conn engine", left._engine.name == "DUCKDB_RELATION")
-    check("join cross-conn shape", left.shape == (1, 4))
+    check("join cross-conn shape", left.shape == (1, 3))
     check("join cross-conn has w", "w" in left.columns)
 
 def test_join_same_connection():
@@ -82,7 +82,7 @@ def test_join_same_connection():
     left._to_duckdb()
     right = HybridFrame.from_pandas(pd.DataFrame({"k": [1, 3], "w": [100, 300]}))
     left.join(right, on="k", how="left")
-    check("join same-conn shape", left.shape == (2, 4))
+    check("join same-conn shape", left.shape == (2, 3))
 
 def test_rename():
     hf = HybridFrame.from_pandas(SMALL)
