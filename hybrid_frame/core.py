@@ -15334,6 +15334,24 @@ class HybridFrame:
                             if isinstance(_dt, pd.Float32Dtype)
                             else "float32"
                         )
+                    elif isinstance(_dt, pd.PeriodDtype):
+                        _vals_rpq = np.ascontiguousarray(
+                            np.where(_valid_rpq == 1, _s.array.asi8, 0).astype(
+                                np.int64, copy=False)
+                        )
+                        _kind_rpq = 1
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _freq_rpq = _s.array.freq.freqstr
+                        if _freq_rpq.startswith("QE-"):
+                            _freq_rpq = "Q-" + _freq_rpq[3:]
+                        elif _freq_rpq.startswith("YE-"):
+                            _freq_rpq = "Y-" + _freq_rpq[3:]
+                        elif _freq_rpq == "ME":
+                            _freq_rpq = "M"
+                        elif _freq_rpq.startswith(("QS", "YS")):
+                            raise ValueError("period anchor freq gate")
+                        _pt_rpq, _nt_rpq = "object", f"period[{_freq_rpq}]"
                     elif (
                         isinstance(_dt, pd.DatetimeTZDtype)
                         or (

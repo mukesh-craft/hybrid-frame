@@ -893,3 +893,29 @@ def test_to_parquet_rust_writer_s_unit_timestamp(tmp_path):
             pd.read_parquet(mine, engine=eng),
             pd.read_parquet(ref, engine=eng),
         )
+
+
+def test_to_parquet_rust_writer_period(tmp_path):
+    import pyarrow.parquet as pq
+
+    cases = [
+        ("D", pd.period_range("2024-01-01", periods=3, freq="D")),
+        ("M", pd.period_range("2024-01", periods=3, freq="M")),
+        ("Q", pd.period_range("2024Q1", periods=2, freq="Q")),
+    ]
+    for label, idx in cases:
+        df = pd.DataFrame({"x": idx, "v": [1, 2, 3][: len(idx)]})
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine, index=False)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, index=False)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
