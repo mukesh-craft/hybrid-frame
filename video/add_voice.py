@@ -24,14 +24,14 @@ VIDEO = HERE / "hybridframe-demo.mp4"
 
 # (scene_start_s, scene_dur_s, line, speaking_rate)
 LINES = [
-    (0, 7, "Your dataframe is waiting on a single thread. That ends today.", 160),
-    (7, 6, "Pandas lives in memory. DuckDB lives at scale. Moving between them costs a copy — every time.", 172),
-    (13, 7, "One familiar API. A selector underneath routes every operation to the fastest engine for the job.", 172),
-    (20, 8, "The API feels like pandas. Filter, sort, group by, export — every call routed to the fastest engine underneath.", 170),
-    (28, 6, "And files? Parquet written by the kernel — every codec, every type, both readers verified.", 172),
-    (34, 4, "Fast is easy. Parity is the work.", 125),
-    (38, 8, "At one million rows: Rust wins bulk work, DuckDB wins scale, pandas keeps the tiny stuff instant.", 172),
-    (46, 6, "Start with one line. pip install hybrid-frame.", 165),
+    (0, 7, "Your dataframe is stuck waiting on one thread. Let's fix that!", 182),
+    (7, 6, "Pandas lives in memory. DuckDB lives at scale. Switching costs copies.", 182),
+    (13, 7, "One familiar API. A selector routes every operation to the fastest engine.", 182),
+    (20, 8, "It feels like pandas: filter, sort, group by, export — routed underneath to the fastest engine.", 182),
+    (28, 6, "Parquet, written by the kernel itself — every type, both readers verified.", 182),
+    (34, 4, "Fast is easy. Parity is the work.", 164),
+    (38, 8, "One million rows, measured live: Rust wins bulk work, DuckDB wins scale, pandas keeps it instant.", 182),
+    (46, 6, "Start in one line — pip install hybrid-frame.", 182),
 ]
 TOTAL = max(start + slot for start, slot, _, _ in LINES)
 def run(cmd, **kw):
@@ -70,7 +70,7 @@ def gen_line(engine, voice, text, rate_wpm, out_wav, tmp):
     if engine == "edge":
         pct = int(round((rate_wpm - 175) / 175 * 100))
         mp3 = str(tmp / (out_wav.stem + ".mp3"))
-        run(["edge-tts", "--voice", voice, f"--rate={pct:+d}%", "--text", text,
+        run(["edge-tts", "--voice", voice, f"--rate={pct:+d}%", "--pitch=+2Hz", "--text", text,
              "--write-media", mp3])
         src = mp3
     else:
@@ -124,7 +124,7 @@ def main():
         gen_line(engine, voice, line, rate, wav, tmp)
         raw = dur_of(wav)
         target = slot - 0.6  # breathing room at the end of each scene
-        tempo = max(0.8, min(1.45, raw / target))
+        tempo = max(0.95, min(1.15, raw / target))
         fitted = raw / tempo
         trim = min(fitted, target)
         fade_out_st = max(0.0, trim - 0.35)
