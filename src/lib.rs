@@ -21315,6 +21315,35 @@ impl Tw {
     }
 }
 
+fn pq_levels(values: &[u8], bit_width: u32) -> Vec<u8> {
+    let n = values.len();
+    let groups = n.div_ceil(8);
+    let mut payload: Vec<u8> = Vec::new();
+    let mut v = ((groups as u64) << 1) | 1;
+    loop {
+        let b = (v & 0x7f) as u8;
+        v >>= 7;
+        if v == 0 {
+            payload.push(b);
+            break;
+        }
+        payload.push(b | 0x80);
+    }
+    for chunk in values.chunks(8) {
+        let mut acc: u128 = 0;
+        for (k2, &val) in chunk.iter().enumerate() {
+            acc |= (val as u128) << ((k2 as u32) * bit_width);
+        }
+        for bi in 0..bit_width as usize {
+            payload.push((acc >> (bi * 8)) as u8);
+        }
+    }
+    let mut out: Vec<u8> = Vec::with_capacity(4 + payload.len());
+    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    out.extend_from_slice(&payload);
+    out
+}
+
 fn pq_def_levels(valid: &[u8]) -> Vec<u8> {
     // DataPageV1 definition levels: 4-byte LE length + RLE/bit-packed
     // hybrid payload (matched against parquet-cpp byte layout).
@@ -21631,6 +21660,73 @@ fn write_parquet_rust<'py>(
                         page.extend_from_slice(&data[row * width..row * width + width]);
                     }
                 }
+            }
+            12 => {
+                // LIST<element>: datas = flattened PLAIN elements,
+                // offsets_list = int64 element-count offsets (n+1),
+                // valids = per-row list validity. auxs & 0xff = element
+                // kind (0 bool, 1 i64, 2 f64, 3 str, 4 i32, 6 f32).
+                let data = bytes_of(&data_bufs[i]);
+                let offb = bytes_of(&off_bufs[i]);
+                if offb.len() != (n + 1) * 8 {
+                    return Err(bad("list offsets length mismatch"));
+                }
+                let mut offs: Vec<i64> = Vec::with_capacity(n + 1);
+                for c in offb.as_chunks::<8>().0 {
+                    offs.push(i64::from_le_bytes(*c));
+                }
+                if *offs.first().unwrap_or(&-1) != 0
+                    || offs.windows(2).any(|w| w[1] < w[0])
+                {
+                    return Err(bad("list offsets out of range"));
+                }
+                let total_elems = *offs.last().unwrap_or(&0) as usize;
+                let elem_kind = auxs[i] & 0xff;
+                let elem_width: usize = match elem_kind {
+                    0 => 1,
+                    1 | 2 => 8,
+                    4 | 6 => 4,
+                    3 => 0,
+                    _ => return Err(bad("list element kind")),
+                };
+                if elem_kind != 3 && data.len() != total_elems * elem_width {
+                    return Err(bad("list data length mismatch"));
+                }
+                if elem_kind == 3 {
+                    let mut pos = 0usize;
+                    while pos < data.len() {
+                        if pos + 4 > data.len() {
+                            return Err(bad("list string data truncated"));
+                        }
+                        let ln = i32::from_le_bytes(
+                            data[pos..pos + 4].try_into().unwrap(),
+                        );
+                        if ln < 0 || pos + 4 + ln as usize > data.len() {
+                            return Err(bad("list string length out of range"));
+                        }
+                        pos += 4 + ln as usize;
+                    }
+                }
+                let mut def_levels: Vec<u8> = Vec::with_capacity(n);
+                let mut rep_levels: Vec<u8> = Vec::with_capacity(total_elems);
+                for row in 0..n {
+                    let cnt = (offs[row + 1] - offs[row]) as usize;
+                    if valid[row] == 0 {
+                        def_levels.push(0);
+                    } else if cnt == 0 {
+                        def_levels.push(1);
+                    } else {
+                        // element is OPTIONAL in schema (max def 3):
+                        // present elements sit at def level 3.
+                        def_levels.push(3);
+                        rep_levels.push(0);
+                        rep_levels.extend(std::iter::repeat_n(1, cnt - 1));
+                    }
+                }
+                let mut list_page = pq_levels(&rep_levels, 1);
+                list_page.extend_from_slice(&pq_levels(&def_levels, 2));
+                list_page.extend_from_slice(data);
+                page = list_page;
             }
             8 => {
                 // Dictionary-encoded strings: datas = dictionary bytes,
@@ -21967,7 +22063,9 @@ fn write_parquet_rust<'py>(
     // Footer FileMetaData.
     let mut w = Tw::new();
     w.f_i32(1, 1);
-    w.f_list(2, 12, ncols + 1);
+    let schema_elem_count: usize =
+        1 + kinds.iter().map(|k| if *k == 12 { 3 } else { 1 }).sum::<usize>();
+    w.f_list(2, 12, schema_elem_count);
     // root schema element
     w.begin();
     w.f_i32(3, 0); // REQUIRED (root group, as parquet-cpp writes)
@@ -21976,6 +22074,19 @@ fn write_parquet_rust<'py>(
     w.end();
     for i in 0..ncols {
         w.begin();
+        if kinds[i] == 12 {
+            w.f_i32(3, 1); // OPTIONAL (group: no physical type)
+            w.f_str(4, names[i].as_bytes());
+            w.f_i32(5, 1); // num_children
+            w.f_i32(6, 3); // converted LIST
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12); // LIST logical (empty struct)
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+        } else {
         w.f_i32(1, ptype(kinds[i]));
         if kinds[i] == 9 {
             w.f_i32(2, dec_widths[i]); // type_length (FIXED_LEN_BYTE_ARRAY)
@@ -22053,6 +22164,38 @@ fn write_parquet_rust<'py>(
             w.end();
         }
         w.end();
+        }
+        if kinds[i] == 12 {
+            // repeated group "list" + required "element" leaf
+            let elem_kind = auxs[i] & 0xff;
+            let elem_ptype: i32 = match elem_kind {
+                0 => 0,
+                1 => 2,
+                2 => 5,
+                4 => 1,
+                6 => 4,
+                _ => 6,
+            };
+            w.begin();
+            w.f_i32(3, 2); // REPEATED
+            w.f_str(4, b"list");
+            w.f_i32(5, 1); // num_children
+            w.end();
+            w.begin();
+            w.f_i32(1, elem_ptype);
+            w.f_i32(3, 1); // REQUIRED
+            w.f_str(4, b"element");
+            if elem_kind == 3 {
+                w.f_i32(6, 0); // converted UTF8
+                w.field(10, 12);
+                w.begin();
+                w.field(1, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
+            w.end();
+        }
     }
     w.f_i64(3, nrows);
     w.f_list(4, 12, 1); // row_groups
@@ -22064,7 +22207,19 @@ fn write_parquet_rust<'py>(
         w.f_i64(2, chunks[i].2);
         w.field(3, 12); // meta_data
         w.begin();
-        w.f_i32(1, ptype(kinds[i]));
+        if kinds[i] == 12 {
+            let elem_ptype: i32 = match auxs[i] & 0xff {
+                0 => 0,
+                1 => 2,
+                2 => 5,
+                4 => 1,
+                6 => 4,
+                _ => 6,
+            };
+            w.f_i32(1, elem_ptype);
+        } else {
+            w.f_i32(1, ptype(kinds[i]));
+        }
         if kinds[i] == 8 {
             w.f_list(2, 5, 3);
             w.e_i32(0); // PLAIN
