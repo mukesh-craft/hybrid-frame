@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 pyo3 = { version = "0.22", features = ["extension-module"] }
 rayon = "1.10"
 zstd = { version = "0.13", default-features = false }
+brotli = "7"
 
 [profile.release]
 lto = true

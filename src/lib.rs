@@ -21417,6 +21417,16 @@ fn pq_compress(codec: i64, data: &[u8]) -> Result<Vec<u8>, String> {
     match codec {
         1 => Ok(pq_snappy_literal(data)), // SNAPPY
         2 => Ok(pq_gzip_store(data)),     // GZIP
+        4 => {
+            // BROTLI (pure-Rust crate, quality 5 / lgwin 22)
+            use std::io::Write as _;
+            let mut out: Vec<u8> = Vec::with_capacity(data.len() / 2 + 64);
+            {
+                let mut w = brotli::CompressorWriter::new(&mut out, 4096, 5, 22);
+                w.write_all(data).map_err(|e| e.to_string())?;
+            }
+            Ok(out)
+        }
         6 => zstd::bulk::compress(data, 3).map_err(|e| e.to_string()), // ZSTD
         _ => Ok(data.to_vec()),
     }
