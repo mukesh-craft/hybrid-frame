@@ -21839,6 +21839,7 @@ fn write_parquet_rust<'py>(
                     0 => 1,
                     1 | 2 => 8,
                     4 | 6 => 4,
+                    7 => 4,
                     3 => 0,
                     _ => return Err(bad("sext list element kind")),
                 };
@@ -22116,6 +22117,7 @@ fn write_parquet_rust<'py>(
                     0 => 1,
                     1 | 2 => 8,
                     4 | 6 => 4,
+                    7 => 4,
                     3 => 0,
                     _ => return Err(bad("quint list element kind")),
                 };
@@ -22353,6 +22355,7 @@ fn write_parquet_rust<'py>(
                     0 => 1,
                     1 | 2 => 8,
                     4 | 6 => 4,
+                    7 => 4,
                     3 => 0,
                     _ => return Err(bad("quad list element kind")),
                 };
@@ -22557,6 +22560,7 @@ fn write_parquet_rust<'py>(
                     0 => 1,
                     1 | 2 => 8,
                     4 | 6 => 4,
+                    7 => 4,
                     3 => 0,
                     _ => return Err(bad("triple list element kind")),
                 };
@@ -22703,6 +22707,7 @@ fn write_parquet_rust<'py>(
                     0 => 1,
                     1 | 2 => 8,
                     4 | 6 => 4,
+                    7 => 4,
                     3 => 0,
                     _ => return Err(bad("nested list element kind")),
                 };
@@ -23469,6 +23474,7 @@ fn write_parquet_rust<'py>(
                 2 => 5,
                 4 => 1,
                 6 => 4,
+                7 => 1,
                 _ => 6,
             };
             w.begin();
@@ -23509,6 +23515,14 @@ fn write_parquet_rust<'py>(
             w.f_i32(1, elem_ptype20);
             w.f_i32(3, 1); // OPTIONAL element
             w.f_str(4, b"element");
+            if elem_kind20 == 7 {
+                w.field(10, 12);
+                w.begin();
+                w.field(11, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
             if elem_kind20 == 3 {
                 w.f_i32(6, 0); // converted UTF8
                 w.field(10, 12);
@@ -23529,6 +23543,7 @@ fn write_parquet_rust<'py>(
                 2 => 5,
                 4 => 1,
                 6 => 4,
+                7 => 1,
                 _ => 6,
             };
             w.begin();
@@ -23586,6 +23601,14 @@ fn write_parquet_rust<'py>(
             w.f_i32(1, elem_ptype22);
             w.f_i32(3, 1);
             w.f_str(4, b"element");
+            if elem_kind22 == 7 {
+                w.field(10, 12);
+                w.begin();
+                w.field(11, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
             if elem_kind22 == 3 {
                 w.f_i32(6, 0);
                 w.field(10, 12);
@@ -23606,6 +23629,7 @@ fn write_parquet_rust<'py>(
                 2 => 5,
                 4 => 1,
                 6 => 4,
+                7 => 1,
                 _ => 6,
             };
             w.begin();
@@ -23680,6 +23704,14 @@ fn write_parquet_rust<'py>(
             w.f_i32(1, elem_ptype23);
             w.f_i32(3, 1);
             w.f_str(4, b"element");
+            if elem_kind23 == 7 {
+                w.field(10, 12);
+                w.begin();
+                w.field(11, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
             if elem_kind23 == 3 {
                 w.f_i32(6, 0);
                 w.field(10, 12);
@@ -23700,6 +23732,7 @@ fn write_parquet_rust<'py>(
                 2 => 5,
                 4 => 1,
                 6 => 4,
+                7 => 1,
                 _ => 6,
             };
             w.begin();
@@ -23791,6 +23824,14 @@ fn write_parquet_rust<'py>(
             w.f_i32(1, elem_ptype24);
             w.f_i32(3, 1);
             w.f_str(4, b"element");
+            if elem_kind24 == 7 {
+                w.field(10, 12);
+                w.begin();
+                w.field(11, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
             if elem_kind24 == 3 {
                 w.f_i32(6, 0);
                 w.field(10, 12);
@@ -23811,6 +23852,7 @@ fn write_parquet_rust<'py>(
                 2 => 5,
                 4 => 1,
                 6 => 4,
+                7 => 1,
                 _ => 6,
             };
             w.begin();
@@ -23919,6 +23961,14 @@ fn write_parquet_rust<'py>(
             w.f_i32(1, elem_ptype25);
             w.f_i32(3, 1);
             w.f_str(4, b"element");
+            if elem_kind25 == 7 {
+                w.field(10, 12);
+                w.begin();
+                w.field(11, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
             if elem_kind25 == 3 {
                 w.f_i32(6, 0);
                 w.field(10, 12);

@@ -16920,8 +16920,11 @@ class HybridFrame:
                                     _l2_offs_s6_rpq.append(_c3_s6_rpq)
                                 _l1_offs_s6_rpq.append(_c2_s6_rpq)
                             if _elem_kind_s6_rpq is None:
-                                raise ValueError("sext list no elements gate")
-                            if _elem_kind_s6_rpq == 0:
+                                _elem_kind_s6_rpq = 7
+                            if _elem_kind_s6_rpq == 7:
+                                _data_rpq = b""
+                                _elem_pt_s6_rpq = "empty"
+                            elif _elem_kind_s6_rpq == 0:
                                 _data_rpq = np.packbits(
                                     np.array(_flat_s6_rpq, dtype=np.uint8),
                                     bitorder="little",
@@ -17100,8 +17103,11 @@ class HybridFrame:
                                     _l2_offs_q5_rpq.append(_c3_q5_rpq)
                                 _l1_offs_q5_rpq.append(_c2_q5_rpq)
                             if _elem_kind_q5_rpq is None:
-                                raise ValueError("quint list no elements gate")
-                            if _elem_kind_q5_rpq == 0:
+                                _elem_kind_q5_rpq = 7
+                            if _elem_kind_q5_rpq == 7:
+                                _data_rpq = b""
+                                _elem_pt_q5_rpq = "empty"
+                            elif _elem_kind_q5_rpq == 0:
                                 _data_rpq = np.packbits(
                                     np.array(_flat_q5_rpq, dtype=np.uint8),
                                     bitorder="little",
@@ -17263,8 +17269,11 @@ class HybridFrame:
                                     _l2_offs_q_rpq.append(_c3_q_rpq)
                                 _l1_offs_q_rpq.append(_c2_q_rpq)
                             if _elem_kind_q_rpq is None:
-                                raise ValueError("quad list no elements gate")
-                            if _elem_kind_q_rpq == 0:
+                                _elem_kind_q_rpq = 7
+                            if _elem_kind_q_rpq == 7:
+                                _data_rpq = b""
+                                _elem_pt_q_rpq = "empty"
+                            elif _elem_kind_q_rpq == 0:
                                 _data_rpq = np.packbits(
                                     np.array(_flat_q_rpq, dtype=np.uint8),
                                     bitorder="little",
@@ -17401,8 +17410,11 @@ class HybridFrame:
                                     _l2_offs_t_rpq.append(_c_t_rpq)
                                 _l1_offs_t_rpq.append(_b_t_rpq)
                             if _elem_kind_t_rpq is None:
-                                raise ValueError("triple list no elements gate")
-                            if _elem_kind_t_rpq == 0:
+                                _elem_kind_t_rpq = 7
+                            if _elem_kind_t_rpq == 7:
+                                _data_rpq = b""
+                                _elem_pt_t_rpq = "empty"
+                            elif _elem_kind_t_rpq == 0:
                                 _data_rpq = np.packbits(
                                     np.array(_flat_t_rpq, dtype=np.uint8),
                                     bitorder="little",
@@ -17521,8 +17533,11 @@ class HybridFrame:
                                     _inner_offs_n_rpq.append(_total_n_rpq)
                                 _outer_offs_n_rpq.append(_m_n_rpq)
                             if _elem_kind_n_rpq is None:
-                                raise ValueError("nested list no elements gate")
-                            if _elem_kind_n_rpq == 0:
+                                _elem_kind_n_rpq = 7
+                            if _elem_kind_n_rpq == 7:
+                                _data_rpq = b""
+                                _elem_pt_n_rpq = "empty"
+                            elif _elem_kind_n_rpq == 0:
                                 _data_rpq = np.packbits(
                                     np.array(_flat_n_rpq, dtype=np.uint8),
                                     bitorder="little",

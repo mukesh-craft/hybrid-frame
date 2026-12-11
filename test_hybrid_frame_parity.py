@@ -2342,3 +2342,43 @@ def test_to_parquet_rust_writer_sextuple_nested_list_columns(tmp_path):
     tr = pq.read_table(ref)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_to_parquet_rust_writer_all_empty_nested_lists(tmp_path):
+    import pyarrow.parquet as pq
+
+    cases = [
+        ("single", [[], []]),
+        ("double", [[[]], []]),
+        ("triple", [[[[]]], [[]]]),
+        ("quad", [[[[[]]]], [[[]]]]),
+        ("quint", [[[[[[]]]]]]),
+        ("sext", [[[[[[[]]]]]]]),
+        ("null_scalars_double", [[[None], [None, None]]]),
+        ("mixed_empty_double", [[[1], []], [[], [2]]]),
+    ]
+    for label, rows in cases:
+        df = pd.DataFrame(
+            {
+                "x": pd.Series(rows, dtype=object),
+                "v": list(range(1, len(rows) + 1)),
+            }
+        )
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
+        # Null-typed leaf in the Rust-written schema.
+        if label.startswith("empty"):
+            schema_str = str(pq.read_metadata(mine).schema)
+            assert "Null" in schema_str, label
