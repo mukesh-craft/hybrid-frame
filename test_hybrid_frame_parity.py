@@ -600,3 +600,55 @@ def test_to_parquet_rust_writer_masked_and_multiindex(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_decimal_and_date(tmp_path):
+    from decimal import Decimal
+
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "decimal",
+            pd.DataFrame(
+                {
+                    "x": pd.Series(
+                        [Decimal("4.56"), Decimal("-1.20"), None], dtype=object
+                    ),
+                    "v": [1, 2, 3],
+                }
+            ),
+        ),
+        (
+            "date",
+            pd.DataFrame(
+                {
+                    "x": pd.Series(
+                        [
+                            pd.Timestamp("2024-01-02").date(),
+                            pd.Timestamp("2023-12-31").date(),
+                            None,
+                        ],
+                        dtype=object,
+                    )
+                }
+            ),
+        ),
+    ]
+    for label, df in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, index=False, compression="gzip"
+        )
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, index=False, compression="gzip")
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )

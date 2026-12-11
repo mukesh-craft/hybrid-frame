@@ -21511,6 +21511,7 @@ fn write_parquet_rust<'py>(
     };
     // Validate everything before touching the filesystem.
     let mut pages: Vec<(Option<(i32, Vec<u8>)>, Vec<u8>)> = Vec::with_capacity(ncols);
+    let mut dec_widths: Vec<i32> = vec![16; ncols];
     for i in 0..ncols {
         let valid = bytes_of(&valid_bufs[i]);
         if valid.len() != n {
@@ -21543,7 +21544,7 @@ fn write_parquet_rust<'py>(
                     page.push(cur);
                 }
             }
-            1 | 2 | 7 => {
+            1 | 2 | 7 | 11 => {
                 let data = bytes_of(&data_bufs[i]);
                 if data.len() != n * 8 {
                     return Err(bad("numeric data length mismatch"));
@@ -21554,7 +21555,7 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
-            4..=6 => {
+            4..=6 | 10 => {
                 let data = bytes_of(&data_bufs[i]);
                 if data.len() != n * 4 {
                     return Err(bad("numeric32 data length mismatch"));
@@ -21586,6 +21587,24 @@ fn write_parquet_rust<'py>(
                         }
                         page.extend_from_slice(&(s1 - s0).to_le_bytes()[..4]);
                         page.extend_from_slice(&data[s0 as usize..s1 as usize]);
+                    }
+                }
+            }
+            9 => {
+                // Decimal FLBA: big-endian two's-complement unscaled
+                // values at the precision-derived width (1..16).
+                let data = bytes_of(&data_bufs[i]);
+                if n == 0 || data.len() % n != 0 {
+                    return Err(bad("decimal data length mismatch"));
+                }
+                let width = data.len() / n;
+                if width == 0 || width > 16 {
+                    return Err(bad("decimal width out of range"));
+                }
+                dec_widths[i] = width as i32;
+                for row in 0..n {
+                    if valid[row] != 0 {
+                        page.extend_from_slice(&data[row * width..row * width + width]);
                     }
                 }
             }
@@ -21675,6 +21694,9 @@ fn write_parquet_rust<'py>(
             4 | 5 => 1,
             6 => 4,
             7 => 2,
+            9 => 7,
+            10 => 1,
+            11 => 2,
             _ => 6,
         }
     };
@@ -21726,8 +21748,35 @@ fn write_parquet_rust<'py>(
     for i in 0..ncols {
         w.begin();
         w.f_i32(1, ptype(kinds[i]));
+        if kinds[i] == 9 {
+            w.f_i32(2, dec_widths[i]); // type_length (FIXED_LEN_BYTE_ARRAY)
+        }
         w.f_i32(3, 1); // OPTIONAL
         w.f_str(4, names[i].as_bytes());
+        if kinds[i] == 9 {
+            // converted DECIMAL(5) + logical DECIMAL{scale, precision};
+            // auxs[i] = precision | scale<<32.
+            w.f_i32(6, 5);
+            w.f_i32(7, (auxs[i] >> 32) as i32); // legacy scale
+            w.f_i32(8, auxs[i] as i32); // legacy precision
+            w.field(10, 12);
+            w.begin();
+            w.field(5, 12);
+            w.begin();
+            w.f_i32(1, (auxs[i] >> 32) as i32);
+            w.f_i32(2, auxs[i] as i32);
+            w.end();
+            w.end();
+        }
+        if kinds[i] == 10 {
+            w.f_i32(6, 6); // converted DATE
+            w.field(10, 12);
+            w.begin();
+            w.field(6, 12); // DATE logical (empty struct)
+            w.begin();
+            w.end();
+            w.end();
+        }
         if kinds[i] == 7 {
             // logicalType TIMESTAMP(isAdjustedToUTC, unit); auxs[i] =
             // unit_member (1=MILLIS 2=MICROS 3=NANOS) | adjusted<<8.
