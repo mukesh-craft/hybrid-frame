@@ -16434,7 +16434,209 @@ class HybridFrame:
                                 for _e2 in _e
                             )
                         )
-                        if _is_triple_rpq:
+                        _is_quad_rpq = (
+                            bool(_nonnull_rpq)
+                            and all(
+                                isinstance(_v, (list, tuple))
+                                for _v in _nonnull_rpq
+                            )
+                            and all(
+                                _e is None
+                                or _e is pd.NA
+                                or _e is pd.NaT
+                                or isinstance(_e, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                            )
+                            and all(
+                                _e2 is None
+                                or _e2 is pd.NA
+                                or _e2 is pd.NaT
+                                or isinstance(_e2, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                            )
+                            and all(
+                                _e3 is None
+                                or _e3 is pd.NA
+                                or _e3 is pd.NaT
+                                or isinstance(_e3, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                            )
+                            and any(
+                                isinstance(_e3, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                            )
+                        )
+                        if _is_quad_rpq:
+                            _elem_kind_q_rpq = None
+                            _flat_q_rpq = []
+                            _l2_valid_q_rpq = bytearray()
+                            _l3_valid_q_rpq = bytearray()
+                            _l4_valid_q_rpq = bytearray()
+                            _elem_valid_q_rpq = bytearray()
+                            _l4_offs_q_rpq = [0]
+                            _l3_offs_q_rpq = [0]
+                            _l2_offs_q_rpq = [0]
+                            _l1_offs_q_rpq = [0]
+                            _c2_q_rpq = 0
+                            _c3_q_rpq = 0
+                            _c4_q_rpq = 0
+                            _total_q_rpq = 0
+                            for _v, _ok in zip(_vals_list_rpq, _valid_rpq):
+                                if not _ok:
+                                    _l1_offs_q_rpq.append(_c2_q_rpq)
+                                    continue
+                                for _l2_q_rpq in _v:
+                                    _c2_q_rpq += 1
+                                    if (
+                                        _l2_q_rpq is None
+                                        or _l2_q_rpq is pd.NA
+                                        or _l2_q_rpq is pd.NaT
+                                    ):
+                                        _l2_valid_q_rpq.append(0)
+                                    else:
+                                        _l2_valid_q_rpq.append(1)
+                                        for _l3_q_rpq in _l2_q_rpq:
+                                            _c3_q_rpq += 1
+                                            if (
+                                                _l3_q_rpq is None
+                                                or _l3_q_rpq is pd.NA
+                                                or _l3_q_rpq is pd.NaT
+                                            ):
+                                                _l3_valid_q_rpq.append(0)
+                                            else:
+                                                _l3_valid_q_rpq.append(1)
+                                                for _l4_q_rpq in _l3_q_rpq:
+                                                    _c4_q_rpq += 1
+                                                    if (
+                                                        _l4_q_rpq is None
+                                                        or _l4_q_rpq is pd.NA
+                                                        or _l4_q_rpq is pd.NaT
+                                                    ):
+                                                        _l4_valid_q_rpq.append(0)
+                                                    else:
+                                                        _l4_valid_q_rpq.append(1)
+                                                        for _e_q_rpq in _l4_q_rpq:
+                                                            _total_q_rpq += 1
+                                                            if (
+                                                                _e_q_rpq is None
+                                                                or _e_q_rpq is pd.NA
+                                                                or _e_q_rpq is pd.NaT
+                                                            ):
+                                                                _elem_valid_q_rpq.append(0)
+                                                                continue
+                                                            _elem_valid_q_rpq.append(1)
+                                                            if isinstance(
+                                                                _e_q_rpq,
+                                                                (bool, np.bool_),
+                                                            ):
+                                                                _ek_q_rpq = 0
+                                                            elif isinstance(
+                                                                _e_q_rpq,
+                                                                (int, np.integer),
+                                                            ):
+                                                                _ek_q_rpq = 1
+                                                            elif isinstance(
+                                                                _e_q_rpq,
+                                                                (float, np.floating),
+                                                            ):
+                                                                _ek_q_rpq = 2
+                                                            elif isinstance(
+                                                                _e_q_rpq, str
+                                                            ):
+                                                                _ek_q_rpq = 3
+                                                            else:
+                                                                raise ValueError(
+                                                                    "quad list element gate"
+                                                                )
+                                                            if _elem_kind_q_rpq is None:
+                                                                _elem_kind_q_rpq = _ek_q_rpq
+                                                            elif (
+                                                                _elem_kind_q_rpq
+                                                                != _ek_q_rpq
+                                                            ):
+                                                                if {
+                                                                    _elem_kind_q_rpq,
+                                                                    _ek_q_rpq,
+                                                                } == {1, 2}:
+                                                                    _elem_kind_q_rpq = 2
+                                                                else:
+                                                                    raise ValueError(
+                                                                        "mixed quad element gate"
+                                                                    )
+                                                            _flat_q_rpq.append(_e_q_rpq)
+                                                    _l4_offs_q_rpq.append(_total_q_rpq)
+                                            _l3_offs_q_rpq.append(_c4_q_rpq)
+                                    _l2_offs_q_rpq.append(_c3_q_rpq)
+                                _l1_offs_q_rpq.append(_c2_q_rpq)
+                            if _elem_kind_q_rpq is None:
+                                raise ValueError("quad list no elements gate")
+                            if _elem_kind_q_rpq == 0:
+                                _data_rpq = np.packbits(
+                                    np.array(_flat_q_rpq, dtype=np.uint8),
+                                    bitorder="little",
+                                ).tobytes()
+                                _elem_pt_q_rpq = "bool"
+                            elif _elem_kind_q_rpq == 1:
+                                _data_rpq = np.array(
+                                    _flat_q_rpq, dtype=np.int64
+                                ).tobytes()
+                                _elem_pt_q_rpq = "int64"
+                            elif _elem_kind_q_rpq == 2:
+                                _data_rpq = np.array(
+                                    [float(_e) for _e in _flat_q_rpq],
+                                    dtype=np.float64,
+                                ).tobytes()
+                                _elem_pt_q_rpq = "double"
+                            else:
+                                _buf_q_rpq = bytearray()
+                                for _e_q_rpq in _flat_q_rpq:
+                                    _b_q_rpq = _e_q_rpq.encode("utf-8")
+                                    _buf_q_rpq += len(_b_q_rpq).to_bytes(
+                                        4, "little", signed=True
+                                    )
+                                    _buf_q_rpq += _b_q_rpq
+                                _data_rpq = bytes(_buf_q_rpq)
+                                _elem_pt_q_rpq = "unicode"
+                            _kind_rpq = 23
+                            _off_rpq = np.array(
+                                _l4_offs_q_rpq
+                                + _l3_offs_q_rpq
+                                + _l2_offs_q_rpq
+                                + _l1_offs_q_rpq,
+                                dtype=np.int64,
+                            ).tobytes()
+                            _code_rpq = (
+                                np.array(
+                                    [_c2_q_rpq, _c3_q_rpq, _c4_q_rpq],
+                                    dtype=np.int64,
+                                ).tobytes()
+                                + bytes(_l2_valid_q_rpq)
+                                + bytes(_l3_valid_q_rpq)
+                                + bytes(_l4_valid_q_rpq)
+                                + bytes(_elem_valid_q_rpq)
+                            )
+                            _aux_rpq = int(_elem_kind_q_rpq)
+                            _pt_rpq = f"list[list[list[list[{_elem_pt_q_rpq}]]]]"
+                            _nt_rpq = (
+                                str(_dt)
+                                if isinstance(_dt, pd.ArrowDtype)
+                                else "object"
+                            )
+                        elif _is_triple_rpq:
                             _elem_kind_t_rpq = None
                             _flat_t_rpq = []
                             _l2_valid_t_rpq = bytearray()

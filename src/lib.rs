@@ -21817,6 +21817,211 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
+            23 => {
+                // LIST<LIST<LIST<LIST<element>>>>: datas =
+                // flattened present innermost PLAIN elements;
+                // offsets_list = [L4 (c4+1), L3 (c3+1), L2 (c2+1),
+                // L1 (n+1)] int64; codes = three int64 slot counts
+                // (c2, c3, c4) + L2/L3/L4 validity + element
+                // validity. Def: 0 null L1, 1 empty L1, 2 null L2,
+                // 3 empty L2, 4 null L3, 5 empty L3, 6 null L4,
+                // 7 empty L4, 8 null scalar, 9 present scalar.
+                // Rep: 0 new row, 1 new L2, 2 new L3, 3 new L4,
+                // 4 subsequent scalar.
+                let elem_kind = auxs[i] & 0xff;
+                let elem_width: usize = match elem_kind {
+                    0 => 1,
+                    1 | 2 => 8,
+                    4 | 6 => 4,
+                    3 => 0,
+                    _ => return Err(bad("quad list element kind")),
+                };
+                let codeb_all = bytes_of(&code_bufs[i]);
+                if codeb_all.len() < 24 {
+                    return Err(bad("quad list codes short"));
+                }
+                let rd_i64 = |off: usize| -> i64 {
+                    i64::from_le_bytes(codeb_all[off..off + 8].try_into().unwrap())
+                };
+                let (c2_raw, c3_raw, c4_raw) = (rd_i64(0), rd_i64(8), rd_i64(16));
+                if c2_raw < 0 || c3_raw < 0 || c4_raw < 0 {
+                    return Err(bad("quad list slot counts negative"));
+                }
+                let (c2, c3, c4) = (c2_raw as usize, c3_raw as usize, c4_raw as usize);
+                let data = bytes_of(&data_bufs[i]);
+                let offb = bytes_of(&off_bufs[i]);
+                if offb.len() != (c4 + 1 + c3 + 1 + c2 + 1 + n + 1) * 8 {
+                    return Err(bad("quad list offsets length mismatch"));
+                }
+                let mut offs_all: Vec<i64> =
+                    Vec::with_capacity(c4 + c3 + c2 + n + 4);
+                for ch in offb.as_chunks::<8>().0 {
+                    offs_all.push(i64::from_le_bytes(*ch));
+                }
+                let l4_offs = &offs_all[..c4 + 1];
+                let l3_offs = &offs_all[c4 + 1..c4 + 2 + c3];
+                let l2_offs = &offs_all[c4 + 2 + c3..c4 + 3 + c3 + c2];
+                let l1_offs = &offs_all[c4 + 3 + c3 + c2..];
+                if *l4_offs.first().unwrap_or(&-1) != 0
+                    || *l3_offs.first().unwrap_or(&-1) != 0
+                    || *l2_offs.first().unwrap_or(&-1) != 0
+                    || *l1_offs.first().unwrap_or(&-1) != 0
+                    || l4_offs.windows(2).any(|w| w[1] < w[0])
+                    || l3_offs.windows(2).any(|w| w[1] < w[0])
+                    || l2_offs.windows(2).any(|w| w[1] < w[0])
+                    || l1_offs.windows(2).any(|w| w[1] < w[0])
+                    || *l3_offs.last().unwrap_or(&-1) != c4 as i64
+                    || *l2_offs.last().unwrap_or(&-1) != c3 as i64
+                    || *l1_offs.last().unwrap_or(&-1) != c2 as i64
+                {
+                    return Err(bad("quad list offsets out of range"));
+                }
+                let total_elems = *l4_offs.last().unwrap_or(&0) as usize;
+                let codeb = &codeb_all[24..];
+                if codeb.len() != c2 + c3 + c4 + total_elems {
+                    return Err(bad("quad list codes length mismatch"));
+                }
+                let (l2_valid, rest1) = codeb.split_at(c2);
+                let (l3_valid, rest2) = rest1.split_at(c3);
+                let (l4_valid, elem_valid) = rest2.split_at(c4);
+                let present_count: usize =
+                    elem_valid.iter().filter(|&&b| b != 0).count();
+                let expected_len = if elem_kind == 0 {
+                    present_count.div_ceil(8)
+                } else {
+                    present_count * elem_width
+                };
+                if elem_kind != 3 && data.len() != expected_len {
+                    return Err(bad("quad list data length mismatch"));
+                }
+                if elem_kind == 3 {
+                    let mut pos = 0usize;
+                    let mut seen = 0usize;
+                    while pos < data.len() {
+                        if pos + 4 > data.len() {
+                            return Err(bad("quad list string truncated"));
+                        }
+                        let ln = i32::from_le_bytes(
+                            data[pos..pos + 4].try_into().unwrap(),
+                        );
+                        if ln < 0 || pos + 4 + ln as usize > data.len() {
+                            return Err(bad("quad list string length range"));
+                        }
+                        pos += 4 + ln as usize;
+                        seen += 1;
+                    }
+                    if seen != present_count {
+                        return Err(bad("quad list string count mismatch"));
+                    }
+                }
+                let mut def_levels: Vec<u8> = Vec::new();
+                let mut rep_levels: Vec<u8> = Vec::new();
+                for row in 0..n {
+                    if valid[row] == 0 {
+                        def_levels.push(0);
+                        rep_levels.push(0);
+                    } else if l1_offs[row + 1] == l1_offs[row] {
+                        def_levels.push(1);
+                        rep_levels.push(0);
+                    } else {
+                        let mut first2 = true;
+                        for j2 in
+                            l1_offs[row] as usize..l1_offs[row + 1] as usize
+                        {
+                            if l2_valid[j2] == 0 {
+                                def_levels.push(2);
+                                rep_levels.push(if first2 { 0 } else { 1 });
+                            } else if l2_offs[j2 + 1] == l2_offs[j2] {
+                                def_levels.push(3);
+                                rep_levels.push(if first2 { 0 } else { 1 });
+                            } else {
+                                let mut first3 = true;
+                                for j3 in
+                                    l2_offs[j2] as usize..l2_offs[j2 + 1] as usize
+                                {
+                                    if l3_valid[j3] == 0 {
+                                        def_levels.push(4);
+                                        rep_levels.push(if first2 && first3 {
+                                            0
+                                        } else if first3 {
+                                            1
+                                        } else {
+                                            2
+                                        });
+                                    } else if l3_offs[j3 + 1] == l3_offs[j3] {
+                                        def_levels.push(5);
+                                        rep_levels.push(if first2 && first3 {
+                                            0
+                                        } else if first3 {
+                                            1
+                                        } else {
+                                            2
+                                        });
+                                    } else {
+                                        let mut first4 = true;
+                                        for j4 in l3_offs[j3] as usize
+                                            ..l3_offs[j3 + 1] as usize
+                                        {
+                                            let rep_first4: u8 =
+                                                if first4 {
+                                                    if first2 && first3 {
+                                                        0
+                                                    } else if first3 {
+                                                        1
+                                                    } else {
+                                                        2
+                                                    }
+                                                } else {
+                                                    3
+                                                };
+                                            if l4_valid[j4] == 0 {
+                                                def_levels.push(6);
+                                                rep_levels.push(rep_first4);
+                                            } else if
+                                                l4_offs[j4 + 1] == l4_offs[j4]
+                                            {
+                                                def_levels.push(7);
+                                                rep_levels.push(rep_first4);
+                                            } else {
+                                                let mut first_elem = true;
+                                                for k4 in
+                                                    l4_offs[j4] as usize
+                                                        ..l4_offs[j4 + 1] as usize
+                                                {
+                                                    def_levels
+                                                        .push(
+                                                            if elem_valid[k4] == 0 {
+                                                                8
+                                                            } else {
+                                                                9
+                                                            },
+                                                        );
+                                                    rep_levels.push(
+                                                        if first_elem {
+                                                            rep_first4
+                                                        } else {
+                                                            4
+                                                        },
+                                                    );
+                                                    first_elem = false;
+                                                }
+                                            }
+                                            first4 = false;
+                                        }
+                                    }
+                                    first3 = false;
+                                }
+                            }
+                            first2 = false;
+                        }
+                    }
+                }
+                page_nvals[i] = def_levels.len() as i64;
+                let mut quad_page = pq_levels(&rep_levels, 3);
+                quad_page.extend_from_slice(&pq_levels(&def_levels, 4));
+                quad_page.extend_from_slice(data);
+                page = quad_page;
+            }
             22 => {
                 // LIST<LIST<LIST<element>>>: datas = flattened
                 // present innermost PLAIN elements; offsets_list =
@@ -22617,6 +22822,8 @@ fn write_parquet_rust<'py>(
                   5
               } else if tk == 22 {
                   7
+              } else if tk == 23 {
+                  9
               } else {
                   1
               })
@@ -22829,6 +23036,100 @@ fn write_parquet_rust<'py>(
             }
             w.end();
             leaf_cursor += 1;
+        } else if kinds[leaf_cursor] == 23 {
+            let i23 = leaf_cursor;
+            let elem_kind23 = auxs[i23] & 0xff;
+            let elem_ptype23: i32 = match elem_kind23 {
+                0 => 0,
+                1 => 2,
+                2 => 5,
+                4 => 1,
+                6 => 4,
+                _ => 6,
+            };
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, names[top_i].as_bytes());
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            w.f_i32(5, 1);
+            w.f_i32(6, 3);
+            w.field(10, 12);
+            w.begin();
+            w.field(3, 12);
+            w.begin();
+            w.end();
+            w.end();
+            w.end();
+            w.begin();
+            w.f_i32(3, 2);
+            w.f_str(4, b"list");
+            w.f_i32(5, 1);
+            w.end();
+            w.begin();
+            w.f_i32(1, elem_ptype23);
+            w.f_i32(3, 1);
+            w.f_str(4, b"element");
+            if elem_kind23 == 3 {
+                w.f_i32(6, 0);
+                w.field(10, 12);
+                w.begin();
+                w.field(1, 12);
+                w.begin();
+                w.end();
+                w.end();
+            }
+            w.end();
+            leaf_cursor += 1;
         } else {
             pq_write_leaf_schema(
                 &mut w,
@@ -22850,7 +23151,7 @@ fn write_parquet_rust<'py>(
         w.f_i64(2, chunks[i].2);
         w.field(3, 12); // meta_data
         w.begin();
-        if kinds[i] == 12 || kinds[i] == 20 || kinds[i] == 22 {
+        if kinds[i] == 12 || kinds[i] == 20 || kinds[i] == 22 || kinds[i] == 23 {
             let elem_ptype: i32 = match auxs[i] & 0xff {
                 0 => 0,
                 1 => 2,
@@ -22888,6 +23189,17 @@ fn write_parquet_rust<'py>(
         } else if kinds[i] == 22 {
             w.f_list(3, 8, 7);
             w.e_str(names[leaf_top[i]].as_bytes());
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+            w.e_str(b"list");
+            w.e_str(b"element");
+        } else if kinds[i] == 23 {
+            w.f_list(3, 8, 9);
+            w.e_str(names[leaf_top[i]].as_bytes());
+            w.e_str(b"list");
+            w.e_str(b"element");
             w.e_str(b"list");
             w.e_str(b"element");
             w.e_str(b"list");
