@@ -40,7 +40,7 @@ def test_filter_deep_nesting_crashes_no_more():
         capture_output=True,
         text=True,
         timeout=300,
-        cwd=str(__import__("pathlib").Path(__file__).resolve().parent),
+        cwd=str(__import__("pathlib").Path(__file__).resolve().parent.parent),
     )
     # A segfault would give a negative returncode; a handled error exits 0.
     assert r.returncode == 0, r.stderr[-2000:]

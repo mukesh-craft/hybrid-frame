@@ -36,8 +36,10 @@ Command: `python3 benchmarks/bench.py 1000000`
 | `hf.dtypes` (cached schema metadata) | 0.010 ms |
 
 Pandas-engine parallel kernels (threshold raised so groupby/sort stay
-in-engine; HybridFrame numbers include `df.copy()` inside the timed
-lambda, pandas numbers clip/cumsum only numeric columns):
+in-engine). Caution: in `bench.py` the HybridFrame clip/cumsum lambdas
+copy the whole mixed frame *inside* the timer while the pandas lambdas
+measure a numeric view without copying — those two rows are not
+like-for-like; use the symmetric scoped table below for clip/cumsum:
 
 | Operation (1M rows) | pandas | HybridFrame | |
 |---|---|---|---|
@@ -54,8 +56,10 @@ Same 1M-row mixed frame unless noted. HybridFrame numbers include
 | Operation | pandas | HybridFrame | Notes |
 |---|---|---|---|
 | Chain: filter → sort desc → head(10) | 175.6 ms | **56.4 ms** | pending-plan stepwise flush (heavier than the fused groupby chain) |
-| `clip` numeric-only (2 cols) | 12.88 ms | **6.96 ms** | parallel elementwise kernel |
-| `cumsum` numeric-only (2 cols) | 10.09 ms | **5.01 ms** | blocked parallel scan |
+| `clip` numeric-only (2 cols, copy inside timing for both) | 7.89 ms | **4.06 ms** | parallel elementwise kernel |
+| `cumsum` numeric-only (2 cols, copy inside timing for both) | 13.36 ms | **4.80 ms** | blocked parallel scan |
+| `clip` mixed frame (copy inside timing for both) | 30.86 ms | 37.16 ms | string-column wrap/copy overhead dominates the kernel on mixed frames |
+| `cumsum` mixed frame (copy inside timing for both) | 28.00 ms | 37.97 ms | same overhead caveat |
 | Parquet write (mixed frame, default codec) | 168.5 ms (9.26 MB, pyarrow) | 426.6 ms (26.1 MB, Rust writer) | Rust writer is **slower and larger** here — literal-only Snappy (no match search); it is a coverage/dependency win, not a speed win |
 
 ## How to read these numbers

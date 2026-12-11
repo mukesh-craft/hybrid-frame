@@ -139,8 +139,8 @@ Indicative local medians (Apple Silicon, Dec 2026; reproduce with
 
 | Operation (1M rows) | Pandas | HybridFrame |
 |---|---|---|
-| `clip` | 7.2 ms | **3.7 ms** |
-| `cumsum` | 13.7 ms | **3.1 ms** |
+| `clip` (numeric-only, copy included both sides) | 7.89 ms | **4.06 ms** |
+| `cumsum` (numeric-only, copy included both sides) | 13.36 ms | **4.80 ms** |
 | Parallel groupby section | 30.4 ms | **15.9 ms** |
 
 Routing policy (see [`OPTIMIZATION_PLAN.md`](OPTIMIZATION_PLAN.md) and the
