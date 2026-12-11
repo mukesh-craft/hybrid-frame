@@ -387,7 +387,7 @@ fn get_pool() -> Arc<ThreadPool> {
             .expect("failed to build rayon pool");
         *guard = Some(Arc::new(pool));
     }
-    guard.as_ref().unwrap().clone()
+    guard.as_ref().expect("pool just initialized").clone()
 }
 
 #[pyfunction]
@@ -9221,7 +9221,10 @@ fn write_py_float(out: &mut Vec<u8>, v: f64) {
     // Python repr rules: fixed notation for -4 <= exp10 < 16, else
     // scientific with signed, >=2-digit exponent.
     let s = format!("{:e}", v);
-    let (mantissa, exp_part) = s.split_once('e').unwrap();
+    let Some((mantissa, exp_part)) = s.split_once('e') else {
+        out.extend_from_slice(s.as_bytes());
+        return;
+    };
     let exp10: i32 = exp_part.parse().unwrap_or(0);
     let neg = mantissa.starts_with('-');
     let mant = mantissa.trim_start_matches('-');
@@ -13855,8 +13858,11 @@ fn write_json_string(out: &mut Vec<u8>, bytes: &[u8], force_ascii: bool) -> Resu
 fn write_g_format(out: &mut Vec<u8>, v: f64, prec: usize) {
     let p = if prec == 0 { 1 } else { prec };
     let s = format!("{:.*e}", p - 1, v);
-    // s like "-1.234567890e16" or "1.000000000e20"
-    let (mant, exp_s) = s.split_once('e').unwrap();
+    // s like "-1.234567890e16" or "1.000000000e20" (non-finite has no 'e')
+    let Some((mant, exp_s)) = s.split_once('e') else {
+        out.extend_from_slice(s.as_bytes());
+        return;
+    };
     let exp: i32 = exp_s.parse().unwrap_or(0);
     let mant_trim = mant.trim_end_matches('0').trim_end_matches('.');
     out.extend_from_slice(mant_trim.as_bytes());
@@ -14905,7 +14911,9 @@ fn parse_pct_format(pat: &str) -> Result<PctSpec, String> {
 
 fn format_g_magnitude(abs: f64, prec_sig: usize, alt: bool) -> Vec<u8> {
     let s = format!("{:.*e}", prec_sig - 1, abs);
-    let (mant, exp_part) = s.split_once('e').unwrap();
+    let Some((mant, exp_part)) = s.split_once('e') else {
+        return s.into_bytes();
+    };
     let exp: i32 = exp_part.parse().unwrap_or(0);
     let digits: Vec<u8> = mant.bytes().filter(|c| *c != b'.').collect();
     let mut out: Vec<u8> = Vec::new();
