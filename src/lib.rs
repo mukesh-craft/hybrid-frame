@@ -21469,6 +21469,7 @@ fn write_parquet_rust<'py>(
     codec: i64,
     auxs: Vec<i64>,
     codes_list: Vec<Bound<'py, PyAny>>,
+    arrow_schema: Vec<u8>,
     pandas_meta: Vec<u8>,
 ) -> PyResult<i64> {
     let bad = |m: &str| PyValueError::new_err(format!("write_parquet_rust: {m}"));
@@ -21512,6 +21513,9 @@ fn write_parquet_rust<'py>(
     // Validate everything before touching the filesystem.
     let mut pages: Vec<(Option<(i32, Vec<u8>)>, Vec<u8>)> = Vec::with_capacity(ncols);
     let mut dec_widths: Vec<i32> = vec![16; ncols];
+    // Per-column statistics for the footer: (null_count, min_plain, max_plain).
+    let mut col_stats: Vec<(i64, Option<Vec<u8>>, Option<Vec<u8>>)> =
+        vec![(0, None, None); ncols];
     for i in 0..ncols {
         let valid = bytes_of(&valid_bufs[i]);
         if valid.len() != n {
@@ -21684,6 +21688,219 @@ fn write_parquet_rust<'py>(
             _ => return Err(bad("unknown column kind")),
         }
         pages.push((dict_page, page));
+        // Column statistics (PLAIN-encoded min/max + null_count) for
+        // the footer; readers such as fastparquet key type promotion
+        // off their presence.
+        {
+            let mut null_count: i64 = 0;
+            let mut mn: Option<Vec<u8>> = None;
+            let mut mx: Option<Vec<u8>> = None;
+            for row in 0..n {
+                if valid[row] == 0 {
+                    null_count += 1;
+                }
+            }
+            let upd = |mn: &mut Option<Vec<u8>>, mx: &mut Option<Vec<u8>>, lo: &[u8], hi: &[u8]| {
+                if mn.as_deref().is_none_or( |c| lo < c) {
+                    *mn = Some(lo.to_vec());
+                }
+                if mx.as_deref().is_none_or( |c| hi > c) {
+                    *mx = Some(hi.to_vec());
+                }
+            };
+            match kinds[i] {
+                0 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let has_false = (0..n).any(|r| valid[r] != 0 && data[r] == 0);
+                    let has_true = (0..n).any(|r| valid[r] != 0 && data[r] != 0);
+                    if has_false {
+                        mn = Some(vec![0]);
+                    }
+                    if has_true {
+                        mx = Some(vec![1]);
+                    }
+                    if !has_false && has_true {
+                        mn = Some(vec![1]);
+                    }
+                    if !has_true && has_false {
+                        mx = Some(vec![0]);
+                    }
+                }
+                1 | 7 | 11 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let mut lo: Option<i64> = None;
+                    let mut hi: Option<i64> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let v = i64::from_le_bytes(
+                                data[row * 8..row * 8 + 8].try_into().unwrap(),
+                            );
+                            lo = Some(lo.map_or(v, |c| c.min(v)));
+                            hi = Some(hi.map_or(v, |c| c.max(v)));
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (lo, hi) {
+                        mn = Some(a.to_le_bytes().to_vec());
+                        mx = Some(b.to_le_bytes().to_vec());
+                    }
+                }
+                2 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let mut lo: Option<f64> = None;
+                    let mut hi: Option<f64> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let v = f64::from_le_bytes(
+                                data[row * 8..row * 8 + 8].try_into().unwrap(),
+                            );
+                            if !v.is_nan() {
+                                lo = Some(lo.map_or(v, |c| c.min(v)));
+                                hi = Some(hi.map_or(v, |c| c.max(v)));
+                            }
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (lo, hi) {
+                        mn = Some(a.to_le_bytes().to_vec());
+                        mx = Some(b.to_le_bytes().to_vec());
+                    }
+                }
+                4 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let mut lo: Option<i32> = None;
+                    let mut hi: Option<i32> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let v = i32::from_le_bytes(
+                                data[row * 4..row * 4 + 4].try_into().unwrap(),
+                            );
+                            lo = Some(lo.map_or(v, |c| c.min(v)));
+                            hi = Some(hi.map_or(v, |c| c.max(v)));
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (lo, hi) {
+                        mn = Some(a.to_le_bytes().to_vec());
+                        mx = Some(b.to_le_bytes().to_vec());
+                    }
+                }
+                5 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let mut lo: Option<u32> = None;
+                    let mut hi: Option<u32> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let v = u32::from_le_bytes(
+                                data[row * 4..row * 4 + 4].try_into().unwrap(),
+                            );
+                            lo = Some(lo.map_or(v, |c| c.min(v)));
+                            hi = Some(hi.map_or(v, |c| c.max(v)));
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (lo, hi) {
+                        mn = Some(a.to_le_bytes().to_vec());
+                        mx = Some(b.to_le_bytes().to_vec());
+                    }
+                }
+                6 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let mut lo: Option<f32> = None;
+                    let mut hi: Option<f32> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let v = f32::from_le_bytes(
+                                data[row * 4..row * 4 + 4].try_into().unwrap(),
+                            );
+                            if !v.is_nan() {
+                                lo = Some(lo.map_or(v, |c| c.min(v)));
+                                hi = Some(hi.map_or(v, |c| c.max(v)));
+                            }
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (lo, hi) {
+                        mn = Some(a.to_le_bytes().to_vec());
+                        mx = Some(b.to_le_bytes().to_vec());
+                    }
+                }
+                3 | 8 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let offb = bytes_of(&off_bufs[i]);
+                    let cnt = offb.len() / 8 - 1;
+                    let mut offs: Vec<i64> = Vec::with_capacity(cnt + 1);
+                    for c in offb.as_chunks::<8>().0 {
+                        offs.push(i64::from_le_bytes(*c));
+                    }
+                    let plain = |s0: i64, s1: i64| -> Vec<u8> {
+                        let mut v = Vec::with_capacity(4 + (s1 - s0) as usize);
+                        v.extend_from_slice(&((s1 - s0) as i32).to_le_bytes());
+                        v.extend_from_slice(&data[s0 as usize..s1 as usize]);
+                        v
+                    };
+                    if kinds[i] == 3 {
+                        for row in 0..n {
+                            if valid[row] != 0 {
+                                let b = plain(offs[row], offs[row + 1]);
+                                upd(&mut mn, &mut mx, &b, &b);
+                            }
+                        }
+                    } else {
+                        for j in 0..cnt {
+                            let b = plain(offs[j], offs[j + 1]);
+                            upd(&mut mn, &mut mx, &b, &b);
+                        }
+                    }
+                }
+                9 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let width = data.len() / n.max(1);
+                    let read_i128 = |bytes: &[u8]| -> i128 {
+                        let mut buf = [0u8; 16];
+                        let neg = !bytes.is_empty() && bytes[0] & 0x80 != 0;
+                        if neg {
+                            buf[..16 - bytes.len()].fill(0xff);
+                        }
+                        buf[16 - bytes.len()..].copy_from_slice(bytes);
+                        i128::from_be_bytes(buf)
+                    };
+                    let mut lo: Option<(i128, Vec<u8>)> = None;
+                    let mut hi: Option<(i128, Vec<u8>)> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let chunk = &data[row * width..row * width + width];
+                            let v = read_i128(chunk);
+                            if lo.as_ref().is_none_or( |(c, _)| v < *c) {
+                                lo = Some((v, chunk.to_vec()));
+                            }
+                            if hi.as_ref().is_none_or( |(c, _)| v > *c) {
+                                hi = Some((v, chunk.to_vec()));
+                            }
+                        }
+                    }
+                    if let (Some((_, a)), Some((_, b))) = (lo, hi) {
+                        mn = Some(a);
+                        mx = Some(b);
+                    }
+                }
+                10 => {
+                    let data = bytes_of(&data_bufs[i]);
+                    let mut lo: Option<i32> = None;
+                    let mut hi: Option<i32> = None;
+                    for row in 0..n {
+                        if valid[row] != 0 {
+                            let v = i32::from_le_bytes(
+                                data[row * 4..row * 4 + 4].try_into().unwrap(),
+                            );
+                            lo = Some(lo.map_or(v, |c| c.min(v)));
+                            hi = Some(hi.map_or(v, |c| c.max(v)));
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (lo, hi) {
+                        mn = Some(a.to_le_bytes().to_vec());
+                        mx = Some(b.to_le_bytes().to_vec());
+                    }
+                }
+                _ => {}
+            }
+            col_stats[i] = (null_count, mn, mx);
+        }
     }
     // Physical types: bool 0, int64 2, double 5, byte_array 6.
     let ptype = |kind: i64| -> i32 {
@@ -21856,18 +22073,40 @@ fn write_parquet_rust<'py>(
         if chunks[i].3 >= 0 {
             w.f_i64(11, chunks[i].3); // dictionary_page_offset
         }
+        {
+            let (null_count, mn, mx) = &col_stats[i];
+            w.field(12, 12); // statistics
+            w.begin();
+            w.f_i64(3, *null_count);
+            if let Some(bmax) = mx {
+                w.f_str(5, bmax);
+            }
+            if let Some(bmin) = mn {
+                w.f_str(6, bmin);
+            }
+            w.end();
+        }
         w.end(); // meta_data
         w.end(); // ColumnChunk
     }
     w.f_i64(2, total_byte_size);
     w.f_i64(3, nrows);
     w.end(); // RowGroup
-    if !pandas_meta.is_empty() {
-        w.f_list(5, 12, 1);
-        w.begin();
-        w.f_str(1, b"pandas");
-        w.f_str(2, &pandas_meta);
-        w.end();
+    let kv_count = (!arrow_schema.is_empty()) as usize + (!pandas_meta.is_empty()) as usize;
+    if kv_count > 0 {
+        w.f_list(5, 12, kv_count);
+        if !arrow_schema.is_empty() {
+            w.begin();
+            w.f_str(1, b"ARROW:schema");
+            w.f_str(2, &arrow_schema);
+            w.end();
+        }
+        if !pandas_meta.is_empty() {
+            w.begin();
+            w.f_str(1, b"pandas");
+            w.f_str(2, &pandas_meta);
+            w.end();
+        }
     }
     w.f_str(6, b"hybrid-frame rust writer version 0.4.0");
     w.end();

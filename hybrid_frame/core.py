@@ -15223,8 +15223,6 @@ class HybridFrame:
                 for _c in _df.columns:
                     _s = _df[_c]
                     _dt = _s.dtype
-                    if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
-                        raise ValueError("ArrowDtype outside rust parquet gate")
                     _valid_rpq = np.ascontiguousarray(
                         (~_s.isna()).to_numpy(dtype=np.uint8)
                     )
@@ -15236,6 +15234,12 @@ class HybridFrame:
                         and isinstance(_dt, pd.ArrowDtype)
                         and pa.types.is_boolean(_dt.pyarrow_dtype)
                     ):
+                        if (
+                            HAS_PYARROW
+                            and isinstance(_dt, pd.ArrowDtype)
+                            and not bool(_valid_rpq.all())
+                        ):
+                            raise ValueError("masked arrow bool gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.uint8, na_value=0)
                         )
@@ -15245,8 +15249,20 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq = "bool"
-                        _nt_rpq = str(_dt) if isinstance(_dt, pd.BooleanDtype) else "bool"
+                        _nt_rpq = (
+                            "bool[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.BooleanDtype)
+                            else "bool"
+                        )
                     elif _dt.kind == "i" and getattr(_dt, "itemsize", 8) == 8:
+                        if (
+                            HAS_PYARROW
+                            and isinstance(_dt, pd.ArrowDtype)
+                            and not bool(_valid_rpq.all())
+                        ):
+                            raise ValueError("masked arrow int gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.int64, na_value=0)
                         )
@@ -15254,8 +15270,20 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq = "int64"
-                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Int64Dtype) else "int64"
+                        _nt_rpq = (
+                            "int64[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.Int64Dtype)
+                            else "int64"
+                        )
                     elif _dt.kind == "i" and getattr(_dt, "itemsize", None) == 4:
+                        if (
+                            HAS_PYARROW
+                            and isinstance(_dt, pd.ArrowDtype)
+                            and not bool(_valid_rpq.all())
+                        ):
+                            raise ValueError("masked arrow int gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.int32, na_value=0)
                         )
@@ -15263,8 +15291,20 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq = "int32"
-                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Int32Dtype) else "int32"
+                        _nt_rpq = (
+                            "int32[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.Int32Dtype)
+                            else "int32"
+                        )
                     elif _dt.kind == "u" and getattr(_dt, "itemsize", None) == 4:
+                        if (
+                            HAS_PYARROW
+                            and isinstance(_dt, pd.ArrowDtype)
+                            and not bool(_valid_rpq.all())
+                        ):
+                            raise ValueError("masked arrow int gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.uint32, na_value=0)
                         )
@@ -15272,7 +15312,13 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq = "uint32"
-                        _nt_rpq = str(_dt) if isinstance(_dt, pd.UInt32Dtype) else "uint32"
+                        _nt_rpq = (
+                            "uint32[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.UInt32Dtype)
+                            else "uint32"
+                        )
                     elif _dt.kind == "f" and getattr(_dt, "itemsize", None) == 4:
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.float32, na_value=0.0)
@@ -15281,7 +15327,13 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq = "float32"
-                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Float32Dtype) else "float32"
+                        _nt_rpq = (
+                            "float32[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.Float32Dtype)
+                            else "float32"
+                        )
                     elif (
                         isinstance(_dt, pd.DatetimeTZDtype)
                         or (
@@ -15335,9 +15387,29 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq = "float64"
-                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Float64Dtype) else "float64"
+                        _nt_rpq = (
+                            "double[pyarrow]"
+                            if isinstance(_dt, pd.ArrowDtype)
+                            else str(_dt)
+                            if isinstance(_dt, pd.Float64Dtype)
+                            else "float64"
+                        )
+                    elif _dt.kind == "m":
+                        _unit_rpq = np.datetime_data(_dt)[0]
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=f"timedelta64[{_unit_rpq}]").view(
+                                "int64"
+                            )
+                        )
+                        _vals_rpq = np.where(
+                            _valid_rpq == 1, _vals_rpq, 0
+                        ).astype(np.int64, copy=False)
+                        _kind_rpq = 11
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq, _nt_rpq = "object", f"timedelta64[{_unit_rpq}]"
                     elif _dt.kind == "O" and not isinstance(
-                        _dt, (pd.StringDtype, pd.ArrowDtype)
+                        _dt, pd.StringDtype
                     ):
                         from datetime import date as _date_cls_rpq
                         from datetime import datetime as _datetime_cls_rpq
@@ -15473,6 +15545,8 @@ class HybridFrame:
                                 _pt_rpq, _nt_rpq = "unicode", "object"
                     else:
                         raise ValueError(f"dtype {_dt} outside rust parquet gate")
+                    if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype) and _kind_rpq in (3, 8):
+                        _pt_rpq, _nt_rpq = "object", "string"
                     _names_rpq.append(_c)
                     _kinds_rpq.append(_kind_rpq)
                     _datas_rpq.append(_data_rpq)
@@ -15845,6 +15919,18 @@ class HybridFrame:
                     },
                     ensure_ascii=False,
                 ).encode("utf-8")
+                _arrow_schema_rpq = b""
+                if any(
+                    isinstance(_dt2, pd.ArrowDtype) or _dt2.kind == "m"
+                    for _dt2 in _df.dtypes
+                ):
+                    import base64 as _b64_rpq
+                    _tbl_rpq = pa.Table.from_pandas(
+                        _df, preserve_index=(_index_opt is not False)
+                    )
+                    _arrow_schema_rpq = _b64_rpq.b64encode(
+                        _tbl_rpq.schema.serialize()
+                    )
                 _core.write_parquet_rust(
                     str(path),
                     _names_rpq,
@@ -15856,6 +15942,7 @@ class HybridFrame:
                     int(_codec_rpq),
                     _auxs_rpq,
                     _codes_list_rpq,
+                    _arrow_schema_rpq,
                     _pmeta_rpq,
                 )
                 return True

@@ -652,3 +652,41 @@ def test_to_parquet_rust_writer_decimal_and_date(tmp_path):
                 pd.read_parquet(mine, engine=eng),
                 pd.read_parquet(ref, engine=eng),
             )
+
+
+def test_to_parquet_rust_writer_timedelta_arrow(tmp_path):
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "timedelta",
+            pd.DataFrame({"x": pd.to_timedelta(["1 days", None, "3 days"])}),
+        ),
+        (
+            "arrow_double",
+            pd.DataFrame(
+                {"x": pd.Series([1.5, None, 2.5], dtype="double[pyarrow]")}
+            ),
+        ),
+        (
+            "arrow_int64_noNA",
+            pd.DataFrame({"x": pd.Series([1, 2, 3], dtype="int64[pyarrow]")}),
+        ),
+    ]
+    for label, df in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(
+            mine, index=False
+        )
+        md = pq.read_metadata(mine)
+        assert md.created_by.startswith("hybrid-frame rust writer"), label
+        assert b"ARROW:schema" in (md.metadata or {}), label
+        df.to_parquet(ref, index=False)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
