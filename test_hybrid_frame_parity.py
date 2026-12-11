@@ -1987,3 +1987,56 @@ def test_to_parquet_rust_writer_quad_nested_list_columns(tmp_path):
     tr = pq.read_table(ref)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_merge_outer_masked_int_keys_and_dtype_promotion():
+    # Masked Int64 keys: one side materializes as float64 view (with
+    # NaN for NA), the other as int64; matching must still work, and
+    # outer order puts NA keys last like pandas. Result key dtype is
+    # Arrow int64 (the native join Arrow path), so dtype is not
+    # compared for the masked cases.
+    left = pd.DataFrame(
+        {"k": pd.array([1, 2, None], dtype="Int64"), "a": [1.0, 2.0, 3.0]}
+    )
+    right = pd.DataFrame(
+        {"k": pd.array([2, 3], dtype="Int64"), "b": [4.0, 5.0]}
+    )
+    for how in ("inner", "left", "outer"):
+        got = HybridFrame.from_pandas(left.copy()).merge(
+            HybridFrame.from_pandas(right.copy()), on="k", how=how
+        ).to_pandas(copy=False)
+        exp = left.merge(right, on="k", how=how)
+        with warnings.catch_warnings():
+            # Arrow-path nulls (<NA>) vs pandas masked nulls (NaN in
+            # float columns) trip pandas' null-like FutureWarning.
+            warnings.simplefilter("ignore", FutureWarning)
+            pd.testing.assert_frame_equal(got, exp, check_dtype=False)
+    # Both sides NA keys match each other (pandas semantics).
+    left2 = pd.DataFrame(
+        {"k": pd.array([1, None], dtype="Int64"), "a": [1, 2]}
+    )
+    right2 = pd.DataFrame(
+        {"k": pd.array([None, 2], dtype="Int64"), "b": [3, 4]}
+    )
+    got = HybridFrame.from_pandas(left2.copy()).merge(
+        HybridFrame.from_pandas(right2.copy()), on="k", how="outer"
+    ).to_pandas(copy=False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)
+        pd.testing.assert_frame_equal(
+            got, left2.merge(right2, on="k", how="outer"), check_dtype=False
+        )
+    # int32/int64 outer: sorted order and key dtype promotion.
+    l3 = pd.DataFrame({"k": np.array([1, 2], dtype=np.int32), "a": [1, 2]})
+    r3 = pd.DataFrame({"k": np.array([2, 3], dtype=np.int64), "b": [4, 5]})
+    got = HybridFrame.from_pandas(l3.copy()).merge(
+        HybridFrame.from_pandas(r3.copy()), on="k", how="outer"
+    ).to_pandas(copy=False)
+    pd.testing.assert_frame_equal(got, l3.merge(r3, on="k", how="outer"))
+    # Float NaN keys: outer order sorted with NaN last.
+    l4 = pd.DataFrame({"k": [1.0, np.nan, 3.0], "a": [1, 2, 3]})
+    r4 = pd.DataFrame({"k": [2.0, 4.0], "b": [4, 5]})
+    got = HybridFrame.from_pandas(l4.copy()).merge(
+        HybridFrame.from_pandas(r4.copy()), on="k", how="outer"
+    ).to_pandas(copy=False)
+    pd.testing.assert_frame_equal(got, l4.merge(r4, on="k", how="outer"))

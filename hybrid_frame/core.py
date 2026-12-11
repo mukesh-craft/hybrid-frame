@@ -4052,6 +4052,7 @@ class HybridFrame:
                 return False
         modes = []
         lstr, rstr, lnum, rnum = [], [], [], []
+        _sentinel_used = False
         for k in keys:
             if k not in self._df.columns or k not in other._df.columns:
                 return False
@@ -4082,6 +4083,22 @@ class HybridFrame:
                     lv, rv = lv64, rv64
                 if lv.dtype.kind not in "iuf" or rv.dtype.kind not in "iuf":
                     return False
+                if ld.kind in "iu" and rd.kind in "iu":
+                    # Masked integral views materialize as float64
+                    # (NaN for NA); unify to int64 with INT64_MIN as
+                    # the NA sentinel so both sides hash identically.
+                    _imin = np.iinfo(np.int64).min
+                    if lv.dtype.kind == "f":
+                        if bool(np.isnan(lv).any()):
+                            _sentinel_used = True
+                        lv = np.where(np.isnan(lv), _imin, lv).astype(np.int64)
+                    if rv.dtype.kind == "f":
+                        if bool(np.isnan(rv).any()):
+                            _sentinel_used = True
+                        rv = np.where(np.isnan(rv), _imin, rv).astype(np.int64)
+                elif (ld.kind == "f") != (rd.kind == "f") and ld.kind in "iuf" and rd.kind in "iuf":
+                    lv = lv.astype(np.float64, copy=False)
+                    rv = rv.astype(np.float64, copy=False)
                 modes.append(1)
                 lnum.append(lv)
                 rnum.append(rv)
@@ -4182,6 +4199,22 @@ class HybridFrame:
                                     ).all()
                                 ):
                                     _left_taken[_k] = _back
+                    # Coalescing unmatched right keys promotes the key
+                    # dtype like pandas concat (e.g. int32+int64 -> int64).
+                    for _k in keys:
+                        _ld = self._df[_k].dtype
+                        _rd = other._df[_k].dtype
+                        if _ld != _rd:
+                            _prom = pd.concat(
+                                [
+                                    pd.Series([], dtype=_ld),
+                                    pd.Series([], dtype=_rd),
+                                ]
+                            ).dtype
+                            if _prom != _left_taken[_k].dtype:
+                                _left_taken[_k] = _left_taken[_k].astype(
+                                    _prom, copy=False
+                                )
                 self._df = _left_taken
                 joined = self._df
             else:
@@ -4220,6 +4253,20 @@ class HybridFrame:
                 self._df = joined.to_pandas(types_mapper=_arrow_dtype_for)
         except Exception:
             return False
+        if (
+            outer_sort
+            and how_code == 3
+            and _sentinel_used
+            and not _keep_both_keys
+            and self._df is not None
+        ):
+            # The kernel sorts the INT64_MIN NA sentinel first; pandas
+            # outer order puts NA keys last.
+            self._df = (
+                self._df.sort_values(keys, na_position="last", kind="mergesort")
+                .reset_index(drop=True)
+            )
+            joined = self._df
         self._rows_hint = len(joined)
         self._skip_next_estimate = False
         return True
@@ -8104,7 +8151,13 @@ class HybridFrame:
             other_df = other.to_pandas(copy=False) if isinstance(other, HybridFrame) else other
             self._df = self._df.merge(other_df, on=on, how=how, **kwargs)
             return self
-        return self.join(other, on=on, how=how)
+        _how_up = " ".join(str(how).upper().split())
+        return self.join(
+            other,
+            on=on,
+            how=how,
+            outer_sort=_how_up in ("OUTER", "FULL", "FULL OUTER"),
+        )
 
     def _try_merge_left_on(self, other, left_on, right_on, how, kwargs) -> bool:
         """left_on/right_on merge composed from the native join:
