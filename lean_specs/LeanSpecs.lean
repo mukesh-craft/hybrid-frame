@@ -95,3 +95,14 @@ theorem depth14_slotPrefix : slotPrefix 14 = 13 := by decide
 theorem depth15_def_exact : defLevelCount 15 = 32 := by decide
 theorem depth16_def_overflows_five_bits :
     32 < defLevelCount 16 := by decide
+theorem depth15_schema : schemaCount 15 = 31 := by decide
+theorem depth15_path : pathCount 15 = 31 := by decide
+theorem depth15_def_levels : defLevelCount 15 = 32 := by decide
+theorem depth15_maxDef : maxDef 15 = 31 := by decide
+theorem depth15_maxRep : maxRep 15 = 15 := by decide
+theorem depth15_slotPrefix : slotPrefix 15 = 14 := by decide
+theorem depth15_rep_exact : 15 + 1 = 16 := by decide
+theorem depth16_schema : schemaCount 16 = 33 := by decide
+theorem depth16_path : pathCount 16 = 33 := by decide
+theorem depth16_slotPrefix : slotPrefix 16 = 15 := by decide
+theorem depth16_rep_overflows_four_bits : 16 < 16 + 1 := by decide
