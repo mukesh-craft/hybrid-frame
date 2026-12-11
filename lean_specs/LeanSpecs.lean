@@ -127,3 +127,9 @@ theorem depth17_def_levels : defLevelCount 17 = 36 := by decide
 theorem depth17_maxDef : maxDef 17 = 35 := by decide
 theorem depth17_maxRep : maxRep 17 = 17 := by decide
 theorem depth17_slotPrefix : slotPrefix 17 = 16 := by decide
+theorem depth18_schema : schemaCount 18 = 37 := by decide
+theorem depth18_path : pathCount 18 = 37 := by decide
+theorem depth18_def_levels : defLevelCount 18 = 38 := by decide
+theorem depth18_maxDef : maxDef 18 = 37 := by decide
+theorem depth18_maxRep : maxRep 18 = 18 := by decide
+theorem depth18_slotPrefix : slotPrefix 18 = 17 := by decide
