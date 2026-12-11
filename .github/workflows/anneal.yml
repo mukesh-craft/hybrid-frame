@@ -33,5 +33,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: anneal-receipts
-          path: anneal/receipt*.json
+          path: |
+            anneal/receipt*.json
+            anneal/artifacts-decide/**
           if-no-files-found: ignore
