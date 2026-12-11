@@ -32376,7 +32376,1801 @@ class HybridFrame:
                                 for _e26 in _e25
                             )
                         )
-                        if _is_septvigintuple_rpq:
+                        _is_octovigintuple_rpq = (
+                            bool(_nonnull_rpq)
+                            and all(
+                                isinstance(_v, (list, tuple))
+                                for _v in _nonnull_rpq
+                            )
+                            and all(
+                                _e is None
+                                or _e is pd.NA
+                                or _e is pd.NaT
+                                or isinstance(_e, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                            )
+                            and all(
+                                _e2 is None
+                                or _e2 is pd.NA
+                                or _e2 is pd.NaT
+                                or isinstance(_e2, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                            )
+                            and all(
+                                _e3 is None
+                                or _e3 is pd.NA
+                                or _e3 is pd.NaT
+                                or isinstance(_e3, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                            )
+                            and all(
+                                _e4 is None
+                                or _e4 is pd.NA
+                                or _e4 is pd.NaT
+                                or isinstance(_e4, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                            )
+                            and all(
+                                _e5 is None
+                                or _e5 is pd.NA
+                                or _e5 is pd.NaT
+                                or isinstance(_e5, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                            )
+                            and any(
+                                isinstance(_e5, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                            )
+                            and all(
+                                _e6 is None
+                                or _e6 is pd.NA
+                                or _e6 is pd.NaT
+                                or isinstance(_e6, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                            )
+                            and any(
+                                isinstance(_e6, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                            )
+                            and all(
+                                _e7 is None
+                                or _e7 is pd.NA
+                                or _e7 is pd.NaT
+                                or isinstance(_e7, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                            )
+                            and any(
+                                isinstance(_e7, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                            )
+                            and all(
+                                _e8 is None
+                                or _e8 is pd.NA
+                                or _e8 is pd.NaT
+                                or isinstance(_e8, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                            )
+                            and any(
+                                isinstance(_e8, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                            )
+                            and all(
+                                _e9 is None
+                                or _e9 is pd.NA
+                                or _e9 is pd.NaT
+                                or isinstance(_e9, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                            )
+                            and any(
+                                isinstance(_e9, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                            )
+                            and all(
+                                _e10 is None
+                                or _e10 is pd.NA
+                                or _e10 is pd.NaT
+                                or isinstance(_e10, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                            )
+                            and any(
+                                isinstance(_e10, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                            )
+                            and all(
+                                _e11 is None
+                                or _e11 is pd.NA
+                                or _e11 is pd.NaT
+                                or isinstance(_e11, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                            )
+                            and any(
+                                isinstance(_e11, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                            )
+                            and all(
+                                _e12 is None
+                                or _e12 is pd.NA
+                                or _e12 is pd.NaT
+                                or isinstance(_e12, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                            )
+                            and any(
+                                isinstance(_e12, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                            )
+                            and all(
+                                _e13 is None
+                                or _e13 is pd.NA
+                                or _e13 is pd.NaT
+                                or isinstance(_e13, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                            )
+                            and any(
+                                isinstance(_e13, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                            )
+                            and all(
+                                _e14 is None
+                                or _e14 is pd.NA
+                                or _e14 is pd.NaT
+                                or isinstance(_e14, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                            )
+                            and any(
+                                isinstance(_e14, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                            )
+                            and all(
+                                _e15 is None
+                                or _e15 is pd.NA
+                                or _e15 is pd.NaT
+                                or isinstance(_e15, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                            )
+                            and any(
+                                isinstance(_e15, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                            )
+                            and all(
+                                _e16 is None
+                                or _e16 is pd.NA
+                                or _e16 is pd.NaT
+                                or isinstance(_e16, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                            )
+                            and any(
+                                isinstance(_e16, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                            )
+                            and all(
+                                _e17 is None
+                                or _e17 is pd.NA
+                                or _e17 is pd.NaT
+                                or isinstance(_e17, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                            )
+                            and any(
+                                isinstance(_e17, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                            )
+                            and all(
+                                _e18 is None
+                                or _e18 is pd.NA
+                                or _e18 is pd.NaT
+                                or isinstance(_e18, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                            )
+                            and any(
+                                isinstance(_e18, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                            )
+                            and all(
+                                _e19 is None
+                                or _e19 is pd.NA
+                                or _e19 is pd.NaT
+                                or isinstance(_e19, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                            )
+                            and any(
+                                isinstance(_e19, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                            )
+                            and all(
+                                _e20 is None
+                                or _e20 is pd.NA
+                                or _e20 is pd.NaT
+                                or isinstance(_e20, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                            )
+                            and any(
+                                isinstance(_e20, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                            )
+                            and all(
+                                _e21 is None
+                                or _e21 is pd.NA
+                                or _e21 is pd.NaT
+                                or isinstance(_e21, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                            )
+                            and any(
+                                isinstance(_e21, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                            )
+                            and all(
+                                _e22 is None
+                                or _e22 is pd.NA
+                                or _e22 is pd.NaT
+                                or isinstance(_e22, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                            )
+                            and any(
+                                isinstance(_e22, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                            )
+                            and all(
+                                _e23 is None
+                                or _e23 is pd.NA
+                                or _e23 is pd.NaT
+                                or isinstance(_e23, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                            )
+                            and any(
+                                isinstance(_e23, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                            )
+                            and all(
+                                _e24 is None
+                                or _e24 is pd.NA
+                                or _e24 is pd.NaT
+                                or isinstance(_e24, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                            )
+                            and any(
+                                isinstance(_e24, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                            )
+                            and all(
+                                _e25 is None
+                                or _e25 is pd.NA
+                                or _e25 is pd.NaT
+                                or isinstance(_e25, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                                if isinstance(_e24, (list, tuple))
+                                for _e25 in _e24
+                            )
+                            and any(
+                                isinstance(_e25, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                                if isinstance(_e24, (list, tuple))
+                                for _e25 in _e24
+                            )
+                            and all(
+                                _e26 is None
+                                or _e26 is pd.NA
+                                or _e26 is pd.NaT
+                                or isinstance(_e26, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                                if isinstance(_e24, (list, tuple))
+                                for _e25 in _e24
+                                if isinstance(_e25, (list, tuple))
+                                for _e26 in _e25
+                            )
+                            and any(
+                                isinstance(_e26, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                                if isinstance(_e24, (list, tuple))
+                                for _e25 in _e24
+                                if isinstance(_e25, (list, tuple))
+                                for _e26 in _e25
+                            )
+                            and all(
+                                _e27 is None
+                                or _e27 is pd.NA
+                                or _e27 is pd.NaT
+                                or isinstance(_e27, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                                if isinstance(_e24, (list, tuple))
+                                for _e25 in _e24
+                                if isinstance(_e25, (list, tuple))
+                                for _e26 in _e25
+                                if isinstance(_e26, (list, tuple))
+                                for _e27 in _e26
+                            )
+                            and any(
+                                isinstance(_e27, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                                if isinstance(_e7, (list, tuple))
+                                for _e8 in _e7
+                                if isinstance(_e8, (list, tuple))
+                                for _e9 in _e8
+                                if isinstance(_e9, (list, tuple))
+                                for _e10 in _e9
+                                if isinstance(_e10, (list, tuple))
+                                for _e11 in _e10
+                                if isinstance(_e11, (list, tuple))
+                                for _e12 in _e11
+                                if isinstance(_e12, (list, tuple))
+                                for _e13 in _e12
+                                if isinstance(_e13, (list, tuple))
+                                for _e14 in _e13
+                                if isinstance(_e14, (list, tuple))
+                                for _e15 in _e14
+                                if isinstance(_e15, (list, tuple))
+                                for _e16 in _e15
+                                if isinstance(_e16, (list, tuple))
+                                for _e17 in _e16
+                                if isinstance(_e17, (list, tuple))
+                                for _e18 in _e17
+                                if isinstance(_e18, (list, tuple))
+                                for _e19 in _e18
+                                if isinstance(_e19, (list, tuple))
+                                for _e20 in _e19
+                                if isinstance(_e20, (list, tuple))
+                                for _e21 in _e20
+                                if isinstance(_e21, (list, tuple))
+                                for _e22 in _e21
+                                if isinstance(_e22, (list, tuple))
+                                for _e23 in _e22
+                                if isinstance(_e23, (list, tuple))
+                                for _e24 in _e23
+                                if isinstance(_e24, (list, tuple))
+                                for _e25 in _e24
+                                if isinstance(_e25, (list, tuple))
+                                for _e26 in _e25
+                                if isinstance(_e26, (list, tuple))
+                                for _e27 in _e26
+                            )
+                        )
+                        if _is_octovigintuple_rpq:
+                            (
+                                _flat_s28_rpq,
+                                _elem_valid_s28_rpq,
+                                _elem_kind_s28_rpq,
+                                _counts_s28_rpq,
+                                _valids_s28_rpq,
+                                _offs_s28_rpq,
+                            ) = _flatten_nested_rpq(
+                                _vals_list_rpq, _valid_rpq, 28
+                            )
+                            if _elem_kind_s28_rpq is None:
+                                _elem_kind_s28_rpq = 7
+                            if _elem_kind_s28_rpq == 7:
+                                _data_rpq = b""
+                                _elem_pt_s28_rpq = "empty"
+                            elif _elem_kind_s28_rpq == 0:
+                                _data_rpq = np.packbits(
+                                    np.array(_flat_s28_rpq, dtype=np.uint8),
+                                    bitorder="little",
+                                ).tobytes()
+                                _elem_pt_s28_rpq = "bool"
+                            elif _elem_kind_s28_rpq == 1:
+                                _data_rpq = np.array(_flat_s28_rpq, dtype=np.int64).tobytes()
+                                _elem_pt_s28_rpq = "int64"
+                            elif _elem_kind_s28_rpq == 2:
+                                _data_rpq = np.array(
+                                    [float(_e) for _e in _flat_s28_rpq], dtype=np.float64
+                                ).tobytes()
+                                _elem_pt_s28_rpq = "double"
+                            else:
+                                _buf_s28_rpq = bytearray()
+                                for _e_s28_rpq in _flat_s28_rpq:
+                                    _b_s28_rpq = _e_s28_rpq.encode("utf-8")
+                                    _buf_s28_rpq += len(_b_s28_rpq).to_bytes(
+                                        4, "little", signed=True
+                                    )
+                                    _buf_s28_rpq += _b_s28_rpq
+                                _data_rpq = bytes(_buf_s28_rpq)
+                                _elem_pt_s28_rpq = "unicode"
+                            _kind_rpq = 47
+                            _off_rpq = np.array(
+                                _offs_s28_rpq[28] + _offs_s28_rpq[27] + _offs_s28_rpq[26] + _offs_s28_rpq[25] + _offs_s28_rpq[24] + _offs_s28_rpq[23] + _offs_s28_rpq[22] + _offs_s28_rpq[21] + _offs_s28_rpq[20] + _offs_s28_rpq[19] + _offs_s28_rpq[18] + _offs_s28_rpq[17] + _offs_s28_rpq[16] + _offs_s28_rpq[15] + _offs_s28_rpq[14] + _offs_s28_rpq[13] + _offs_s28_rpq[12] + _offs_s28_rpq[11] + _offs_s28_rpq[10] + _offs_s28_rpq[9] + _offs_s28_rpq[8] + _offs_s28_rpq[7] + _offs_s28_rpq[6] + _offs_s28_rpq[5] + _offs_s28_rpq[4] + _offs_s28_rpq[3] + _offs_s28_rpq[2] + _offs_s28_rpq[1],
+                                dtype=np.int64,
+                            ).tobytes()
+                            _code_rpq = (
+                                np.array(
+                                    [
+                                        _counts_s28_rpq[_lv28]
+                                        for _lv28 in range(2, 29)
+                                    ],
+                                    dtype=np.int64,
+                                ).tobytes()
+                                + b"".join(
+                                    bytes(_valids_s28_rpq[_lv28])
+                                    for _lv28 in range(2, 29)
+                                )
+                                + bytes(_elem_valid_s28_rpq)
+                            )
+                            _aux_rpq = int(_elem_kind_s28_rpq)
+                            _pt_rpq = "list[" * 28 + _elem_pt_s28_rpq + "]" * 28
+                            _nt_rpq = (
+                                str(_dt) if isinstance(_dt, pd.ArrowDtype) else "object"
+                            )
+                        elif _is_septvigintuple_rpq:
                             (
                                 _flat_s27_rpq,
                                 _elem_valid_s27_rpq,
