@@ -40,6 +40,10 @@ yuv420p, silent AAC track, faststart) and writes
 `SCENES` table / scene functions at the top of `render_video.py` —
 edit text there and re-run.
 
+Narration: `python3 video/add_voice.py` regenerates the Daniel-voice
+narration (per-scene lines timed to the cut, tempo-fitted, loudness-
+normalized) and muxes it into the MP4. Re-run it after any re-render.
+
 QA: extract frames and look at them before shipping —
 
 ```bash
