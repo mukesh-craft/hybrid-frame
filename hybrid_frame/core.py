@@ -15223,6 +15223,8 @@ class HybridFrame:
                 for _c in _df.columns:
                     _s = _df[_c]
                     _dt = _s.dtype
+                    if HAS_PYARROW and isinstance(_dt, pd.ArrowDtype):
+                        raise ValueError("ArrowDtype outside rust parquet gate")
                     _valid_rpq = np.ascontiguousarray(
                         (~_s.isna()).to_numpy(dtype=np.uint8)
                     )
@@ -15234,8 +15236,6 @@ class HybridFrame:
                         and isinstance(_dt, pd.ArrowDtype)
                         and pa.types.is_boolean(_dt.pyarrow_dtype)
                     ):
-                        if not bool(_valid_rpq.all()):
-                            raise ValueError("masked bool outside rust parquet gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.uint8, na_value=0)
                         )
@@ -15244,37 +15244,35 @@ class HybridFrame:
                         _kind_rpq = 0
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _pt_rpq, _nt_rpq = "bool", "bool"
+                        _pt_rpq = "bool"
+                        _nt_rpq = str(_dt) if isinstance(_dt, pd.BooleanDtype) else "bool"
                     elif _dt.kind == "i" and getattr(_dt, "itemsize", 8) == 8:
-                        if not bool(_valid_rpq.all()):
-                            raise ValueError("masked int outside rust parquet gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.int64, na_value=0)
                         )
                         _kind_rpq = 1
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _pt_rpq, _nt_rpq = "int64", "int64"
+                        _pt_rpq = "int64"
+                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Int64Dtype) else "int64"
                     elif _dt.kind == "i" and getattr(_dt, "itemsize", None) == 4:
-                        if not bool(_valid_rpq.all()):
-                            raise ValueError("masked int32 outside rust parquet gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.int32, na_value=0)
                         )
                         _kind_rpq = 4
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _pt_rpq, _nt_rpq = "int32", "int32"
+                        _pt_rpq = "int32"
+                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Int32Dtype) else "int32"
                     elif _dt.kind == "u" and getattr(_dt, "itemsize", None) == 4:
-                        if not bool(_valid_rpq.all()):
-                            raise ValueError("masked uint32 outside rust parquet gate")
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.uint32, na_value=0)
                         )
                         _kind_rpq = 5
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _pt_rpq, _nt_rpq = "uint32", "uint32"
+                        _pt_rpq = "uint32"
+                        _nt_rpq = str(_dt) if isinstance(_dt, pd.UInt32Dtype) else "uint32"
                     elif _dt.kind == "f" and getattr(_dt, "itemsize", None) == 4:
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.float32, na_value=0.0)
@@ -15282,7 +15280,8 @@ class HybridFrame:
                         _kind_rpq = 6
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _pt_rpq, _nt_rpq = "float32", "float32"
+                        _pt_rpq = "float32"
+                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Float32Dtype) else "float32"
                     elif (
                         isinstance(_dt, pd.DatetimeTZDtype)
                         or (
@@ -15335,7 +15334,8 @@ class HybridFrame:
                         _kind_rpq = 2
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
-                        _pt_rpq, _nt_rpq = "float64", "float64"
+                        _pt_rpq = "float64"
+                        _nt_rpq = str(_dt) if isinstance(_dt, pd.Float64Dtype) else "float64"
                     elif _dt.kind == "O" and not isinstance(
                         _dt, (pd.StringDtype, pd.ArrowDtype)
                     ):
@@ -15424,180 +15424,322 @@ class HybridFrame:
                 _index_columns_rpq = []
                 if _index_opt is not False:
                     _ix_rpq = _df.index
+                    _mi_handled_rpq = False
                     if isinstance(_ix_rpq, pd.MultiIndex):
-                        raise ValueError("MultiIndex outside rust parquet gate")
-                    if _ix_rpq.name is not None and not isinstance(_ix_rpq.name, str):
-                        raise ValueError("non-str index name gate")
-                    _phys_rpq = (
-                        _ix_rpq.name
-                        if isinstance(_ix_rpq.name, str)
-                        else "__index_level_0__"
-                    )
-                    if _phys_rpq in _names_rpq:
-                        raise ValueError("index name collision gate")
-                    if _ix_rpq.name is None and not isinstance(
-                        _ix_rpq, pd.RangeIndex
-                    ):
-                        # unnamed physical index columns: fastparquet
-                        # infers a float index - delegate to pyarrow
-                        raise ValueError("unnamed index outside rust parquet gate")
-                    _virtual_range_rpq = False
-                    if isinstance(_ix_rpq, pd.RangeIndex) and _ix_rpq.name is None:
-                        # pyarrow writes unnamed RangeIndex as range
-                        # metadata only (no physical column).
-                        _virtual_range_rpq = True
-                        _index_columns_rpq.append(
-                            {
-                                "kind": "range",
-                                "name": None,
-                                "start": int(_ix_rpq.start),
-                                "stop": int(_ix_rpq.stop),
-                                "step": int(_ix_rpq.step),
-                            }
-                        )
-                    elif isinstance(_ix_rpq, pd.RangeIndex):
-                        _names_rpq.append(_phys_rpq)
-                        _kinds_rpq.append(1)
-                        _datas_rpq.append(
-                            np.arange(len(_df), dtype=np.int64).tobytes()
-                        )
-                        _offs_rpq.append(b"")
-                        _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
-                        _auxs_rpq.append(0)
-                        _codes_list_rpq.append(b"")
-                        _meta_cols_rpq.append(
-                            {
-                                "name": _ix_rpq.name,
-                                "field_name": _phys_rpq,
-                                "pandas_type": "int64",
-                                "numpy_type": "int64",
-                                "metadata": None,
-                            }
-                        )
-                    elif _ix_rpq.dtype.kind == "i" and getattr(
-                        _ix_rpq.dtype, "itemsize", 8
-                    ) == 8:
-                        if bool(pd.isna(_ix_rpq).any()):
-                            raise ValueError("masked index outside rust gate")
-                        _names_rpq.append(_phys_rpq)
-                        _kinds_rpq.append(1)
-                        _datas_rpq.append(
-                            np.ascontiguousarray(
-                                _ix_rpq.to_numpy(dtype=np.int64)
-                            ).tobytes()
-                        )
-                        _offs_rpq.append(b"")
-                        _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
-                        _auxs_rpq.append(0)
-                        _codes_list_rpq.append(b"")
-                        _meta_cols_rpq.append(
-                            {
-                                "name": _ix_rpq.name,
-                                "field_name": _phys_rpq,
-                                "pandas_type": "int64",
-                                "numpy_type": "int64",
-                                "metadata": None,
-                            }
-                        )
-                    elif _ix_rpq.dtype.kind == "M":
-                        _ix_dt = _ix_rpq.dtype
-                        if HAS_PYARROW and isinstance(_ix_dt, pd.ArrowDtype):
-                            raise ValueError("arrow timestamp index gate")
-                        if isinstance(_ix_dt, pd.DatetimeTZDtype):
-                            if _ix_dt.unit != "ns" or str(_ix_dt.tz) not in ("UTC", "utc"):
-                                raise ValueError("tz datetime index gate")
-                            _unit_ix = "ns"
-                            _tz_ix = str(_ix_dt.tz)
-                        else:
-                            _unit_ix = np.datetime_data(_ix_dt)[0]
-                            _tz_ix = None
-                            if _unit_ix == "s":
-                                raise ValueError("s-unit datetime index gate")
-                        _ix_s = pd.Series(_ix_rpq)
-                        _valid_ix = (~_ix_s.isna()).to_numpy(dtype=np.uint8)
-                        _vals_ix = np.ascontiguousarray(
-                            _ix_s.to_numpy(dtype=f"datetime64[{_unit_ix}]").view("int64")
-                        )
-                        _vals_ix = np.where(_valid_ix == 1, _vals_ix, 0).astype(
-                            np.int64, copy=False
-                        )
-                        _aux_ix = {"ms": 1, "us": 2, "ns": 3}[_unit_ix] | (
-                            (1 << 8) if _tz_ix is not None else 0
-                        )
-                        _names_rpq.append(_phys_rpq)
-                        _kinds_rpq.append(7)
-                        _datas_rpq.append(_vals_ix.tobytes())
-                        _offs_rpq.append(b"")
-                        _valids_rpq.append(np.ascontiguousarray(_valid_ix))
-                        _auxs_rpq.append(int(_aux_ix))
-                        _codes_list_rpq.append(b"")
-                        _meta_cols_rpq.append(
-                            {
-                                "name": _ix_rpq.name,
-                                "field_name": _phys_rpq,
-                                "pandas_type": "datetimetz"
-                                if _tz_ix is not None
-                                else "datetime",
-                                "numpy_type": f"datetime64[{_unit_ix}]",
-                                "metadata": {"timezone": _tz_ix}
-                                if _tz_ix is not None
-                                else None,
-                            }
-                        )
-                    elif _ix_rpq.dtype.kind == "O" or _is_arrow_string_dtype(
-                        _ix_rpq.dtype
-                    ):
-                        _ix_s = pd.Series(_ix_rpq)
-                        if _is_arrow_string_dtype(_ix_rpq.dtype):
-                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
-                                _arrow_string_buffers(_ix_s)
+                        for _lvl_i in range(len(_ix_rpq.levels)):
+                            _lvl_name = _ix_rpq.names[_lvl_i]
+                            if _lvl_name is not None and not isinstance(_lvl_name, str):
+                                raise ValueError("non-str MI level name gate")
+                            _phys_lvl = (
+                                _lvl_name
+                                if isinstance(_lvl_name, str)
+                                else f"__index_level_{_lvl_i}__"
                             )
-                        else:
-                            _chunked_ix = pa.chunked_array(
-                                [pa.array(_ix_rpq.tolist())]
+                            if _phys_lvl in _names_rpq:
+                                raise ValueError("MI level name collision gate")
+                            _lvl_s = pd.Series(_ix_rpq.get_level_values(_lvl_i))
+                            _lvl_dt = _lvl_s.dtype
+                            if HAS_PYARROW and isinstance(_lvl_dt, pd.ArrowDtype):
+                                raise ValueError("arrow MI level gate")
+                            _lvl_valid = np.ascontiguousarray(
+                                (~_lvl_s.isna()).to_numpy(dtype=np.uint8)
                             )
-                            if not (
-                                pa.types.is_string(_chunked_ix.type)
-                                or pa.types.is_large_string(_chunked_ix.type)
+                            _lvl_aux = 0
+                            _lvl_meta_extra = None
+                            if _lvl_dt.kind == "i" and getattr(_lvl_dt, "itemsize", 8) == 8:
+                                _names_rpq.append(_phys_lvl)
+                                _kinds_rpq.append(1)
+                                _datas_rpq.append(
+                                    np.ascontiguousarray(
+                                        _lvl_s.to_numpy(dtype=np.int64, na_value=0)
+                                    ).tobytes()
+                                )
+                                _offs_rpq.append(b"")
+                                _valids_rpq.append(_lvl_valid)
+                                _auxs_rpq.append(0)
+                                _codes_list_rpq.append(b"")
+                                _meta_cols_rpq.append(
+                                    {
+                                        "name": _lvl_name,
+                                        "field_name": _phys_lvl,
+                                        "pandas_type": "int64",
+                                        "numpy_type": str(_lvl_dt)
+                                        if isinstance(_lvl_dt, pd.Int64Dtype)
+                                        else "int64",
+                                        "metadata": None,
+                                    }
+                                )
+                            elif _lvl_dt.kind == "M":
+                                if isinstance(_lvl_dt, pd.DatetimeTZDtype):
+                                    if _lvl_dt.unit != "ns" or str(_lvl_dt.tz) not in ("UTC", "utc"):
+                                        raise ValueError("tz MI level gate")
+                                    _unit_lvl = "ns"
+                                    _tz_lvl = str(_lvl_dt.tz)
+                                else:
+                                    _unit_lvl = np.datetime_data(_lvl_dt)[0]
+                                    _tz_lvl = None
+                                    if _unit_lvl == "s":
+                                        raise ValueError("s-unit MI level gate")
+                                _lvl_aux = {"ms": 1, "us": 2, "ns": 3}[_unit_lvl] | (
+                                    (1 << 8) if _tz_lvl is not None else 0
+                                )
+                                if _tz_lvl is not None:
+                                    _lvl_meta_extra = {"timezone": _tz_lvl}
+                                _names_rpq.append(_phys_lvl)
+                                _kinds_rpq.append(7)
+                                _datas_rpq.append(
+                                    np.where(
+                                        _lvl_valid == 1,
+                                        np.ascontiguousarray(
+                                            _lvl_s.to_numpy(
+                                                dtype=f"datetime64[{_unit_lvl}]"
+                                            ).view("int64")
+                                        ),
+                                        0,
+                                    )
+                                    .astype(np.int64, copy=False)
+                                    .tobytes()
+                                )
+                                _offs_rpq.append(b"")
+                                _valids_rpq.append(_lvl_valid)
+                                _auxs_rpq.append(int(_lvl_aux))
+                                _codes_list_rpq.append(b"")
+                                _meta_cols_rpq.append(
+                                    {
+                                        "name": _lvl_name,
+                                        "field_name": _phys_lvl,
+                                        "pandas_type": "datetimetz"
+                                        if _tz_lvl is not None
+                                        else "datetime",
+                                        "numpy_type": f"datetime64[{_unit_lvl}]",
+                                        "metadata": _lvl_meta_extra,
+                                    }
+                                )
+                            elif _lvl_dt.kind == "O" and not isinstance(
+                                _lvl_dt, (pd.StringDtype, pd.ArrowDtype)
                             ):
-                                raise ValueError("non-string index gate")
-                            from pandas.core.arrays.arrow.array import (
-                                ArrowExtensionArray as _AEA_ix,
-                            )
+                                _chunked_lvl = pa.chunked_array(
+                                    [pa.array(_lvl_s.tolist())]
+                                )
+                                if not (
+                                    pa.types.is_string(_chunked_lvl.type)
+                                    or pa.types.is_large_string(_chunked_lvl.type)
+                                ):
+                                    raise ValueError("non-string MI level gate")
+                                from pandas.core.arrays.arrow.array import (
+                                    ArrowExtensionArray as _AEA_lvl,
+                                )
 
-                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
-                                _arrow_string_buffers(
-                                    pd.Series(_AEA_ix(_chunked_ix))
+                                _o_lvl, _d_lvl, _v_lvl, _hv_lvl, _vo_lvl = (
+                                    _arrow_string_buffers(
+                                        pd.Series(_AEA_lvl(_chunked_lvl))
+                                    )
+                                )
+                                _offs64_lvl = np.ascontiguousarray(
+                                    _o_lvl, dtype=np.int64
+                                )
+                                _base_lvl = (
+                                    int(_offs64_lvl[0]) if len(_offs64_lvl) else 0
+                                )
+                                _names_rpq.append(_phys_lvl)
+                                _kinds_rpq.append(3)
+                                _datas_rpq.append(
+                                    bytes(
+                                        np.asarray(_d_lvl, dtype=np.uint8)[
+                                            _base_lvl:
+                                        ]
+                                    )
+                                )
+                                _offs_rpq.append((_offs64_lvl - _base_lvl).tobytes())
+                                _valids_rpq.append(_lvl_valid)
+                                _auxs_rpq.append(0)
+                                _codes_list_rpq.append(b"")
+                                _meta_cols_rpq.append(
+                                    {
+                                        "name": _lvl_name,
+                                        "field_name": _phys_lvl,
+                                        "pandas_type": "unicode",
+                                        "numpy_type": "object",
+                                        "metadata": None,
+                                    }
+                                )
+                            else:
+                                raise ValueError("MI level dtype outside rust gate")
+                            _index_columns_rpq.append(_phys_lvl)
+                        _mi_handled_rpq = True
+                    if not _mi_handled_rpq:
+                        if _ix_rpq.name is not None and not isinstance(_ix_rpq.name, str):
+                            raise ValueError("non-str index name gate")
+                        _phys_rpq = (
+                            _ix_rpq.name
+                            if isinstance(_ix_rpq.name, str)
+                            else "__index_level_0__"
+                        )
+                        if _phys_rpq in _names_rpq:
+                            raise ValueError("index name collision gate")
+                        if _ix_rpq.name is None and not isinstance(
+                            _ix_rpq, pd.RangeIndex
+                        ):
+                            # unnamed physical index columns: fastparquet
+                            # infers a float index - delegate to pyarrow
+                            raise ValueError("unnamed index outside rust parquet gate")
+                        _virtual_range_rpq = False
+                        if isinstance(_ix_rpq, pd.RangeIndex) and _ix_rpq.name is None:
+                            # pyarrow writes unnamed RangeIndex as range
+                            # metadata only (no physical column).
+                            _virtual_range_rpq = True
+                            _index_columns_rpq.append(
+                                {
+                                    "kind": "range",
+                                    "name": None,
+                                    "start": int(_ix_rpq.start),
+                                    "stop": int(_ix_rpq.stop),
+                                    "step": int(_ix_rpq.step),
+                                }
+                            )
+                        elif isinstance(_ix_rpq, pd.RangeIndex):
+                            _names_rpq.append(_phys_rpq)
+                            _kinds_rpq.append(1)
+                            _datas_rpq.append(
+                                np.arange(len(_df), dtype=np.int64).tobytes()
+                            )
+                            _offs_rpq.append(b"")
+                            _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
+                            _auxs_rpq.append(0)
+                            _codes_list_rpq.append(b"")
+                            _meta_cols_rpq.append(
+                                {
+                                    "name": _ix_rpq.name,
+                                    "field_name": _phys_rpq,
+                                    "pandas_type": "int64",
+                                    "numpy_type": "int64",
+                                    "metadata": None,
+                                }
+                            )
+                        elif _ix_rpq.dtype.kind == "i" and getattr(
+                            _ix_rpq.dtype, "itemsize", 8
+                        ) == 8:
+                            if bool(pd.isna(_ix_rpq).any()):
+                                raise ValueError("masked index outside rust gate")
+                            _names_rpq.append(_phys_rpq)
+                            _kinds_rpq.append(1)
+                            _datas_rpq.append(
+                                np.ascontiguousarray(
+                                    _ix_rpq.to_numpy(dtype=np.int64)
+                                ).tobytes()
+                            )
+                            _offs_rpq.append(b"")
+                            _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
+                            _auxs_rpq.append(0)
+                            _codes_list_rpq.append(b"")
+                            _meta_cols_rpq.append(
+                                {
+                                    "name": _ix_rpq.name,
+                                    "field_name": _phys_rpq,
+                                    "pandas_type": "int64",
+                                    "numpy_type": "int64",
+                                    "metadata": None,
+                                }
+                            )
+                        elif _ix_rpq.dtype.kind == "M":
+                            _ix_dt = _ix_rpq.dtype
+                            if HAS_PYARROW and isinstance(_ix_dt, pd.ArrowDtype):
+                                raise ValueError("arrow timestamp index gate")
+                            if isinstance(_ix_dt, pd.DatetimeTZDtype):
+                                if _ix_dt.unit != "ns" or str(_ix_dt.tz) not in ("UTC", "utc"):
+                                    raise ValueError("tz datetime index gate")
+                                _unit_ix = "ns"
+                                _tz_ix = str(_ix_dt.tz)
+                            else:
+                                _unit_ix = np.datetime_data(_ix_dt)[0]
+                                _tz_ix = None
+                                if _unit_ix == "s":
+                                    raise ValueError("s-unit datetime index gate")
+                            _ix_s = pd.Series(_ix_rpq)
+                            _valid_ix = (~_ix_s.isna()).to_numpy(dtype=np.uint8)
+                            _vals_ix = np.ascontiguousarray(
+                                _ix_s.to_numpy(dtype=f"datetime64[{_unit_ix}]").view("int64")
+                            )
+                            _vals_ix = np.where(_valid_ix == 1, _vals_ix, 0).astype(
+                                np.int64, copy=False
+                            )
+                            _aux_ix = {"ms": 1, "us": 2, "ns": 3}[_unit_ix] | (
+                                (1 << 8) if _tz_ix is not None else 0
+                            )
+                            _names_rpq.append(_phys_rpq)
+                            _kinds_rpq.append(7)
+                            _datas_rpq.append(_vals_ix.tobytes())
+                            _offs_rpq.append(b"")
+                            _valids_rpq.append(np.ascontiguousarray(_valid_ix))
+                            _auxs_rpq.append(int(_aux_ix))
+                            _codes_list_rpq.append(b"")
+                            _meta_cols_rpq.append(
+                                {
+                                    "name": _ix_rpq.name,
+                                    "field_name": _phys_rpq,
+                                    "pandas_type": "datetimetz"
+                                    if _tz_ix is not None
+                                    else "datetime",
+                                    "numpy_type": f"datetime64[{_unit_ix}]",
+                                    "metadata": {"timezone": _tz_ix}
+                                    if _tz_ix is not None
+                                    else None,
+                                }
+                            )
+                        elif _ix_rpq.dtype.kind == "O" or _is_arrow_string_dtype(
+                            _ix_rpq.dtype
+                        ):
+                            _ix_s = pd.Series(_ix_rpq)
+                            if _is_arrow_string_dtype(_ix_rpq.dtype):
+                                _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                    _arrow_string_buffers(_ix_s)
+                                )
+                            else:
+                                _chunked_ix = pa.chunked_array(
+                                    [pa.array(_ix_rpq.tolist())]
+                                )
+                                if not (
+                                    pa.types.is_string(_chunked_ix.type)
+                                    or pa.types.is_large_string(_chunked_ix.type)
+                                ):
+                                    raise ValueError("non-string index gate")
+                                from pandas.core.arrays.arrow.array import (
+                                    ArrowExtensionArray as _AEA_ix,
+                                )
+
+                                _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                    _arrow_string_buffers(
+                                        pd.Series(_AEA_ix(_chunked_ix))
+                                    )
+                                )
+                            _offs64_ix = np.ascontiguousarray(_o_rpq, dtype=np.int64)
+                            _base_ix = int(_offs64_ix[0]) if len(_offs64_ix) else 0
+                            _names_rpq.append(_phys_rpq)
+                            _kinds_rpq.append(3)
+                            _datas_rpq.append(
+                                bytes(np.asarray(_d_rpq, dtype=np.uint8)[_base_ix:])
+                            )
+                            _offs_rpq.append((_offs64_ix - _base_ix).tobytes())
+                            _valids_rpq.append(
+                                np.ascontiguousarray(
+                                    (~_ix_s.isna()).to_numpy(dtype=np.uint8)
                                 )
                             )
-                        _offs64_ix = np.ascontiguousarray(_o_rpq, dtype=np.int64)
-                        _base_ix = int(_offs64_ix[0]) if len(_offs64_ix) else 0
-                        _names_rpq.append(_phys_rpq)
-                        _kinds_rpq.append(3)
-                        _datas_rpq.append(
-                            bytes(np.asarray(_d_rpq, dtype=np.uint8)[_base_ix:])
-                        )
-                        _offs_rpq.append((_offs64_ix - _base_ix).tobytes())
-                        _valids_rpq.append(
-                            np.ascontiguousarray(
-                                (~_ix_s.isna()).to_numpy(dtype=np.uint8)
+                            _auxs_rpq.append(0)
+                            _codes_list_rpq.append(b"")
+                            _meta_cols_rpq.append(
+                                {
+                                    "name": _ix_rpq.name,
+                                    "field_name": _phys_rpq,
+                                    "pandas_type": "unicode",
+                                    "numpy_type": "object",
+                                    "metadata": None,
+                                }
                             )
-                        )
-                        _auxs_rpq.append(0)
-                        _codes_list_rpq.append(b"")
-                        _meta_cols_rpq.append(
-                            {
-                                "name": _ix_rpq.name,
-                                "field_name": _phys_rpq,
-                                "pandas_type": "unicode",
-                                "numpy_type": "object",
-                                "metadata": None,
-                            }
-                        )
-                    else:
-                        raise ValueError("index dtype outside rust parquet gate")
-                    if not _virtual_range_rpq:
-                        _index_columns_rpq.append(_phys_rpq)
+                        else:
+                            raise ValueError("index dtype outside rust parquet gate")
+                        if not _virtual_range_rpq:
+                            _index_columns_rpq.append(_phys_rpq)
                 import json as _json_rpq
 
                 _codec_rpq = {

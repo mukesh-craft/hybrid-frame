@@ -409,13 +409,15 @@ def test_to_parquet_rust_writer_gated(tmp_path):
         pytest.importorskip("fastparquet") if eng == "fastparquet" else None
         back = pd.read_parquet(p, engine=eng)
         pd.testing.assert_frame_equal(back, df)
-    # masked int column is outside the gate -> pyarrow writer
+    # masked int column now routes through the Rust writer too
+    # (metadata-driven Int64 restoration, pairwise-verified in
+    # test_to_parquet_rust_writer_masked_and_multiindex)
     df2 = pd.DataFrame({"i": pd.array([1, None], dtype="Int64")})
     p2 = tmp_path / "masked.parquet"
     HybridFrame.from_pandas(df2.copy(), copy=False).to_parquet(
         p2, index=False, compression=None
     )
-    assert pq.read_metadata(p2).created_by.startswith("parquet-cpp")
+    assert pq.read_metadata(p2).created_by.startswith("hybrid-frame rust writer")
     pd.testing.assert_frame_equal(pd.read_parquet(p2), df2)
 
 
@@ -547,3 +549,54 @@ def test_to_parquet_rust_writer_dictionary_strings(tmp_path):
             pd.read_parquet(mine, engine=eng),
             pd.read_parquet(ref, engine=eng),
         )
+
+
+def test_to_parquet_rust_writer_masked_and_multiindex(tmp_path):
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "masked",
+            pd.DataFrame(
+                {
+                    "i": pd.array([1, None, 3], dtype="Int64"),
+                    "b": pd.array([True, None, False], dtype="boolean"),
+                    "f": pd.array([1.5, None, 2.5], dtype="Float64"),
+                }
+            ),
+            {"index": False},
+        ),
+        (
+            "mi_named",
+            pd.DataFrame(
+                {"v": [1, 2, 3]},
+                index=pd.MultiIndex.from_tuples(
+                    [("x", 1), ("y", 2), ("x", 3)], names=["L", "N"]
+                ),
+            ),
+            {},
+        ),
+        (
+            "mi_unnamed",
+            pd.DataFrame(
+                {"v": [1, 2, 3]},
+                index=pd.MultiIndex.from_tuples([("x", 1), ("y", 2), ("x", 3)]),
+            ),
+            {},
+        ),
+    ]
+    for label, df, kw in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine, **kw)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, **kw)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
