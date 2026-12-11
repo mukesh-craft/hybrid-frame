@@ -9018,6 +9018,8 @@ class HybridFrame:
             tseries = pd.Series(self._df.index)
         if tseries.dtype.kind != "M":
             return None
+        if getattr(tseries.dtype, "tz", None) is not None and str(tseries.dtype.tz) != "UTC":
+            return None  # binning is tz-local; pandas route
         try:
             times = np.ascontiguousarray(
                 tseries.to_numpy(dtype="datetime64[ns]").view("int64")
@@ -9118,8 +9120,17 @@ class HybridFrame:
                     pass
             data[c] = arr
         result = pd.DataFrame(data)
-        result.index = pd.DatetimeIndex(labels_ns, name=on)
-        return HybridFrame.from_pandas(result.reset_index(), copy=False)
+        _idx_name = on if on is not None else self._df.index.name
+        _ridx = pd.DatetimeIndex(labels_ns, name=_idx_name)
+        try:
+            _ridx.freq = pd.tseries.frequencies.to_offset(rule)
+        except Exception:
+            pass
+        _tz_r = getattr(tseries.dtype, "tz", None)
+        if _tz_r is not None:
+            _ridx = _ridx.tz_localize("UTC").tz_convert(_tz_r)
+        result.index = _ridx
+        return HybridFrame.from_pandas(result, copy=False)
 
     def _try_native_resample_weekly(self, rule, on, agg_name, _wm, label=None, closed=None, origin=None, offset=None):
         """Weekly resample (W/W-SUN/W-MON/... with optional multiplier)
@@ -9152,6 +9163,8 @@ class HybridFrame:
             tseries = pd.Series(self._df.index)
         if tseries.dtype.kind != "M":
             return None
+        if getattr(tseries.dtype, "tz", None) is not None and str(tseries.dtype.tz) != "UTC":
+            return None  # binning is tz-local; pandas route
         try:
             times = np.ascontiguousarray(
                 tseries.to_numpy(dtype="datetime64[ns]").view("int64")
@@ -9229,8 +9242,17 @@ class HybridFrame:
                     pass
             data[c] = arr
         result = pd.DataFrame(data)
-        result.index = pd.DatetimeIndex(_labels_ns, name=on)
-        return HybridFrame.from_pandas(result.reset_index(), copy=False)
+        _idx_name = on if on is not None else self._df.index.name
+        _ridx = pd.DatetimeIndex(_labels_ns, name=_idx_name)
+        try:
+            _ridx.freq = pd.tseries.frequencies.to_offset(rule)
+        except Exception:
+            pass
+        _tz_r = getattr(tseries.dtype, "tz", None)
+        if _tz_r is not None:
+            _ridx = _ridx.tz_localize("UTC").tz_convert(_tz_r)
+        result.index = _ridx
+        return HybridFrame.from_pandas(result, copy=False)
 
     def _try_native_resample(self, rule, on, agg_name, label=None, closed=None, origin=None, offset=None):
         """Native resample over sorted datetime buckets (fixed-width rules
@@ -9259,6 +9281,8 @@ class HybridFrame:
             tseries = pd.Series(self._df.index)
         if tseries.dtype.kind != "M":
             return None
+        if getattr(tseries.dtype, "tz", None) is not None and str(tseries.dtype.tz) != "UTC":
+            return None  # binning is tz-local; pandas route
         try:
             times = np.ascontiguousarray(
                 tseries.to_numpy(dtype="datetime64[ns]").view("int64")
@@ -9330,10 +9354,17 @@ class HybridFrame:
                     pass
             data[c] = arr
         result = pd.DataFrame(data)
-        result.index = pd.DatetimeIndex(
-            starts.view("datetime64[ns]"), name=on
-        )
-        return HybridFrame.from_pandas(result.reset_index(), copy=False)
+        _idx_name = on if on is not None else self._df.index.name
+        _ridx = pd.DatetimeIndex(starts.view("datetime64[ns]"), name=_idx_name)
+        try:
+            _ridx.freq = pd.tseries.frequencies.to_offset(rule)
+        except Exception:
+            pass
+        _tz_r = getattr(tseries.dtype, "tz", None)
+        if _tz_r is not None:
+            _ridx = _ridx.tz_localize("UTC").tz_convert(_tz_r)
+        result.index = _ridx
+        return HybridFrame.from_pandas(result, copy=False)
 
     def _resample_agg(self, rule, on, agg_name, **kwargs) -> "HybridFrame":
         if agg_name in ("mean", "sum", "std", "min", "max", "count", "median", "first", "last") and set(kwargs) <= {"label", "closed", "origin", "offset"}:
@@ -9345,6 +9376,7 @@ class HybridFrame:
             if _native is not None:
                 return _native
         self._to_pandas()
+        _parquet_cand = False
         if on is None and getattr(self._df.index.dtype, "kind", None) != "M":
             # Parquet-sourced frames carry the stored index as a column;
             # resample on it like the original DatetimeIndex.
@@ -9353,6 +9385,7 @@ class HybridFrame:
                     self._df[_cand].dtype, "kind", None
                 ) == "M":
                     on = _cand
+                    _parquet_cand = True
                     break
         if on is not None:
             resampler = self._df.set_index(on).resample(rule, **kwargs)
@@ -9363,9 +9396,18 @@ class HybridFrame:
                 )
             resampler = self._df.resample(rule, **kwargs)
         if agg_name in ("count", "first", "last"):
-            result = getattr(resampler, agg_name)().reset_index()
+            result = getattr(resampler, agg_name)()
         else:
-            result = resampler.agg(agg_name, numeric_only=True).reset_index()
+            result = resampler.agg(agg_name, numeric_only=True)
+        if _parquet_cand and not isinstance(result.index, pd.DatetimeIndex):
+            # Stored-index columns may be ArrowDtype timestamps; the
+            # frame they came from had a plain DatetimeIndex.
+            try:
+                _ridx = pd.DatetimeIndex(result.index)
+                _ridx.freq = pd.tseries.frequencies.to_offset(rule)
+                result.index = _ridx
+            except Exception:
+                pass
         return HybridFrame.from_pandas(result, copy=False)
 
     def resample_mean(self, rule, on=None, **kwargs) -> "HybridFrame":

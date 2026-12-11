@@ -1779,3 +1779,43 @@ def test_to_parquet_rust_writer_cast_int_widths_and_float16(tmp_path):
             pd.read_parquet(mine, engine=eng),
             pd.read_parquet(ref, engine=eng),
         )
+
+
+def test_resample_returns_datetimeindex(tmp_path):
+    df = pd.DataFrame(
+        {"v": [1.0, 2.0, 3.0, 4.0]},
+        index=pd.to_datetime(
+            ["2024-01-01 01:00", "2024-01-01 02:00", "2024-01-02 01:00", "2024-01-03 05:00"]
+        ),
+    )
+    for rule in ("D", "12h", "ME", "W"):
+        got = HybridFrame.from_pandas(df.copy(), copy=False).resample_mean(rule)
+        pd.testing.assert_frame_equal(got.to_pandas(copy=False), df.resample(rule).mean())
+    # Named index is preserved as the result index name.
+    df_named = df.copy()
+    df_named.index.name = "ts"
+    got = HybridFrame.from_pandas(df_named.copy(), copy=False).resample("D").sum()
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df_named.resample("D").sum()
+    )
+    # on= form: bin column becomes the DatetimeIndex (no extra column).
+    df_on = df.reset_index().rename(columns={"index": "ts"})
+    got = HybridFrame.from_pandas(df_on.copy(), copy=False).resample("D", on="ts").sum()
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df_on.resample("D", on="ts").sum()
+    )
+    # Non-UTC tz-aware index bins in local wall time like pandas.
+    df_tz = df.copy()
+    df_tz.index = df_tz.index.tz_localize("America/New_York")
+    got = HybridFrame.from_pandas(df_tz.copy(), copy=False).resample_mean("D")
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), df_tz.resample("D").mean()
+    )
+    # Parquet roundtrip keeps DatetimeIndex semantics through resample.
+    p = tmp_path / "resample.parquet"
+    HybridFrame.from_pandas(df_named.copy(), copy=False).to_parquet(p)
+    back = pd.read_parquet(p)
+    got = HybridFrame.from_pandas(back.copy(), copy=False).resample_mean("D")
+    pd.testing.assert_frame_equal(
+        got.to_pandas(copy=False), back.resample("D").mean()
+    )

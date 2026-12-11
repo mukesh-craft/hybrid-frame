@@ -197,7 +197,7 @@ def test_native_resample_daily_empty_bins():
     df = pd.DataFrame({"v": [1.0, 10.0, 100.0]}, index=idx)
     hf = HybridFrame.from_pandas(df.copy(), copy=False)
     out = hf.resample_mean("D").to_pandas(copy=False)
-    expected = df.resample("D").mean().reset_index()
+    expected = df.resample("D").mean()
     assert out.shape == expected.shape
     assert np.allclose(
         out["v"].astype(float), expected["v"].astype(float), equal_nan=True
@@ -218,8 +218,8 @@ def test_native_resample_monthly_and_decimal():
     df = pd.DataFrame({"v": [1.0, 10.0, 100.0]}, index=idx)
     hf = HybridFrame.from_pandas(df.copy(), copy=False)
     out = hf.resample_mean("ME").to_pandas(copy=False)
-    expected = df.resample("ME").mean().reset_index()
-    assert out["index"].tolist() == expected["index"].tolist()
+    expected = df.resample("ME").mean()
+    assert out.index.tolist() == expected.index.tolist()
     assert np.allclose(out["v"].astype(float), expected["v"].astype(float), equal_nan=True)
     dfd = pd.DataFrame({
         "k": pd.array(
