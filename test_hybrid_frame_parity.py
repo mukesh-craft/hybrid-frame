@@ -417,3 +417,45 @@ def test_to_parquet_rust_writer_gated(tmp_path):
     )
     assert pq.read_metadata(p2).created_by.startswith("parquet-cpp")
     pd.testing.assert_frame_equal(pd.read_parquet(p2), df2)
+
+
+def test_to_parquet_rust_writer_index_and_codecs(tmp_path):
+    import pyarrow.parquet as pq
+
+    base = pd.DataFrame(
+        {"i": [1, 2, 3], "f": [1.5, np.nan, 2.5], "s": ["a", None, "ccc"]}
+    )
+    cases = [
+        ("range_unnamed", base, {}),
+        ("range_named", base.set_index(pd.RangeIndex(3, name="r")), {}),
+        ("int_named", base.set_index(pd.Index([10, 20, 30], name="idx")), {}),
+        ("str_named", base.set_index(pd.Index(["p", "q", "r"], name="label")), {}),
+        ("gzip", base, {"index": False, "compression": "gzip"}),
+        ("snappy", base, {"index": False, "compression": "snappy"}),
+        (
+            "kinds32",
+            pd.DataFrame(
+                {
+                    "i32": np.array([1, 2, 3], dtype=np.int32),
+                    "u32": np.array([1, 2, 3000000000], dtype=np.uint32),
+                    "f32": np.array([1.5, 2.5, 3.5], dtype=np.float32),
+                }
+            ),
+            {"index": False, "compression": "gzip"},
+        ),
+    ]
+    for label, df, kw in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine, **kw)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref, **kw)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )

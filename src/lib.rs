@@ -21347,14 +21347,80 @@ fn pq_def_levels(valid: &[u8]) -> Vec<u8> {
     out
 }
 
-fn pq_page_header(page_data_len: usize, num_values: i64) -> Vec<u8> {
+fn pq_crc32(data: &[u8]) -> u32 {
+    let mut table = [0u32; 256];
+    for (i, slot) in table.iter_mut().enumerate() {
+        let mut c = i as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+        *slot = c;
+    }
+    let mut crc = 0xffff_ffffu32;
+    for &b in data {
+        crc = table[((crc ^ b as u32) & 0xff) as usize] ^ (crc >> 8);
+    }
+    crc ^ 0xffff_ffff
+}
+
+/// gzip container with stored (uncompressed) deflate blocks: valid
+/// gzip that any inflate decoder accepts, no flate2 dependency.
+fn pq_gzip_store(data: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = vec![0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0xff];
+    if data.is_empty() {
+        out.extend_from_slice(&[1, 0, 0, 0xff, 0xff]);
+    } else {
+        let mut chunks = data.chunks(65535).peekable();
+        while let Some(chunk) = chunks.next() {
+            out.push(if chunks.peek().is_none() { 1 } else { 0 });
+            let len = chunk.len() as u16;
+            out.extend_from_slice(&len.to_le_bytes());
+            out.extend_from_slice(&(!len).to_le_bytes());
+            out.extend_from_slice(chunk);
+        }
+    }
+    out.extend_from_slice(&pq_crc32(data).to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out
+}
+
+/// Snappy stream of literal runs only (valid snappy, no copies).
+fn pq_snappy_literal(data: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::with_capacity(data.len() + 16);
+    let mut v = data.len() as u64;
+    loop {
+        let b = (v & 0x7f) as u8;
+        v >>= 7;
+        if v == 0 {
+            out.push(b);
+            break;
+        }
+        out.push(b | 0x80);
+    }
+    for chunk in data.chunks(65536) {
+        let len = chunk.len();
+        if len <= 60 {
+            out.push(((len - 1) as u8) << 2);
+        } else if len <= 256 {
+            out.push(60 << 2);
+            out.push((len - 1) as u8);
+        } else {
+            out.push(61 << 2);
+            out.extend_from_slice(&((len - 1) as u16).to_le_bytes());
+        }
+        out.extend_from_slice(chunk);
+    }
+    out
+}
+
+fn pq_page_header(page_data_len: usize, comp_len: usize, num_values: i64) -> Vec<u8> {
     let mut w = Tw::new();
     // PageHeader {1: type=DATA_PAGE(0), 2: uncompressed, 3: compressed,
     //             5: data_page_header{1: num_values, 2: PLAIN(0),
     //                                  3: RLE(3), 4: RLE(3)}}
     w.f_i32(1, 0);
     w.f_i32(2, page_data_len as i32);
-    w.f_i32(3, page_data_len as i32);
+    w.f_i32(3, comp_len as i32);
     w.field(5, 12);
     w.begin();
     w.f_i32(1, num_values as i32);
@@ -21383,6 +21449,7 @@ fn write_parquet_rust<'py>(
     offsets_list: Vec<Bound<'py, PyAny>>,
     valids: Vec<Bound<'py, PyAny>>,
     nrows: i64,
+    codec: i64,
     pandas_meta: Vec<u8>,
 ) -> PyResult<i64> {
     let bad = |m: &str| PyValueError::new_err(format!("write_parquet_rust: {m}"));
@@ -21462,6 +21529,17 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
+            4..=6 => {
+                let data = bytes_of(&data_bufs[i]);
+                if data.len() != n * 4 {
+                    return Err(bad("numeric32 data length mismatch"));
+                }
+                for row in 0..n {
+                    if valid[row] != 0 {
+                        page.extend_from_slice(&data[row * 4..row * 4 + 4]);
+                    }
+                }
+            }
             3 => {
                 let data = bytes_of(&data_bufs[i]);
                 let offb = bytes_of(&off_bufs[i]);
@@ -21496,6 +21574,8 @@ fn write_parquet_rust<'py>(
             0 => 0,
             1 => 2,
             2 => 5,
+            4 | 5 => 1,
+            6 => 4,
             _ => 6,
         }
     };
@@ -21503,11 +21583,16 @@ fn write_parquet_rust<'py>(
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"PAR1");
     for page in &pages {
-        let hdr = pq_page_header(page.len(), nrows);
+        let comp: Vec<u8> = match codec {
+            1 => pq_snappy_literal(page), // SNAPPY
+            2 => pq_gzip_store(page),     // GZIP
+            _ => page.clone(),
+        };
+        let hdr = pq_page_header(page.len(), comp.len(), nrows);
         let page_off = out.len() as i64;
         out.extend_from_slice(&hdr);
-        out.extend_from_slice(page);
-        chunks.push((page_off, (hdr.len() + page.len()) as i64, 0));
+        out.extend_from_slice(&comp);
+        chunks.push((page_off, (hdr.len() + comp.len()) as i64, 0));
     }
     for c in chunks.iter_mut() {
         c.2 = c.0 + c.1;
@@ -21518,6 +21603,7 @@ fn write_parquet_rust<'py>(
     w.f_list(2, 12, ncols + 1);
     // root schema element
     w.begin();
+    w.f_i32(3, 0); // REQUIRED (root group, as parquet-cpp writes)
     w.f_str(4, b"schema");
     w.f_i32(5, ncols as i32);
     w.end();
@@ -21526,6 +21612,19 @@ fn write_parquet_rust<'py>(
         w.f_i32(1, ptype(kinds[i]));
         w.f_i32(3, 1); // OPTIONAL
         w.f_str(4, names[i].as_bytes());
+        if kinds[i] == 5 {
+            w.f_i32(6, 13); // converted_type UINT_32
+            // logicalType INTEGER(bitWidth=32, isSigned=false)
+            w.field(10, 12);
+            w.begin();
+            w.field(10, 12);
+            w.begin();
+            w.field(1, 3); // BYTE bitWidth
+            w.buf.push(32);
+            w.field(2, 2); // bool isSigned = FALSE
+            w.end();
+            w.end();
+        }
         if kinds[i] == 3 {
             w.f_i32(6, 0); // converted_type UTF8
             w.field(10, 12); // logicalType STRING union
@@ -21553,7 +21652,7 @@ fn write_parquet_rust<'py>(
         w.e_i32(3); // RLE
         w.f_list(3, 8, 1);
         w.e_str(names[i].as_bytes());
-        w.f_i32(4, 0); // UNCOMPRESSED
+        w.f_i32(4, codec as i32); // 0=UNCOMPRESSED 1=SNAPPY 2=GZIP
         w.f_i64(5, nrows);
         w.f_i64(6, chunks[i].1);
         w.f_i64(7, chunks[i].1);

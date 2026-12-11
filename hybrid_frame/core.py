@@ -15197,8 +15197,8 @@ class HybridFrame:
         if (
             not _is_fastparquet
             and _partition_cols is None
-            and _index_opt is False
-            and _compression in (None, "uncompressed", "UNCOMPRESSED")
+            and _compression
+            in (None, "uncompressed", "UNCOMPRESSED", "gzip", "GZIP", "snappy", "SNAPPY")
             and not _df.attrs
             and len(_df.columns) > 0
             and len(_df) > 0
@@ -15250,6 +15250,34 @@ class HybridFrame:
                         _data_rpq = _vals_rpq.tobytes()
                         _off_rpq = b""
                         _pt_rpq, _nt_rpq = "int64", "int64"
+                    elif _dt.kind == "i" and getattr(_dt, "itemsize", None) == 4:
+                        if not bool(_valid_rpq.all()):
+                            raise ValueError("masked int32 outside rust parquet gate")
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.int32, na_value=0)
+                        )
+                        _kind_rpq = 4
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq, _nt_rpq = "int32", "int32"
+                    elif _dt.kind == "u" and getattr(_dt, "itemsize", None) == 4:
+                        if not bool(_valid_rpq.all()):
+                            raise ValueError("masked uint32 outside rust parquet gate")
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.uint32, na_value=0)
+                        )
+                        _kind_rpq = 5
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq, _nt_rpq = "uint32", "uint32"
+                    elif _dt.kind == "f" and getattr(_dt, "itemsize", None) == 4:
+                        _vals_rpq = np.ascontiguousarray(
+                            _s.to_numpy(dtype=np.float32, na_value=0.0)
+                        )
+                        _kind_rpq = 6
+                        _data_rpq = _vals_rpq.tobytes()
+                        _off_rpq = b""
+                        _pt_rpq, _nt_rpq = "float32", "float32"
                     elif _dt.kind == "f" and getattr(_dt, "itemsize", 8) == 8:
                         _vals_rpq = np.ascontiguousarray(
                             _s.to_numpy(dtype=np.float64, na_value=0.0)
@@ -15301,12 +15329,160 @@ class HybridFrame:
                             "metadata": None,
                         }
                     )
+                _index_columns_rpq = []
+                if _index_opt is not False:
+                    _ix_rpq = _df.index
+                    if isinstance(_ix_rpq, pd.MultiIndex):
+                        raise ValueError("MultiIndex outside rust parquet gate")
+                    if _ix_rpq.name is not None and not isinstance(_ix_rpq.name, str):
+                        raise ValueError("non-str index name gate")
+                    _phys_rpq = (
+                        _ix_rpq.name
+                        if isinstance(_ix_rpq.name, str)
+                        else "__index_level_0__"
+                    )
+                    if _phys_rpq in _names_rpq:
+                        raise ValueError("index name collision gate")
+                    if _ix_rpq.name is None and not isinstance(
+                        _ix_rpq, pd.RangeIndex
+                    ):
+                        # unnamed physical index columns: fastparquet
+                        # infers a float index - delegate to pyarrow
+                        raise ValueError("unnamed index outside rust parquet gate")
+                    _virtual_range_rpq = False
+                    if isinstance(_ix_rpq, pd.RangeIndex) and _ix_rpq.name is None:
+                        # pyarrow writes unnamed RangeIndex as range
+                        # metadata only (no physical column).
+                        _virtual_range_rpq = True
+                        _index_columns_rpq.append(
+                            {
+                                "kind": "range",
+                                "name": None,
+                                "start": int(_ix_rpq.start),
+                                "stop": int(_ix_rpq.stop),
+                                "step": int(_ix_rpq.step),
+                            }
+                        )
+                    elif isinstance(_ix_rpq, pd.RangeIndex):
+                        _names_rpq.append(_phys_rpq)
+                        _kinds_rpq.append(1)
+                        _datas_rpq.append(
+                            np.arange(len(_df), dtype=np.int64).tobytes()
+                        )
+                        _offs_rpq.append(b"")
+                        _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
+                        _meta_cols_rpq.append(
+                            {
+                                "name": _ix_rpq.name,
+                                "field_name": _phys_rpq,
+                                "pandas_type": "int64",
+                                "numpy_type": "int64",
+                                "metadata": None,
+                            }
+                        )
+                    elif _ix_rpq.dtype.kind == "i" and getattr(
+                        _ix_rpq.dtype, "itemsize", 8
+                    ) == 8:
+                        if bool(pd.isna(_ix_rpq).any()):
+                            raise ValueError("masked index outside rust gate")
+                        _names_rpq.append(_phys_rpq)
+                        _kinds_rpq.append(1)
+                        _datas_rpq.append(
+                            np.ascontiguousarray(
+                                _ix_rpq.to_numpy(dtype=np.int64)
+                            ).tobytes()
+                        )
+                        _offs_rpq.append(b"")
+                        _valids_rpq.append(np.ones(len(_df), dtype=np.uint8))
+                        _meta_cols_rpq.append(
+                            {
+                                "name": _ix_rpq.name,
+                                "field_name": _phys_rpq,
+                                "pandas_type": "int64",
+                                "numpy_type": "int64",
+                                "metadata": None,
+                            }
+                        )
+                    elif _ix_rpq.dtype.kind == "O" or _is_arrow_string_dtype(
+                        _ix_rpq.dtype
+                    ):
+                        _ix_s = pd.Series(_ix_rpq)
+                        if _is_arrow_string_dtype(_ix_rpq.dtype):
+                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                _arrow_string_buffers(_ix_s)
+                            )
+                        else:
+                            _chunked_ix = pa.chunked_array(
+                                [pa.array(_ix_rpq.tolist())]
+                            )
+                            if not (
+                                pa.types.is_string(_chunked_ix.type)
+                                or pa.types.is_large_string(_chunked_ix.type)
+                            ):
+                                raise ValueError("non-string index gate")
+                            from pandas.core.arrays.arrow.array import (
+                                ArrowExtensionArray as _AEA_ix,
+                            )
+
+                            _o_rpq, _d_rpq, _v_rpq, _hv_rpq, _vo_rpq = (
+                                _arrow_string_buffers(
+                                    pd.Series(_AEA_ix(_chunked_ix))
+                                )
+                            )
+                        _offs64_ix = np.ascontiguousarray(_o_rpq, dtype=np.int64)
+                        _base_ix = int(_offs64_ix[0]) if len(_offs64_ix) else 0
+                        _names_rpq.append(_phys_rpq)
+                        _kinds_rpq.append(3)
+                        _datas_rpq.append(
+                            bytes(np.asarray(_d_rpq, dtype=np.uint8)[_base_ix:])
+                        )
+                        _offs_rpq.append((_offs64_ix - _base_ix).tobytes())
+                        _valids_rpq.append(
+                            np.ascontiguousarray(
+                                (~_ix_s.isna()).to_numpy(dtype=np.uint8)
+                            )
+                        )
+                        _meta_cols_rpq.append(
+                            {
+                                "name": _ix_rpq.name,
+                                "field_name": _phys_rpq,
+                                "pandas_type": "unicode",
+                                "numpy_type": "object",
+                                "metadata": None,
+                            }
+                        )
+                    else:
+                        raise ValueError("index dtype outside rust parquet gate")
+                    if not _virtual_range_rpq:
+                        _index_columns_rpq.append(_phys_rpq)
                 import json as _json_rpq
 
+                _codec_rpq = {
+                    None: 0,
+                    "uncompressed": 0,
+                    "UNCOMPRESSED": 0,
+                    "gzip": 2,
+                    "GZIP": 2,
+                    "snappy": 1,
+                    "SNAPPY": 1,
+                }[_compression]
+                _col_indexes_rpq = (
+                    [
+                        {
+                            "name": None,
+                            "field_name": None,
+                            "pandas_type": "unicode",
+                            "numpy_type": "object",
+                            "metadata": {"encoding": "UTF-8"},
+                        }
+                    ]
+                    if _index_columns_rpq
+                    else []
+                )
                 _pmeta_rpq = _json_rpq.dumps(
                     {
-                        "index_columns": [],
-                        "column_indexes": [],
+                        "index_columns": _index_columns_rpq,
+                        "column_indexes": _col_indexes_rpq,
                         "columns": _meta_cols_rpq,
                         "creator": {
                             "library": "hybrid-frame-rust",
@@ -15324,6 +15500,7 @@ class HybridFrame:
                     _offs_rpq,
                     _valids_rpq,
                     int(len(_df)),
+                    int(_codec_rpq),
                     _pmeta_rpq,
                 )
                 return True
