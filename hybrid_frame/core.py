@@ -16956,7 +16956,369 @@ class HybridFrame:
                                 for _e6 in _e5
                             )
                         )
-                        if _is_sept_rpq:
+                        _is_oct_rpq = (
+                            bool(_nonnull_rpq)
+                            and all(
+                                isinstance(_v, (list, tuple))
+                                for _v in _nonnull_rpq
+                            )
+                            and all(
+                                _e is None
+                                or _e is pd.NA
+                                or _e is pd.NaT
+                                or isinstance(_e, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                            )
+                            and all(
+                                _e2 is None
+                                or _e2 is pd.NA
+                                or _e2 is pd.NaT
+                                or isinstance(_e2, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                            )
+                            and all(
+                                _e3 is None
+                                or _e3 is pd.NA
+                                or _e3 is pd.NaT
+                                or isinstance(_e3, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                            )
+                            and all(
+                                _e4 is None
+                                or _e4 is pd.NA
+                                or _e4 is pd.NaT
+                                or isinstance(_e4, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                            )
+                            and all(
+                                _e5 is None
+                                or _e5 is pd.NA
+                                or _e5 is pd.NaT
+                                or isinstance(_e5, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                            )
+                            and any(
+                                isinstance(_e5, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                            )
+                            and all(
+                                _e6 is None
+                                or _e6 is pd.NA
+                                or _e6 is pd.NaT
+                                or isinstance(_e6, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                            )
+                            and any(
+                                isinstance(_e6, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                            )
+                            and all(
+                                _e7 is None
+                                or _e7 is pd.NA
+                                or _e7 is pd.NaT
+                                or isinstance(_e7, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                            )
+                            and any(
+                                isinstance(_e7, (list, tuple))
+                                for _v in _nonnull_rpq
+                                for _e in _v
+                                if isinstance(_e, (list, tuple))
+                                for _e2 in _e
+                                if isinstance(_e2, (list, tuple))
+                                for _e3 in _e2
+                                if isinstance(_e3, (list, tuple))
+                                for _e4 in _e3
+                                if isinstance(_e4, (list, tuple))
+                                for _e5 in _e4
+                                if isinstance(_e5, (list, tuple))
+                                for _e6 in _e5
+                                if isinstance(_e6, (list, tuple))
+                                for _e7 in _e6
+                            )
+                        )
+                        if _is_oct_rpq:
+                            _elem_kind_s8_rpq = None
+                            _flat_s8_rpq = []
+                            _l2_valid_s8_rpq = bytearray()
+                            _l3_valid_s8_rpq = bytearray()
+                            _l4_valid_s8_rpq = bytearray()
+                            _l5_valid_s8_rpq = bytearray()
+                            _l6_valid_s8_rpq = bytearray()
+                            _l7_valid_s8_rpq = bytearray()
+                            _l8_valid_s8_rpq = bytearray()
+                            _elem_valid_s8_rpq = bytearray()
+                            _l8_offs_s8_rpq = [0]
+                            _l7_offs_s8_rpq = [0]
+                            _l6_offs_s8_rpq = [0]
+                            _l5_offs_s8_rpq = [0]
+                            _l4_offs_s8_rpq = [0]
+                            _l3_offs_s8_rpq = [0]
+                            _l2_offs_s8_rpq = [0]
+                            _l1_offs_s8_rpq = [0]
+                            _c2_s8_rpq = 0
+                            _c3_s8_rpq = 0
+                            _c4_s8_rpq = 0
+                            _c5_s8_rpq = 0
+                            _c6_s8_rpq = 0
+                            _c7_s8_rpq = 0
+                            _c8_s8_rpq = 0
+                            _total_s8_rpq = 0
+                            for _v, _ok in zip(_vals_list_rpq, _valid_rpq):
+                                if not _ok:
+                                    _l1_offs_s8_rpq.append(_c2_s8_rpq)
+                                    continue
+                                for _l2_s8_rpq in _v:
+                                    _c2_s8_rpq += 1
+                                    if (
+                                        _l2_s8_rpq is None
+                                        or _l2_s8_rpq is pd.NA
+                                        or _l2_s8_rpq is pd.NaT
+                                    ):
+                                        _l2_valid_s8_rpq.append(0)
+                                    else:
+                                        _l2_valid_s8_rpq.append(1)
+                                        for _l3_s8_rpq in _l2_s8_rpq:
+                                            _c3_s8_rpq += 1
+                                            if (
+                                                _l3_s8_rpq is None
+                                                or _l3_s8_rpq is pd.NA
+                                                or _l3_s8_rpq is pd.NaT
+                                            ):
+                                                _l3_valid_s8_rpq.append(0)
+                                            else:
+                                                _l3_valid_s8_rpq.append(1)
+                                                for _l4_s8_rpq in _l3_s8_rpq:
+                                                    _c4_s8_rpq += 1
+                                                    if (
+                                                        _l4_s8_rpq is None
+                                                        or _l4_s8_rpq is pd.NA
+                                                        or _l4_s8_rpq is pd.NaT
+                                                    ):
+                                                        _l4_valid_s8_rpq.append(0)
+                                                    else:
+                                                        _l4_valid_s8_rpq.append(1)
+                                                        for _l5_s8_rpq in _l4_s8_rpq:
+                                                            _c5_s8_rpq += 1
+                                                            if (
+                                                                _l5_s8_rpq is None
+                                                                or _l5_s8_rpq is pd.NA
+                                                                or _l5_s8_rpq is pd.NaT
+                                                            ):
+                                                                _l5_valid_s8_rpq.append(0)
+                                                            else:
+                                                                _l5_valid_s8_rpq.append(1)
+                                                                for _l6_s8_rpq in _l5_s8_rpq:
+                                                                    _c6_s8_rpq += 1
+                                                                    if (
+                                                                        _l6_s8_rpq is None
+                                                                        or _l6_s8_rpq is pd.NA
+                                                                        or _l6_s8_rpq is pd.NaT
+                                                                    ):
+                                                                        _l6_valid_s8_rpq.append(0)
+                                                                    else:
+                                                                        _l6_valid_s8_rpq.append(1)
+                                                                        for _l7_s8_rpq in _l6_s8_rpq:
+                                                                            _c7_s8_rpq += 1
+                                                                            if (
+                                                                                _l7_s8_rpq is None
+                                                                                or _l7_s8_rpq is pd.NA
+                                                                                or _l7_s8_rpq is pd.NaT
+                                                                            ):
+                                                                                _l7_valid_s8_rpq.append(0)
+                                                                            else:
+                                                                                _l7_valid_s8_rpq.append(1)
+                                                                                for _l8_s8_rpq in _l7_s8_rpq:
+                                                                                    _c8_s8_rpq += 1
+                                                                                    if (
+                                                                                        _l8_s8_rpq is None
+                                                                                        or _l8_s8_rpq is pd.NA
+                                                                                        or _l8_s8_rpq is pd.NaT
+                                                                                    ):
+                                                                                        _l8_valid_s8_rpq.append(0)
+                                                                                    else:
+                                                                                        _l8_valid_s8_rpq.append(1)
+                                                                                        for _e_s8_rpq in _l8_s8_rpq:
+                                                                                            _total_s8_rpq += 1
+                                                                                            if (
+                                                                                                _e_s8_rpq is None
+                                                                                                or _e_s8_rpq is pd.NA
+                                                                                                or _e_s8_rpq is pd.NaT
+                                                                                            ):
+                                                                                                _elem_valid_s8_rpq.append(0)
+                                                                                                continue
+                                                                                            _elem_valid_s8_rpq.append(1)
+                                                                                            if isinstance(
+                                                                                                _e_s8_rpq,
+                                                                                                (bool, np.bool_),
+                                                                                            ):
+                                                                                                _ek_s8_rpq = 0
+                                                                                            elif isinstance(
+                                                                                                _e_s8_rpq,
+                                                                                                (int, np.integer),
+                                                                                            ):
+                                                                                                _ek_s8_rpq = 1
+                                                                                            elif isinstance(
+                                                                                                _e_s8_rpq,
+                                                                                                (float, np.floating),
+                                                                                            ):
+                                                                                                _ek_s8_rpq = 2
+                                                                                            elif isinstance(
+                                                                                                _e_s8_rpq, str
+                                                                                            ):
+                                                                                                _ek_s8_rpq = 3
+                                                                                            else:
+                                                                                                raise ValueError(
+                                                                                                    "oct list element gate"
+                                                                                                )
+                                                                                            if _elem_kind_s8_rpq is None:
+                                                                                                _elem_kind_s8_rpq = _ek_s8_rpq
+                                                                                            elif (
+                                                                                                _elem_kind_s8_rpq
+                                                                                                != _ek_s8_rpq
+                                                                                            ):
+                                                                                                if {
+                                                                                                    _elem_kind_s8_rpq,
+                                                                                                    _ek_s8_rpq,
+                                                                                                } == {1, 2}:
+                                                                                                    _elem_kind_s8_rpq = 2
+                                                                                                else:
+                                                                                                    raise ValueError(
+                                                                                                        "mixed oct element gate"
+                                                                                                    )
+                                                                                            _flat_s8_rpq.append(_e_s8_rpq)
+                                                                                    _l8_offs_s8_rpq.append(_total_s8_rpq)
+                                                                            _l7_offs_s8_rpq.append(_c8_s8_rpq)
+                                                                    _l6_offs_s8_rpq.append(_c7_s8_rpq)
+                                                            _l5_offs_s8_rpq.append(_c6_s8_rpq)
+                                                    _l4_offs_s8_rpq.append(_c5_s8_rpq)
+                                            _l3_offs_s8_rpq.append(_c4_s8_rpq)
+                                    _l2_offs_s8_rpq.append(_c3_s8_rpq)
+                                _l1_offs_s8_rpq.append(_c2_s8_rpq)
+                            if _elem_kind_s8_rpq is None:
+                                _elem_kind_s8_rpq = 7
+                            if _elem_kind_s8_rpq == 7:
+                                _data_rpq = b""
+                                _elem_pt_s8_rpq = "empty"
+                            elif _elem_kind_s8_rpq == 0:
+                                _data_rpq = np.packbits(
+                                    np.array(_flat_s8_rpq, dtype=np.uint8),
+                                    bitorder="little",
+                                ).tobytes()
+                                _elem_pt_s8_rpq = "bool"
+                            elif _elem_kind_s8_rpq == 1:
+                                _data_rpq = np.array(_flat_s8_rpq, dtype=np.int64).tobytes()
+                                _elem_pt_s8_rpq = "int64"
+                            elif _elem_kind_s8_rpq == 2:
+                                _data_rpq = np.array(
+                                    [float(_e) for _e in _flat_s8_rpq], dtype=np.float64
+                                ).tobytes()
+                                _elem_pt_s8_rpq = "double"
+                            else:
+                                _buf_s8_rpq = bytearray()
+                                for _e_s8_rpq in _flat_s8_rpq:
+                                    _b_s8_rpq = _e_s8_rpq.encode("utf-8")
+                                    _buf_s8_rpq += len(_b_s8_rpq).to_bytes(
+                                        4, "little", signed=True
+                                    )
+                                    _buf_s8_rpq += _b_s8_rpq
+                                _data_rpq = bytes(_buf_s8_rpq)
+                                _elem_pt_s8_rpq = "unicode"
+                            _kind_rpq = 27
+                            _off_rpq = np.array(
+                                _l8_offs_s8_rpq + _l7_offs_s8_rpq + _l6_offs_s8_rpq + _l5_offs_s8_rpq
+                                + _l4_offs_s8_rpq + _l3_offs_s8_rpq + _l2_offs_s8_rpq
+                                + _l1_offs_s8_rpq, dtype=np.int64
+                            ).tobytes()
+                            _code_rpq = (
+                                np.array(
+                                    [_c2_s8_rpq, _c3_s8_rpq, _c4_s8_rpq, _c5_s8_rpq, _c6_s8_rpq, _c7_s8_rpq, _c8_s8_rpq],
+                                    dtype=np.int64,
+                                ).tobytes()
+                                + bytes(_l2_valid_s8_rpq)
+                                + bytes(_l3_valid_s8_rpq)
+                                + bytes(_l4_valid_s8_rpq)
+                                + bytes(_l5_valid_s8_rpq)
+                                + bytes(_l6_valid_s8_rpq)
+                                + bytes(_l7_valid_s8_rpq)
+                                + bytes(_l8_valid_s8_rpq)
+                                + bytes(_elem_valid_s8_rpq)
+                            )
+                            _aux_rpq = int(_elem_kind_s8_rpq)
+                            _pt_rpq = "list[" * 8 + _elem_pt_s8_rpq + "]" * 8
+                            _nt_rpq = (
+                                str(_dt) if isinstance(_dt, pd.ArrowDtype) else "object"
+                            )
+                        elif _is_sept_rpq:
                             _elem_kind_s7_rpq = None
                             _flat_s7_rpq = []
                             _l2_valid_s7_rpq = bytearray()
