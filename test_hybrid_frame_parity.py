@@ -1534,3 +1534,81 @@ def test_to_parquet_rust_writer_integer_widths(tmp_path):
     tr = pq.read_table(ref)
     assert tm.schema.equals(tr.schema)
     assert tm.to_pylist() == tr.to_pylist()
+
+
+def test_to_parquet_rust_writer_binary_columns(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    cases = [
+        (
+            "object_bytes",
+            pd.DataFrame(
+                {"x": [b"abc", None, b"", b"\x00\xff"], "v": [1, 2, 3, 4]}
+            ),
+        ),
+        (
+            "object_bytearray",
+            pd.DataFrame({"x": [bytearray(b"ab"), b"cd"], "v": [1, 2]}),
+        ),
+        (
+            "arrow_binary",
+            pd.DataFrame(
+                {
+                    "x": pd.array([b"abc", None, b"d"], dtype="binary[pyarrow]"),
+                    "v": [1, 2, 3],
+                }
+            ),
+        ),
+        (
+            "arrow_large_binary",
+            pd.DataFrame(
+                {
+                    "x": pd.array(
+                        [b"abc", None], dtype="large_binary[pyarrow]"
+                    ),
+                    "v": [1, 2],
+                }
+            ),
+        ),
+    ]
+    for label, df in cases:
+        mine = tmp_path / f"{label}-mine.parquet"
+        ref = tmp_path / f"{label}-ref.parquet"
+        HybridFrame.from_pandas(df.copy(), copy=False).to_parquet(mine)
+        assert pq.read_metadata(mine).created_by.startswith(
+            "hybrid-frame rust writer"
+        ), label
+        df.to_parquet(ref)
+        for eng in ("pyarrow", "fastparquet"):
+            if eng == "fastparquet":
+                pytest.importorskip("fastparquet")
+            pd.testing.assert_frame_equal(
+                pd.read_parquet(mine, engine=eng),
+                pd.read_parquet(ref, engine=eng),
+            )
+
+    # Struct binary / large_binary leaves.
+    st = pa.struct(
+        [("b", pa.binary()), ("lb", pa.large_binary()), ("n", pa.int64())]
+    )
+    arr = pa.array(
+        [
+            {"b": b"xy", "lb": b"zz", "n": 1},
+            None,
+            {"b": None, "lb": None, "n": 2},
+        ],
+        type=st,
+    )
+    df_struct = pd.DataFrame(
+        {"s": pd.array(arr, dtype=pd.ArrowDtype(st)), "v": [1, 2, 3]}
+    )
+    mine = tmp_path / "struct-mine.parquet"
+    ref = tmp_path / "struct-ref.parquet"
+    HybridFrame.from_pandas(df_struct.copy(), copy=False).to_parquet(mine)
+    assert pq.read_metadata(mine).created_by.startswith("hybrid-frame rust writer")
+    df_struct.to_parquet(ref)
+    tm = pq.read_table(mine)
+    tr = pq.read_table(ref)
+    assert tm.schema.equals(tr.schema)
+    assert tm.to_pylist() == tr.to_pylist()

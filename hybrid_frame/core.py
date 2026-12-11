@@ -15761,13 +15761,26 @@ class HybridFrame:
                                             _slot_st_rpq, copy=False
                                         )
                                     ).tobytes()
-                            elif pa.types.is_string(
-                                _ft_st_rpq
-                            ) or pa.types.is_large_string(_ft_st_rpq):
-                                _kind_st_rpq = 3
+                            elif (
+                                pa.types.is_string(_ft_st_rpq)
+                                or pa.types.is_large_string(_ft_st_rpq)
+                                or pa.types.is_binary(_ft_st_rpq)
+                                or pa.types.is_large_binary(_ft_st_rpq)
+                            ):
+                                _kind_st_rpq = (
+                                    19
+                                    if (
+                                        pa.types.is_binary(_ft_st_rpq)
+                                        or pa.types.is_large_binary(_ft_st_rpq)
+                                    )
+                                    else 3
+                                )
                                 _odt_st_rpq = (
                                     np.int32
-                                    if pa.types.is_string(_ft_st_rpq)
+                                    if (
+                                        pa.types.is_string(_ft_st_rpq)
+                                        or pa.types.is_binary(_ft_st_rpq)
+                                    )
                                     else np.int64
                                 )
                                 _offs_arr_st_rpq = np.frombuffer(
@@ -16421,6 +16434,53 @@ class HybridFrame:
                             _data_rpq = bytes(_buf_date_rpq)
                             _off_rpq = b""
                             _pt_rpq, _nt_rpq = "date", "object"
+                        elif _nonnull_rpq and all(
+                            isinstance(_v, (bytes, bytearray))
+                            for _v in _nonnull_rpq
+                        ):
+                            _arr_bin_rpq = pa.Table.from_pandas(
+                                _df[[_c]], preserve_index=False
+                            ).column(0).combine_chunks()
+                            if not (
+                                pa.types.is_binary(_arr_bin_rpq.type)
+                                or pa.types.is_large_binary(_arr_bin_rpq.type)
+                            ):
+                                raise ValueError("binary type gate")
+                            if _arr_bin_rpq.offset != 0:
+                                _arr_bin_rpq = pa.array(
+                                    _arr_bin_rpq.to_pylist(),
+                                    type=_arr_bin_rpq.type,
+                                )
+                            _binbufs_rpq = _arr_bin_rpq.buffers()
+                            _odt_bin_rpq = (
+                                np.int32
+                                if pa.types.is_binary(_arr_bin_rpq.type)
+                                else np.int64
+                            )
+                            _offs_bin_rpq = np.frombuffer(
+                                _binbufs_rpq[1], dtype=_odt_bin_rpq
+                            )[: len(_df) + 1].astype(np.int64)
+                            _base_bin_rpq = int(_offs_bin_rpq[0])
+                            _data_rpq = (
+                                bytes(
+                                    _binbufs_rpq[2][
+                                        _base_bin_rpq : int(_offs_bin_rpq[-1])
+                                    ]
+                                )
+                                if _binbufs_rpq[2] is not None
+                                else b""
+                            )
+                            _off_rpq = (_offs_bin_rpq - _base_bin_rpq).tobytes()
+                            _kind_rpq = 19
+                            if isinstance(_dt, pd.ArrowDtype):
+                                _pt_rpq = (
+                                    "object"
+                                    if pa.types.is_large_binary(_dt.pyarrow_dtype)
+                                    else "bytes"
+                                )
+                                _nt_rpq = str(_dt)
+                            else:
+                                _pt_rpq, _nt_rpq = "bytes", "object"
                         else:
                             _codes64_rpq, _uniques_rpq = pd.factorize(
                                 _s, use_na_sentinel=True

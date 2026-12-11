@@ -21767,7 +21767,7 @@ fn write_parquet_rust<'py>(
                     }
                 }
             }
-            3 => {
+            3 | 19 => {
                 let data = bytes_of(&data_bufs[i]);
                 let offb = bytes_of(&off_bufs[i]);
                 if offb.len() != (n + 1) * 8 {
@@ -22135,7 +22135,7 @@ fn write_parquet_rust<'py>(
                         mx = Some(b.to_le_bytes().to_vec());
                     }
                 }
-                3 | 8 => {
+                3 | 8 | 19 => {
                     let data = bytes_of(&data_bufs[i]);
                     let offb = bytes_of(&off_bufs[i]);
                     let cnt = offb.len() / 8 - 1;
@@ -22149,7 +22149,7 @@ fn write_parquet_rust<'py>(
                         v.extend_from_slice(&data[s0 as usize..s1 as usize]);
                         v
                     };
-                    if kinds[i] == 3 {
+                    if kinds[i] == 3 || kinds[i] == 19 {
                         for row in 0..n {
                             if valid[row] != 0 {
                                 let b = plain(offs[row], offs[row + 1]);
