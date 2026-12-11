@@ -52,12 +52,16 @@ assumptions (what was proven vs. assumed/trusted).
   reference model `decideInt` mirroring the Rust decision table);
   its transcription was machine-checked against the compiled Rust
   body and the Python mirror over 423,360 input combinations
-  (0 mismatches). Remaining for CI (Ubuntu): Lean elaboration of
-  the spec, capture-shape assumptions (single body at index 0),
-  and completing the two `?_` proof holes in `Proof.lean`
-  (BodyVerified + property via MirWp) using captured MIR
-  (`--artifacts`). Locally, verify fails at toolchain discovery
-  (`anneal-rustc-capture` missing) before any spec parsing.
+  CI status (Ubuntu, runs 48759119169 et seq.): capture of the
+  verbatim-extraction probe crate succeeds, Lean toolchain
+  admits, and specification preflight passes; verification then
+  fails only at the two `?_` proof holes in `Proof.lean`
+  (`proof_failed`, phase `audit`). The captured `decide` MIR
+  (437 lines, single body at index 0, branching blocks) is
+  collected via `--artifacts` for proof authoring following the
+  corpus `executes_*` pattern; completing it needs iterative
+  Lean elaboration cycles on a Linux host. Locally (macOS),
+  verify still stops at toolchain discovery before spec parsing.
 - **Local macOS runs are blocked** at toolchain setup:
   `the downloadable alpha toolchain requires x86-64 Linux with glibc`.
   The `--local-archive` route needs a Nix-built omnibus; Nix on
