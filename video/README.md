@@ -40,9 +40,12 @@ yuv420p, silent AAC track, faststart) and writes
 `SCENES` table / scene functions at the top of `render_video.py` —
 edit text there and re-run.
 
-Narration: `python3 video/add_voice.py` regenerates the Daniel-voice
-narration (per-scene lines timed to the cut, tempo-fitted, loudness-
-normalized) and muxes it into the MP4. Re-run it after any re-render.
+Narration: `python3 video/add_voice.py` regenerates the EmmaNeural
+(Edge TTS) narration — per-scene lines tempo-fitted and hard-trimmed
+to their slots, per-segment loudnorm with fades, final loudnorm +
+limiter — and muxes it into the MP4. Requires `edge-tts` on PATH
+(`pip install edge-tts`); falls back to the best macOS system voice
+when unavailable. Re-render the silent cut first, then re-run it.
 
 QA: extract frames and look at them before shipping —
 

@@ -34,9 +34,6 @@ LINES = [
     (46, 6, "Start with one line. pip install hybrid-frame.", 165),
 ]
 TOTAL = max(start + slot for start, slot, _, _ in LINES)
-VOICE_PREFS = ["Eddy (English (US))", "Flo (English (US))", "Daniel"]
-
-
 def run(cmd, **kw):
     return subprocess.run(cmd, check=True, **kw)
 
@@ -50,14 +47,38 @@ def dur_of(path):
     return float(out.stdout.strip())
 
 
-def pick_voice():
+EDGE_VOICE = "en-US-EmmaNeural"
+SAY_PREFS = ["Eddy (English (US))", "Flo (English (US))", "Daniel"]
+
+
+def pick_engine():
+    """Prefer Microsoft Edge neural TTS (natural, energetic voices);
+    fall back to the newest macOS system voice available."""
+    if shutil.which("edge-tts"):
+        return "edge", EDGE_VOICE
     listing = subprocess.run(
         ["say", "-v", "?"], capture_output=True, text=True, check=True
     ).stdout
-    for name in VOICE_PREFS:
-        if name.split(" (")[0] in listing and name in listing:
-            return name
-    return VOICE_PREFS[-1]
+    for name in SAY_PREFS:
+        if name in listing:
+            return "say", name
+    return "say", SAY_PREFS[-1]
+
+
+def gen_line(engine, voice, text, rate_wpm, out_wav, tmp):
+    """Generate one narration line as a 44.1kHz mono WAV."""
+    if engine == "edge":
+        pct = int(round((rate_wpm - 175) / 175 * 100))
+        mp3 = str(tmp / (out_wav.stem + ".mp3"))
+        run(["edge-tts", "--voice", voice, f"--rate={pct:+d}%", "--text", text,
+             "--write-media", mp3])
+        src = mp3
+    else:
+        aiff = str(tmp / (out_wav.stem + ".aiff"))
+        run(["say", "-v", voice, "-r", str(int(rate_wpm)), "-o", aiff, text])
+        src = aiff
+    run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", src,
+         "-ar", "44100", "-ac", "1", str(out_wav)])
 
 
 def original_audio_is_silent(path):
@@ -87,8 +108,8 @@ def main():
     for tool in ("ffmpeg", "ffprobe", "say"):
         if not shutil.which(tool):
             sys.exit(f"{tool} not found on PATH")
-    voice = pick_voice()
-    print(f"voice: {voice}")
+    engine, voice = pick_engine()
+    print(f"voice: {voice} (engine: {engine})")
     import os as _os
     keep_original = not original_audio_is_silent(VIDEO)
     if keep_original and not _os.environ.get("HF_FORCE_VOICE"):
@@ -99,11 +120,8 @@ def main():
     inputs, filters = [], []
     next_input = 0
     for i, (start, slot, line, rate) in enumerate(LINES):
-        aiff = tmp / f"line{i}.aiff"
-        run(["say", "-v", voice, "-r", str(rate), "-o", str(aiff), line])
         wav = tmp / f"line{i}.wav"
-        run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(aiff),
-             "-ar", "44100", "-ac", "1", str(wav)])
+        gen_line(engine, voice, line, rate, wav, tmp)
         raw = dur_of(wav)
         target = slot - 0.6  # breathing room at the end of each scene
         tempo = max(0.8, min(1.45, raw / target))
