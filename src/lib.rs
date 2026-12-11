@@ -21428,6 +21428,7 @@ fn pq_compress(codec: i64, data: &[u8]) -> Result<Vec<u8>, String> {
             Ok(out)
         }
         6 => zstd::bulk::compress(data, 3).map_err(|e| e.to_string()), // ZSTD
+        7 => Ok(lz4_flex::block::compress(data)), // LZ4_RAW
         _ => Ok(data.to_vec()),
     }
 }

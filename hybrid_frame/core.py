@@ -15198,7 +15198,7 @@ class HybridFrame:
             not _is_fastparquet
             and _partition_cols is None
             and _compression
-            in (None, "uncompressed", "UNCOMPRESSED", "gzip", "GZIP", "snappy", "SNAPPY", "zstd", "ZSTD", "brotli", "BROTLI")
+            in (None, "uncompressed", "UNCOMPRESSED", "gzip", "GZIP", "snappy", "SNAPPY", "zstd", "ZSTD", "brotli", "BROTLI", "lz4", "LZ4")
             and not _df.attrs
             and len(_df.columns) > 0
             and len(_df) > 0
@@ -15896,6 +15896,8 @@ class HybridFrame:
                     "ZSTD": 6,
                     "brotli": 4,
                     "BROTLI": 4,
+                    "lz4": 7,
+                    "LZ4": 7,
                 }[_compression]
                 _col_indexes_rpq = (
                     [
@@ -15957,7 +15959,7 @@ class HybridFrame:
             and _partition_cols is not None
             and _index_opt is False
             and _compression
-            in (None, "uncompressed", "UNCOMPRESSED", "gzip", "GZIP", "snappy", "SNAPPY", "zstd", "ZSTD", "brotli", "BROTLI")
+            in (None, "uncompressed", "UNCOMPRESSED", "gzip", "GZIP", "snappy", "SNAPPY", "zstd", "ZSTD", "brotli", "BROTLI", "lz4", "LZ4")
             and not _df.attrs
             and len(_df) > 0
             and isinstance(path, (str, os.PathLike))
