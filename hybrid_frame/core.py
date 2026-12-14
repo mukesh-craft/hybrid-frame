@@ -1743,6 +1743,49 @@ class HybridFrame:
                 except Exception:
                     pass
         self._df[col] = arr
+    def _assign_kernel_array(self, col: str, arr: np.ndarray, tag: str) -> None:
+        """Assign a caller-allocated kernel output array to a column.
+
+        Plain columns take ownership of the array with no copy. ArrowDtype
+        columns adopt the buffer zero-copy when the output dtype exactly
+        matches the Arrow type and the source column was null-free (the
+        kernels here run on null-free inputs, so outputs need no validity
+        bitmap); otherwise fall back to the copying `pd.array` cast.
+        """
+        orig = self._df[col].dtype
+        if isinstance(orig, pd.ArrowDtype):
+            _compat = (
+                (tag in ("f64", "f32") and orig.kind == "f")
+                or (tag == "i64" and orig.kind in "iu")
+                or (tag == "bool" and orig.kind == "b")
+            )
+            if _compat:
+                if (
+                    HAS_PYARROW
+                    and _ARROW_NUMPY_DTYPE.get(str(orig.pyarrow_dtype)) == arr.dtype
+                ):
+                    try:
+                        _nulls = self._df[col].array.__arrow_array__().null_count
+                    except Exception:
+                        _nulls = None
+                    if _nulls == 0:
+                        try:
+                            _pa_arr = pa.Array.from_buffers(
+                                orig.pyarrow_dtype,
+                                len(arr),
+                                buffers=[None, pa.py_buffer(arr)],
+                            )
+                            self._df[col] = pd.array(_pa_arr, dtype=orig)
+                            return
+                        except Exception:
+                            pass
+                try:
+                    self._df[col] = pd.array(arr, dtype=orig)
+                    return
+                except Exception:
+                    pass
+        self._df[col] = arr
+
 
     def _try_parallel_columnar(
         self,
@@ -1780,6 +1823,18 @@ class HybridFrame:
                 view = _numeric_numpy_view(self._df[c])
             except Exception:
                 continue
+            if (
+                HAS_PYARROW
+                and isinstance(self._df[c].dtype, pd.ArrowDtype)
+                and _ARROW_NUMPY_DTYPE.get(str(self._df[c].dtype.pyarrow_dtype))
+                != view.dtype
+            ):
+                # Nullable Arrow ints surface as float64 views (NaN for
+                # nulls): lossy for large values and dtype-changing.
+                # Leave those columns to the pandas fallback, which
+                # preserves ArrowDtype semantics exactly.
+                continue
+
             if isinstance(view, np.ndarray) and view.dtype.kind in kinds:
                 eligible.append((c, view))
         total = sum(len(v) for _, v in eligible)
@@ -1792,17 +1847,25 @@ class HybridFrame:
         if not eligible or type(self)._PANDAS_THREADS == 1 or total < _gate:
             return set()
         try:
-            raw_list, tags = _core.parallel_columnar(
+            _outs = []
+            for _c, _v in eligible:
+                if op in (4, 9, 10) and _v.dtype.kind in "iu":
+                    _odt = np.dtype("float64")
+                else:
+                    _odt = _v.dtype
+                _outs.append(np.empty(len(_v), dtype=_odt))
+            tags = _core.parallel_columnar(
                 op,
                 [v for _, v in eligible],
+                _outs,
                 [float(params.get(c, (np.nan, np.nan))[0]) for c, _ in eligible],
                 [float(params.get(c, (np.nan, np.nan))[1]) for c, _ in eligible],
             )
         except Exception:
             return set()
         handled = set()
-        for (c, _), raw, tag in zip(eligible, raw_list, tags):
-            self._assign_kernel_column(c, raw, tag)
+        for (c, _), _arr, tag in zip(eligible, _outs, tags):
+            self._assign_kernel_array(c, _arr, tag)
             handled.add(c)
         return handled
 
@@ -2476,13 +2539,22 @@ class HybridFrame:
                     self._df[_c] = _vals
 
     def _to_pandas(
-        self, force: bool = False, arrow_dtype: bool = True
+        self, force: bool = False, arrow_dtype: bool = True, _shallow_detach: bool = False
     ) -> "HybridFrame":
         self._flush_pending_sort()
         if self._engine is Engine.PANDAS_DATAFRAME:
             if getattr(self, "_df_shared", False) and self._df is not None:
-                self._df = self._df.copy()
-                self._df_shared = False
+                if _shallow_detach:
+                    # Assign-only ops (clip/cumsum): swap in a fresh block
+                    # manager without copying blocks. Their kernels and
+                    # fallbacks replace columns wholesale, so caller-owned
+                    # blocks are never written; untouched blocks stay shared
+                    # and _df_shared stays set, so any later op that may
+                    # mutate blocks in place still deep-detaches first.
+                    self._df = self._df.copy(deep=False)
+                else:
+                    self._df = self._df.copy()
+                    self._df_shared = False
             return self
         if self._relation is None:
             raise HybridFrameError("No data loaded in HybridFrame.")
@@ -5100,7 +5172,7 @@ class HybridFrame:
             except duckdb.Error as e:
                 raise HybridFrameError(f"clip failed: {e}") from e
             return self
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         num_cols = self._get_numeric_columns()
         if num_cols:
             _params = {}
@@ -135043,7 +135115,7 @@ class HybridFrame:
                 except duckdb.Error as e:
                     raise HybridFrameError(f"{op.lower()} failed: {e}") from e
                 return self
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         _op_code = {"SUM": _K_CUMSUM, "PRODUCT": _K_CUMPROD, "MIN": _K_CUMMIN, "MAX": _K_CUMMAX}[op]
         _num_cols = self._get_numeric_columns()
         _handled = self._try_parallel_columnar(_op_code, _num_cols, params={})

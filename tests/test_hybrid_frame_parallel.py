@@ -660,3 +660,83 @@ def test_corr_cov_native_pairwise():
     # below the element gate this delegates; either way values must match
     assert np.allclose(np.asarray(hf.corr(), float), np.asarray(df.corr(), float), equal_nan=True)
     assert np.allclose(np.asarray(hf.cov(), float), np.asarray(df.cov(), float), equal_nan=True)
+
+
+def test_clip_cumsum_caller_frame_not_mutated_copy_false():
+    # Shallow detach: clip/cumsum on a copy=False frame replace columns
+    # wholesale and must never write into the caller's blocks, including
+    # untouched string columns and columns handled by the fallback path.
+    rng = np.random.default_rng(7)
+    n = 20_000
+    df = pd.DataFrame(
+        {
+            "x": rng.normal(0, 10, n),
+            "k": rng.integers(-50, 50, n),
+            "dept": rng.choice(["eng", "mkt"], n),
+        }
+    )
+    snap_x = df["x"].to_numpy().copy()
+    snap_k = df["k"].to_numpy().copy()
+    snap_dept = df["dept"].to_numpy().copy()
+    hf = HybridFrame.from_pandas(df, copy=False)
+    hf.clip(lower=-5, upper=5)
+    assert np.array_equal(df["x"].to_numpy(), snap_x)
+    assert np.array_equal(df["k"].to_numpy(), snap_k)
+    assert (df["dept"].to_numpy() == snap_dept).all()
+    out = hf.to_pandas(copy=False)
+    _assert_close(out["x"], np.clip(snap_x, -5, 5))
+    assert (out["dept"].to_numpy() == snap_dept).all()
+
+    hf2 = HybridFrame.from_pandas(df, copy=False)
+    hf2.cumsum()
+    assert np.array_equal(df["x"].to_numpy(), snap_x)
+    assert np.array_equal(df["k"].to_numpy(), snap_k)
+    out2 = hf2.to_pandas(copy=False)
+    _assert_close(out2["x"], pd.Series(snap_x).cumsum())
+    assert (out2["k"].to_numpy() == pd.Series(snap_k).cumsum().to_numpy()).all()
+    assert str(out2["k"].dtype) == str(df["k"].dtype)
+
+
+def test_clip_cumsum_arrow_dtype_preserved():
+    pa = pytest.importorskip("pyarrow")
+    df = pd.DataFrame(
+        {
+            "x": pd.array([1.0, None, 10.0, -2.0], dtype=pd.ArrowDtype(pa.float64())),
+            "k": pd.array([3, None, 7, 1], dtype=pd.ArrowDtype(pa.int64())),
+        }
+    )
+    hf = HybridFrame.from_pandas(df.copy(), copy=False)
+    hf.clip(lower=0, upper=5)
+    out = hf.to_pandas(copy=False)
+    assert str(out["x"].dtype) == "double[pyarrow]"
+    assert str(out["k"].dtype) == "int64[pyarrow]"
+    assert out["x"].isna().tolist() == [False, True, False, False]
+    assert out["x"].dropna().tolist() == [1.0, 5.0, 0.0]
+    assert out["k"].dropna().tolist() == [3, 5, 1]
+
+    hf2 = HybridFrame.from_pandas(df.copy(), copy=False)
+    hf2.cumsum()
+    out2 = hf2.to_pandas(copy=False)
+    expected = df.cumsum()
+    assert str(out2["x"].dtype) == "double[pyarrow]"
+    assert out2["x"].isna().tolist() == expected["x"].isna().tolist()
+    assert out2["x"].dropna().tolist() == expected["x"].dropna().tolist()
+
+
+def test_cum_ops_nan_skipna_semantics():
+    # Regression: kernel cum* must match pandas skipna semantics — NaN
+    # positions emit NaN, accumulation resumes after them (previously a
+    # single NaN poisoned SUM/PROD forever and MIN/MAX emitted the
+    # running extremum at NaN positions).
+    vals = [1.0, np.nan, 3.0, 4.0, np.nan, -2.0]
+    df = pd.DataFrame({"x": vals})
+    for name in ("cumsum", "cumprod", "cummin", "cummax"):
+        hf = HybridFrame.from_pandas(df.copy(), copy=False)
+        getattr(hf, name)()
+        _assert_close(hf.to_pandas(copy=False)["x"], getattr(df, name)()["x"])
+    # Leading NaNs
+    df2 = pd.DataFrame({"x": [np.nan, np.nan, 5.0]})
+    for name in ("cumsum", "cumprod", "cummin", "cummax"):
+        hf = HybridFrame.from_pandas(df2.copy(), copy=False)
+        getattr(hf, name)()
+        _assert_close(hf.to_pandas(copy=False)["x"], getattr(df2, name)()["x"])

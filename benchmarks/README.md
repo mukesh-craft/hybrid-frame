@@ -56,10 +56,10 @@ Same 1M-row mixed frame unless noted. HybridFrame numbers include
 | Operation | pandas | HybridFrame | Notes |
 |---|---|---|---|
 | Chain: filter → sort desc → head(10) | 175.6 ms | **56.4 ms** | pending-plan stepwise flush (heavier than the fused groupby chain) |
-| `clip` numeric-only (2 cols, copy inside timing for both) | 9.81 ms | **3.23 ms** | parallel elementwise kernel |
-| `cumsum` numeric-only (2 cols, copy inside timing for both) | 7.63 ms | **2.68 ms** | blocked parallel scan |
-| `clip` mixed frame (copy inside timing for both) | 30.86 ms | 37.16 ms | string-column wrap/copy overhead dominates the kernel on mixed frames |
-| `cumsum` mixed frame (copy inside timing for both) | 28.00 ms | 37.97 ms | same overhead caveat |
+| `clip` numeric-only (2 cols, copy inside timing for both) | 6.07 ms | **2.28 ms** | parallel elementwise kernel, in-place outputs (re-measured median-of-7 after the Dec 2026 kernel fix) |
+| `cumsum` numeric-only (2 cols, copy inside timing for both) | 12.98 ms | **2.66 ms** | blocked parallel scan, in-place outputs |
+| `clip` mixed frame (copy inside timing for both) | 38.18 ms | **33.63 ms** | dominated by the shared `df.copy()` in the timer; HybridFrame op-only on the same frame: 2.26 ms |
+| `cumsum` mixed frame (copy inside timing for both) | 51.57 ms | **40.83 ms** | same copy-dominated caveat; HybridFrame op-only: 1.78 ms |
 | Parquet write (mixed frame, default codec) | 165.2 ms (9.26 MB, pyarrow) | 241.6 ms (12.4 MB, Rust writer) | Rust writer is **slower and larger** here despite the real Snappy compressor (hash-table match search); it is a coverage/dependency win, not a speed win |
 
 ## How to read these numbers

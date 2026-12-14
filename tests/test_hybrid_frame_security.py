@@ -113,3 +113,38 @@ def test_to_pickle_url_never_writes_locally(tmp_path, monkeypatch):
     with pytest.raises(ImportError):
         HybridFrame.from_pandas(df.copy()).to_pickle("s3://bucket/x.pkl")
     assert not (tmp_path / "s3:" / "bucket" / "x.pkl").exists()
+
+
+def test_parallel_columnar_rejects_invalid_buffers():
+    # In-place kernel contract: writable, contiguous, correctly typed,
+    # non-aliasing outputs of matching length; invalid op codes rejected.
+    core = pytest.importorskip("hybrid_frame._core")
+    a = np.array([1.0, 2.0, 3.0])
+    ro = np.frombuffer(b"\x00" * 24, dtype=np.float64)
+    ro.flags.writeable = False
+    with pytest.raises(ValueError):
+        core.parallel_columnar(99, [a], [np.empty(3)], [], [])
+    with pytest.raises(ValueError):
+        core.parallel_columnar(-1, [a], [np.empty(3)], [], [])
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [a], [ro], [], [])
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [a], [a], [], [])  # aliased in/out
+    big = np.arange(6, dtype=np.float64)
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [big[:3]], [big[1:4]], [], [])  # overlapping
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [a], [np.empty(3, dtype=np.int32)], [], [])
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [a], [np.empty(3, dtype=np.float32)], [], [])
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [a], [np.empty(2)], [], [])
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [a], [], [], [])
+    with pytest.raises(ValueError):
+        core.parallel_columnar(5, [a], [np.empty(6)[::2]], [], [])
+    out = np.empty(3)
+    assert core.parallel_columnar(5, [a], [out], [], []) == ["f64"]
+    assert out.tolist() == [1.0, 3.0, 6.0]
+    empty_out = np.empty(0)
+    assert core.parallel_columnar(5, [np.empty(0)], [empty_out], [], []) == ["f64"]
