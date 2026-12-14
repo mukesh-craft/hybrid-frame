@@ -1127,6 +1127,76 @@ fn flatten_nested_rpq_packed<'py>(
 }
 
 
+/// Rust detector for the Parquet prep nested-list depth flags
+/// (`_is_<depth>_rpq` genexp chains in core.py). For a sample of
+/// valid (non-null) rows returns (depths, nested) where, with
+/// level_ok[lv] = every element at level lv is null-or-list and
+/// level_has[lv] = some element at level lv is a list/tuple:
+///   flag(d)  = all rows list/tuple and all level_ok[2..=d] and
+///              level_has[d]          (d in 3..=52)
+///   nested   = all rows list/tuple and level_ok[2] and level_has[2]
+/// Empty sample or any non-list row yields no flags, matching the
+/// short-circuit `and` semantics of the genexp definitions.
+#[pyfunction]
+fn detect_nested_depths<'py>(
+    py: Python<'py>,
+    sample: Bound<'py, PyAny>,
+) -> PyResult<(Vec<i64>, bool)> {
+    let pd_mod = PyModule::import_bound(py, "pandas")?;
+    let na_obj = pd_mod.getattr("NA")?;
+    let nat_obj = pd_mod.getattr("NaT")?;
+    let is_null = |o: &Bound<'py, PyAny>| -> bool {
+        o.is_none() || o.as_ptr() == na_obj.as_ptr() || o.as_ptr() == nat_obj.as_ptr()
+    };
+    let is_seq = |o: &Bound<'py, PyAny>| -> bool {
+        o.is_instance_of::<pyo3::types::PyList>() || o.is_instance_of::<pyo3::types::PyTuple>()
+    };
+    let n = sample.len()?;
+    if n == 0 {
+        return Ok((Vec::new(), false));
+    }
+    let mut rows: Vec<Bound<'py, PyAny>> = Vec::with_capacity(n);
+    for i in 0..n {
+        let row = sample.get_item(i)?;
+        if !is_seq(&row) {
+            return Ok((Vec::new(), false));
+        }
+        rows.push(row);
+    }
+    let mut level_ok = [true; 53];
+    let mut level_has = [false; 53];
+    let mut stack: Vec<(Bound<'py, PyAny>, usize)> = Vec::new();
+    for row in &rows {
+        for j in 0..row.len()? {
+            stack.push((row.get_item(j)?, 2));
+        }
+        while let Some((node, lv)) = stack.pop() {
+            if is_null(&node) {
+                continue;
+            }
+            if is_seq(&node) {
+                level_has[lv] = true;
+                if lv < 52 {
+                    for j in 0..node.len()? {
+                        stack.push((node.get_item(j)?, lv + 1));
+                    }
+                }
+            } else {
+                level_ok[lv] = false;
+            }
+        }
+    }
+    let nested = level_ok[2] && level_has[2];
+    let mut depths: Vec<i64> = Vec::new();
+    for d in 3..=52usize {
+        if level_has[d] && (2..=d).all(|lv| level_ok[lv]) {
+            depths.push(d as i64);
+        }
+    }
+    Ok((depths, nested))
+}
+
+
 enum OutBuf {
     Bool(Vec<bool>),
     F32(Vec<f32>),
@@ -102568,6 +102638,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(parallel_columnar, m)?)?;
     m.add_function(wrap_pyfunction!(flatten_nested_rpq, m)?)?;
     m.add_function(wrap_pyfunction!(flatten_nested_rpq_packed, m)?)?;
+    m.add_function(wrap_pyfunction!(detect_nested_depths, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_groupby, m)?)?;
     m.add_function(wrap_pyfunction!(groupby_int_keys, m)?)?;
     m.add_function(wrap_pyfunction!(groupby_arrow_keys, m)?)?;
