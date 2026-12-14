@@ -1612,18 +1612,19 @@ def _flatten_nested_rpq_fast(_vals, _valid, _depth):
 
 
 def _flatten_nested_rpq_packed_fast(_vals, _valid, _depth):
-    """Packed Rust flatten: (flat, elem_kind, offs_bytes, codes_bytes).
+    """Packed Rust flatten: (elem_kind, offs_bytes, codes_bytes, data_bytes).
 
-    Byte-identical to the branch assembly from _flatten_nested_rpq
-    output (offsets levels _depth..1 concatenated as int64 LE; codes =
-    counts c2..c_depth int64 LE + per-level validity + element
-    validity). Falls back to the Python helper + assembly on any
+    Byte-identical to the former branch assembly (offsets/codes from
+    _flatten_nested_rpq output; scalar data packbits/i64/f64/utf8 by
+    elem_kind). Falls back to the Python helper + assembly on any
     kernel error, preserving gate/delegation semantics.
     """
     if HAS_RUST:
         try:
-            _flat, _ek, _off, _code = _core.flatten_nested_rpq_packed(_vals, _valid, _depth)
-            return _flat, _ek, bytes(_off), bytes(_code)
+            _ek, _off, _code, _data = _core.flatten_nested_rpq_packed(
+                _vals, _valid, _depth
+            )
+            return _ek, bytes(_off), bytes(_code), bytes(_data)
         except Exception:
             pass
     _flat, _elem_valid, _elem_kind, _counts, _valids, _offs = _flatten_nested_rpq(
@@ -1639,7 +1640,24 @@ def _flatten_nested_rpq_packed_fast(_vals, _valid, _depth):
         + b"".join(bytes(_valids[_lv]) for _lv in range(2, _depth + 1))
         + bytes(_elem_valid)
     )
-    return _flat, _elem_kind, _off, _code
+    if _elem_kind is None:
+        _data = b""
+    elif _elem_kind == 0:
+        _data = np.packbits(
+            np.array(_flat, dtype=np.uint8), bitorder="little"
+        ).tobytes()
+    elif _elem_kind == 1:
+        _data = np.array(_flat, dtype=np.int64).tobytes()
+    elif _elem_kind == 2:
+        _data = np.array([float(_e) for _e in _flat], dtype=np.float64).tobytes()
+    else:
+        _buf = bytearray()
+        for _e in _flat:
+            _b = _e.encode("utf-8")
+            _buf += len(_b).to_bytes(4, "little", signed=True)
+            _buf += _b
+        _data = bytes(_buf)
+    return _elem_kind, _off, _code, _data
 
 
 
@@ -121323,42 +121341,16 @@ class HybridFrame:
                         )
                         if _is_duoquinquagintuple_rpq:
                             (
-                                _flat_s52_rpq,
                                 _elem_kind_s52_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 52
                             )
                             if _elem_kind_s52_rpq is None:
                                 _elem_kind_s52_rpq = 7
-                            if _elem_kind_s52_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s52_rpq = "empty"
-                            elif _elem_kind_s52_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s52_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s52_rpq = "bool"
-                            elif _elem_kind_s52_rpq == 1:
-                                _data_rpq = np.array(_flat_s52_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s52_rpq = "int64"
-                            elif _elem_kind_s52_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s52_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s52_rpq = "double"
-                            else:
-                                _buf_s52_rpq = bytearray()
-                                for _e_s52_rpq in _flat_s52_rpq:
-                                    _b_s52_rpq = _e_s52_rpq.encode("utf-8")
-                                    _buf_s52_rpq += len(_b_s52_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s52_rpq += _b_s52_rpq
-                                _data_rpq = bytes(_buf_s52_rpq)
-                                _elem_pt_s52_rpq = "unicode"
+                            _elem_pt_s52_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s52_rpq]
                             _kind_rpq = 71
                             _aux_rpq = int(_elem_kind_s52_rpq)
                             _pt_rpq = "list[" * 52 + _elem_pt_s52_rpq + "]" * 52
@@ -121367,42 +121359,16 @@ class HybridFrame:
                             )
                         elif _is_unquinquagintuple_rpq:
                             (
-                                _flat_s51_rpq,
                                 _elem_kind_s51_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 51
                             )
                             if _elem_kind_s51_rpq is None:
                                 _elem_kind_s51_rpq = 7
-                            if _elem_kind_s51_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s51_rpq = "empty"
-                            elif _elem_kind_s51_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s51_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s51_rpq = "bool"
-                            elif _elem_kind_s51_rpq == 1:
-                                _data_rpq = np.array(_flat_s51_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s51_rpq = "int64"
-                            elif _elem_kind_s51_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s51_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s51_rpq = "double"
-                            else:
-                                _buf_s51_rpq = bytearray()
-                                for _e_s51_rpq in _flat_s51_rpq:
-                                    _b_s51_rpq = _e_s51_rpq.encode("utf-8")
-                                    _buf_s51_rpq += len(_b_s51_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s51_rpq += _b_s51_rpq
-                                _data_rpq = bytes(_buf_s51_rpq)
-                                _elem_pt_s51_rpq = "unicode"
+                            _elem_pt_s51_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s51_rpq]
                             _kind_rpq = 70
                             _aux_rpq = int(_elem_kind_s51_rpq)
                             _pt_rpq = "list[" * 51 + _elem_pt_s51_rpq + "]" * 51
@@ -121411,42 +121377,16 @@ class HybridFrame:
                             )
                         elif _is_quinquagintuple_rpq:
                             (
-                                _flat_s50_rpq,
                                 _elem_kind_s50_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 50
                             )
                             if _elem_kind_s50_rpq is None:
                                 _elem_kind_s50_rpq = 7
-                            if _elem_kind_s50_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s50_rpq = "empty"
-                            elif _elem_kind_s50_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s50_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s50_rpq = "bool"
-                            elif _elem_kind_s50_rpq == 1:
-                                _data_rpq = np.array(_flat_s50_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s50_rpq = "int64"
-                            elif _elem_kind_s50_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s50_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s50_rpq = "double"
-                            else:
-                                _buf_s50_rpq = bytearray()
-                                for _e_s50_rpq in _flat_s50_rpq:
-                                    _b_s50_rpq = _e_s50_rpq.encode("utf-8")
-                                    _buf_s50_rpq += len(_b_s50_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s50_rpq += _b_s50_rpq
-                                _data_rpq = bytes(_buf_s50_rpq)
-                                _elem_pt_s50_rpq = "unicode"
+                            _elem_pt_s50_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s50_rpq]
                             _kind_rpq = 69
                             _aux_rpq = int(_elem_kind_s50_rpq)
                             _pt_rpq = "list[" * 50 + _elem_pt_s50_rpq + "]" * 50
@@ -121455,42 +121395,16 @@ class HybridFrame:
                             )
                         elif _is_novemquadragintuple_rpq:
                             (
-                                _flat_s49_rpq,
                                 _elem_kind_s49_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 49
                             )
                             if _elem_kind_s49_rpq is None:
                                 _elem_kind_s49_rpq = 7
-                            if _elem_kind_s49_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s49_rpq = "empty"
-                            elif _elem_kind_s49_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s49_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s49_rpq = "bool"
-                            elif _elem_kind_s49_rpq == 1:
-                                _data_rpq = np.array(_flat_s49_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s49_rpq = "int64"
-                            elif _elem_kind_s49_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s49_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s49_rpq = "double"
-                            else:
-                                _buf_s49_rpq = bytearray()
-                                for _e_s49_rpq in _flat_s49_rpq:
-                                    _b_s49_rpq = _e_s49_rpq.encode("utf-8")
-                                    _buf_s49_rpq += len(_b_s49_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s49_rpq += _b_s49_rpq
-                                _data_rpq = bytes(_buf_s49_rpq)
-                                _elem_pt_s49_rpq = "unicode"
+                            _elem_pt_s49_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s49_rpq]
                             _kind_rpq = 68
                             _aux_rpq = int(_elem_kind_s49_rpq)
                             _pt_rpq = "list[" * 49 + _elem_pt_s49_rpq + "]" * 49
@@ -121499,42 +121413,16 @@ class HybridFrame:
                             )
                         elif _is_octoquadragintuple_rpq:
                             (
-                                _flat_s48_rpq,
                                 _elem_kind_s48_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 48
                             )
                             if _elem_kind_s48_rpq is None:
                                 _elem_kind_s48_rpq = 7
-                            if _elem_kind_s48_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s48_rpq = "empty"
-                            elif _elem_kind_s48_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s48_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s48_rpq = "bool"
-                            elif _elem_kind_s48_rpq == 1:
-                                _data_rpq = np.array(_flat_s48_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s48_rpq = "int64"
-                            elif _elem_kind_s48_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s48_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s48_rpq = "double"
-                            else:
-                                _buf_s48_rpq = bytearray()
-                                for _e_s48_rpq in _flat_s48_rpq:
-                                    _b_s48_rpq = _e_s48_rpq.encode("utf-8")
-                                    _buf_s48_rpq += len(_b_s48_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s48_rpq += _b_s48_rpq
-                                _data_rpq = bytes(_buf_s48_rpq)
-                                _elem_pt_s48_rpq = "unicode"
+                            _elem_pt_s48_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s48_rpq]
                             _kind_rpq = 67
                             _aux_rpq = int(_elem_kind_s48_rpq)
                             _pt_rpq = "list[" * 48 + _elem_pt_s48_rpq + "]" * 48
@@ -121543,42 +121431,16 @@ class HybridFrame:
                             )
                         elif _is_septquadragintuple_rpq:
                             (
-                                _flat_s47_rpq,
                                 _elem_kind_s47_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 47
                             )
                             if _elem_kind_s47_rpq is None:
                                 _elem_kind_s47_rpq = 7
-                            if _elem_kind_s47_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s47_rpq = "empty"
-                            elif _elem_kind_s47_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s47_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s47_rpq = "bool"
-                            elif _elem_kind_s47_rpq == 1:
-                                _data_rpq = np.array(_flat_s47_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s47_rpq = "int64"
-                            elif _elem_kind_s47_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s47_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s47_rpq = "double"
-                            else:
-                                _buf_s47_rpq = bytearray()
-                                for _e_s47_rpq in _flat_s47_rpq:
-                                    _b_s47_rpq = _e_s47_rpq.encode("utf-8")
-                                    _buf_s47_rpq += len(_b_s47_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s47_rpq += _b_s47_rpq
-                                _data_rpq = bytes(_buf_s47_rpq)
-                                _elem_pt_s47_rpq = "unicode"
+                            _elem_pt_s47_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s47_rpq]
                             _kind_rpq = 66
                             _aux_rpq = int(_elem_kind_s47_rpq)
                             _pt_rpq = "list[" * 47 + _elem_pt_s47_rpq + "]" * 47
@@ -121587,42 +121449,16 @@ class HybridFrame:
                             )
                         elif _is_sexquadragintuple_rpq:
                             (
-                                _flat_s46_rpq,
                                 _elem_kind_s46_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 46
                             )
                             if _elem_kind_s46_rpq is None:
                                 _elem_kind_s46_rpq = 7
-                            if _elem_kind_s46_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s46_rpq = "empty"
-                            elif _elem_kind_s46_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s46_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s46_rpq = "bool"
-                            elif _elem_kind_s46_rpq == 1:
-                                _data_rpq = np.array(_flat_s46_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s46_rpq = "int64"
-                            elif _elem_kind_s46_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s46_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s46_rpq = "double"
-                            else:
-                                _buf_s46_rpq = bytearray()
-                                for _e_s46_rpq in _flat_s46_rpq:
-                                    _b_s46_rpq = _e_s46_rpq.encode("utf-8")
-                                    _buf_s46_rpq += len(_b_s46_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s46_rpq += _b_s46_rpq
-                                _data_rpq = bytes(_buf_s46_rpq)
-                                _elem_pt_s46_rpq = "unicode"
+                            _elem_pt_s46_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s46_rpq]
                             _kind_rpq = 65
                             _aux_rpq = int(_elem_kind_s46_rpq)
                             _pt_rpq = "list[" * 46 + _elem_pt_s46_rpq + "]" * 46
@@ -121631,42 +121467,16 @@ class HybridFrame:
                             )
                         elif _is_quinquequadragintuple_rpq:
                             (
-                                _flat_s45_rpq,
                                 _elem_kind_s45_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 45
                             )
                             if _elem_kind_s45_rpq is None:
                                 _elem_kind_s45_rpq = 7
-                            if _elem_kind_s45_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s45_rpq = "empty"
-                            elif _elem_kind_s45_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s45_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s45_rpq = "bool"
-                            elif _elem_kind_s45_rpq == 1:
-                                _data_rpq = np.array(_flat_s45_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s45_rpq = "int64"
-                            elif _elem_kind_s45_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s45_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s45_rpq = "double"
-                            else:
-                                _buf_s45_rpq = bytearray()
-                                for _e_s45_rpq in _flat_s45_rpq:
-                                    _b_s45_rpq = _e_s45_rpq.encode("utf-8")
-                                    _buf_s45_rpq += len(_b_s45_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s45_rpq += _b_s45_rpq
-                                _data_rpq = bytes(_buf_s45_rpq)
-                                _elem_pt_s45_rpq = "unicode"
+                            _elem_pt_s45_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s45_rpq]
                             _kind_rpq = 64
                             _aux_rpq = int(_elem_kind_s45_rpq)
                             _pt_rpq = "list[" * 45 + _elem_pt_s45_rpq + "]" * 45
@@ -121675,42 +121485,16 @@ class HybridFrame:
                             )
                         elif _is_quattuorquadragintuple_rpq:
                             (
-                                _flat_s44_rpq,
                                 _elem_kind_s44_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 44
                             )
                             if _elem_kind_s44_rpq is None:
                                 _elem_kind_s44_rpq = 7
-                            if _elem_kind_s44_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s44_rpq = "empty"
-                            elif _elem_kind_s44_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s44_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s44_rpq = "bool"
-                            elif _elem_kind_s44_rpq == 1:
-                                _data_rpq = np.array(_flat_s44_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s44_rpq = "int64"
-                            elif _elem_kind_s44_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s44_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s44_rpq = "double"
-                            else:
-                                _buf_s44_rpq = bytearray()
-                                for _e_s44_rpq in _flat_s44_rpq:
-                                    _b_s44_rpq = _e_s44_rpq.encode("utf-8")
-                                    _buf_s44_rpq += len(_b_s44_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s44_rpq += _b_s44_rpq
-                                _data_rpq = bytes(_buf_s44_rpq)
-                                _elem_pt_s44_rpq = "unicode"
+                            _elem_pt_s44_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s44_rpq]
                             _kind_rpq = 63
                             _aux_rpq = int(_elem_kind_s44_rpq)
                             _pt_rpq = "list[" * 44 + _elem_pt_s44_rpq + "]" * 44
@@ -121719,42 +121503,16 @@ class HybridFrame:
                             )
                         elif _is_triquadragintuple_rpq:
                             (
-                                _flat_s43_rpq,
                                 _elem_kind_s43_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 43
                             )
                             if _elem_kind_s43_rpq is None:
                                 _elem_kind_s43_rpq = 7
-                            if _elem_kind_s43_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s43_rpq = "empty"
-                            elif _elem_kind_s43_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s43_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s43_rpq = "bool"
-                            elif _elem_kind_s43_rpq == 1:
-                                _data_rpq = np.array(_flat_s43_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s43_rpq = "int64"
-                            elif _elem_kind_s43_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s43_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s43_rpq = "double"
-                            else:
-                                _buf_s43_rpq = bytearray()
-                                for _e_s43_rpq in _flat_s43_rpq:
-                                    _b_s43_rpq = _e_s43_rpq.encode("utf-8")
-                                    _buf_s43_rpq += len(_b_s43_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s43_rpq += _b_s43_rpq
-                                _data_rpq = bytes(_buf_s43_rpq)
-                                _elem_pt_s43_rpq = "unicode"
+                            _elem_pt_s43_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s43_rpq]
                             _kind_rpq = 62
                             _aux_rpq = int(_elem_kind_s43_rpq)
                             _pt_rpq = "list[" * 43 + _elem_pt_s43_rpq + "]" * 43
@@ -121763,42 +121521,16 @@ class HybridFrame:
                             )
                         elif _is_duoquadragintuple_rpq:
                             (
-                                _flat_s42_rpq,
                                 _elem_kind_s42_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 42
                             )
                             if _elem_kind_s42_rpq is None:
                                 _elem_kind_s42_rpq = 7
-                            if _elem_kind_s42_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s42_rpq = "empty"
-                            elif _elem_kind_s42_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s42_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s42_rpq = "bool"
-                            elif _elem_kind_s42_rpq == 1:
-                                _data_rpq = np.array(_flat_s42_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s42_rpq = "int64"
-                            elif _elem_kind_s42_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s42_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s42_rpq = "double"
-                            else:
-                                _buf_s42_rpq = bytearray()
-                                for _e_s42_rpq in _flat_s42_rpq:
-                                    _b_s42_rpq = _e_s42_rpq.encode("utf-8")
-                                    _buf_s42_rpq += len(_b_s42_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s42_rpq += _b_s42_rpq
-                                _data_rpq = bytes(_buf_s42_rpq)
-                                _elem_pt_s42_rpq = "unicode"
+                            _elem_pt_s42_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s42_rpq]
                             _kind_rpq = 61
                             _aux_rpq = int(_elem_kind_s42_rpq)
                             _pt_rpq = "list[" * 42 + _elem_pt_s42_rpq + "]" * 42
@@ -121807,42 +121539,16 @@ class HybridFrame:
                             )
                         elif _is_unquadragintuple_rpq:
                             (
-                                _flat_s41_rpq,
                                 _elem_kind_s41_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 41
                             )
                             if _elem_kind_s41_rpq is None:
                                 _elem_kind_s41_rpq = 7
-                            if _elem_kind_s41_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s41_rpq = "empty"
-                            elif _elem_kind_s41_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s41_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s41_rpq = "bool"
-                            elif _elem_kind_s41_rpq == 1:
-                                _data_rpq = np.array(_flat_s41_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s41_rpq = "int64"
-                            elif _elem_kind_s41_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s41_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s41_rpq = "double"
-                            else:
-                                _buf_s41_rpq = bytearray()
-                                for _e_s41_rpq in _flat_s41_rpq:
-                                    _b_s41_rpq = _e_s41_rpq.encode("utf-8")
-                                    _buf_s41_rpq += len(_b_s41_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s41_rpq += _b_s41_rpq
-                                _data_rpq = bytes(_buf_s41_rpq)
-                                _elem_pt_s41_rpq = "unicode"
+                            _elem_pt_s41_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s41_rpq]
                             _kind_rpq = 60
                             _aux_rpq = int(_elem_kind_s41_rpq)
                             _pt_rpq = "list[" * 41 + _elem_pt_s41_rpq + "]" * 41
@@ -121851,42 +121557,16 @@ class HybridFrame:
                             )
                         elif _is_quadragintuple_rpq:
                             (
-                                _flat_s40_rpq,
                                 _elem_kind_s40_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 40
                             )
                             if _elem_kind_s40_rpq is None:
                                 _elem_kind_s40_rpq = 7
-                            if _elem_kind_s40_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s40_rpq = "empty"
-                            elif _elem_kind_s40_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s40_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s40_rpq = "bool"
-                            elif _elem_kind_s40_rpq == 1:
-                                _data_rpq = np.array(_flat_s40_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s40_rpq = "int64"
-                            elif _elem_kind_s40_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s40_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s40_rpq = "double"
-                            else:
-                                _buf_s40_rpq = bytearray()
-                                for _e_s40_rpq in _flat_s40_rpq:
-                                    _b_s40_rpq = _e_s40_rpq.encode("utf-8")
-                                    _buf_s40_rpq += len(_b_s40_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s40_rpq += _b_s40_rpq
-                                _data_rpq = bytes(_buf_s40_rpq)
-                                _elem_pt_s40_rpq = "unicode"
+                            _elem_pt_s40_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s40_rpq]
                             _kind_rpq = 59
                             _aux_rpq = int(_elem_kind_s40_rpq)
                             _pt_rpq = "list[" * 40 + _elem_pt_s40_rpq + "]" * 40
@@ -121895,42 +121575,16 @@ class HybridFrame:
                             )
                         elif _is_novemtrigintuple_rpq:
                             (
-                                _flat_s39_rpq,
                                 _elem_kind_s39_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 39
                             )
                             if _elem_kind_s39_rpq is None:
                                 _elem_kind_s39_rpq = 7
-                            if _elem_kind_s39_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s39_rpq = "empty"
-                            elif _elem_kind_s39_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s39_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s39_rpq = "bool"
-                            elif _elem_kind_s39_rpq == 1:
-                                _data_rpq = np.array(_flat_s39_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s39_rpq = "int64"
-                            elif _elem_kind_s39_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s39_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s39_rpq = "double"
-                            else:
-                                _buf_s39_rpq = bytearray()
-                                for _e_s39_rpq in _flat_s39_rpq:
-                                    _b_s39_rpq = _e_s39_rpq.encode("utf-8")
-                                    _buf_s39_rpq += len(_b_s39_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s39_rpq += _b_s39_rpq
-                                _data_rpq = bytes(_buf_s39_rpq)
-                                _elem_pt_s39_rpq = "unicode"
+                            _elem_pt_s39_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s39_rpq]
                             _kind_rpq = 58
                             _aux_rpq = int(_elem_kind_s39_rpq)
                             _pt_rpq = "list[" * 39 + _elem_pt_s39_rpq + "]" * 39
@@ -121939,42 +121593,16 @@ class HybridFrame:
                             )
                         elif _is_octotrigintuple_rpq:
                             (
-                                _flat_s38_rpq,
                                 _elem_kind_s38_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 38
                             )
                             if _elem_kind_s38_rpq is None:
                                 _elem_kind_s38_rpq = 7
-                            if _elem_kind_s38_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s38_rpq = "empty"
-                            elif _elem_kind_s38_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s38_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s38_rpq = "bool"
-                            elif _elem_kind_s38_rpq == 1:
-                                _data_rpq = np.array(_flat_s38_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s38_rpq = "int64"
-                            elif _elem_kind_s38_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s38_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s38_rpq = "double"
-                            else:
-                                _buf_s38_rpq = bytearray()
-                                for _e_s38_rpq in _flat_s38_rpq:
-                                    _b_s38_rpq = _e_s38_rpq.encode("utf-8")
-                                    _buf_s38_rpq += len(_b_s38_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s38_rpq += _b_s38_rpq
-                                _data_rpq = bytes(_buf_s38_rpq)
-                                _elem_pt_s38_rpq = "unicode"
+                            _elem_pt_s38_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s38_rpq]
                             _kind_rpq = 57
                             _aux_rpq = int(_elem_kind_s38_rpq)
                             _pt_rpq = "list[" * 38 + _elem_pt_s38_rpq + "]" * 38
@@ -121983,42 +121611,16 @@ class HybridFrame:
                             )
                         elif _is_septtrigintuple_rpq:
                             (
-                                _flat_s37_rpq,
                                 _elem_kind_s37_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 37
                             )
                             if _elem_kind_s37_rpq is None:
                                 _elem_kind_s37_rpq = 7
-                            if _elem_kind_s37_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s37_rpq = "empty"
-                            elif _elem_kind_s37_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s37_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s37_rpq = "bool"
-                            elif _elem_kind_s37_rpq == 1:
-                                _data_rpq = np.array(_flat_s37_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s37_rpq = "int64"
-                            elif _elem_kind_s37_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s37_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s37_rpq = "double"
-                            else:
-                                _buf_s37_rpq = bytearray()
-                                for _e_s37_rpq in _flat_s37_rpq:
-                                    _b_s37_rpq = _e_s37_rpq.encode("utf-8")
-                                    _buf_s37_rpq += len(_b_s37_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s37_rpq += _b_s37_rpq
-                                _data_rpq = bytes(_buf_s37_rpq)
-                                _elem_pt_s37_rpq = "unicode"
+                            _elem_pt_s37_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s37_rpq]
                             _kind_rpq = 56
                             _aux_rpq = int(_elem_kind_s37_rpq)
                             _pt_rpq = "list[" * 37 + _elem_pt_s37_rpq + "]" * 37
@@ -122027,42 +121629,16 @@ class HybridFrame:
                             )
                         elif _is_sextrigintuple_rpq:
                             (
-                                _flat_s36_rpq,
                                 _elem_kind_s36_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 36
                             )
                             if _elem_kind_s36_rpq is None:
                                 _elem_kind_s36_rpq = 7
-                            if _elem_kind_s36_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s36_rpq = "empty"
-                            elif _elem_kind_s36_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s36_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s36_rpq = "bool"
-                            elif _elem_kind_s36_rpq == 1:
-                                _data_rpq = np.array(_flat_s36_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s36_rpq = "int64"
-                            elif _elem_kind_s36_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s36_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s36_rpq = "double"
-                            else:
-                                _buf_s36_rpq = bytearray()
-                                for _e_s36_rpq in _flat_s36_rpq:
-                                    _b_s36_rpq = _e_s36_rpq.encode("utf-8")
-                                    _buf_s36_rpq += len(_b_s36_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s36_rpq += _b_s36_rpq
-                                _data_rpq = bytes(_buf_s36_rpq)
-                                _elem_pt_s36_rpq = "unicode"
+                            _elem_pt_s36_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s36_rpq]
                             _kind_rpq = 55
                             _aux_rpq = int(_elem_kind_s36_rpq)
                             _pt_rpq = "list[" * 36 + _elem_pt_s36_rpq + "]" * 36
@@ -122071,42 +121647,16 @@ class HybridFrame:
                             )
                         elif _is_quinquetrigintuple_rpq:
                             (
-                                _flat_s35_rpq,
                                 _elem_kind_s35_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 35
                             )
                             if _elem_kind_s35_rpq is None:
                                 _elem_kind_s35_rpq = 7
-                            if _elem_kind_s35_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s35_rpq = "empty"
-                            elif _elem_kind_s35_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s35_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s35_rpq = "bool"
-                            elif _elem_kind_s35_rpq == 1:
-                                _data_rpq = np.array(_flat_s35_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s35_rpq = "int64"
-                            elif _elem_kind_s35_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s35_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s35_rpq = "double"
-                            else:
-                                _buf_s35_rpq = bytearray()
-                                for _e_s35_rpq in _flat_s35_rpq:
-                                    _b_s35_rpq = _e_s35_rpq.encode("utf-8")
-                                    _buf_s35_rpq += len(_b_s35_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s35_rpq += _b_s35_rpq
-                                _data_rpq = bytes(_buf_s35_rpq)
-                                _elem_pt_s35_rpq = "unicode"
+                            _elem_pt_s35_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s35_rpq]
                             _kind_rpq = 54
                             _aux_rpq = int(_elem_kind_s35_rpq)
                             _pt_rpq = "list[" * 35 + _elem_pt_s35_rpq + "]" * 35
@@ -122115,42 +121665,16 @@ class HybridFrame:
                             )
                         elif _is_quattuortrigintuple_rpq:
                             (
-                                _flat_s34_rpq,
                                 _elem_kind_s34_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 34
                             )
                             if _elem_kind_s34_rpq is None:
                                 _elem_kind_s34_rpq = 7
-                            if _elem_kind_s34_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s34_rpq = "empty"
-                            elif _elem_kind_s34_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s34_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s34_rpq = "bool"
-                            elif _elem_kind_s34_rpq == 1:
-                                _data_rpq = np.array(_flat_s34_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s34_rpq = "int64"
-                            elif _elem_kind_s34_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s34_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s34_rpq = "double"
-                            else:
-                                _buf_s34_rpq = bytearray()
-                                for _e_s34_rpq in _flat_s34_rpq:
-                                    _b_s34_rpq = _e_s34_rpq.encode("utf-8")
-                                    _buf_s34_rpq += len(_b_s34_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s34_rpq += _b_s34_rpq
-                                _data_rpq = bytes(_buf_s34_rpq)
-                                _elem_pt_s34_rpq = "unicode"
+                            _elem_pt_s34_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s34_rpq]
                             _kind_rpq = 53
                             _aux_rpq = int(_elem_kind_s34_rpq)
                             _pt_rpq = "list[" * 34 + _elem_pt_s34_rpq + "]" * 34
@@ -122159,42 +121683,16 @@ class HybridFrame:
                             )
                         elif _is_tritrigintuple_rpq:
                             (
-                                _flat_s33_rpq,
                                 _elem_kind_s33_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 33
                             )
                             if _elem_kind_s33_rpq is None:
                                 _elem_kind_s33_rpq = 7
-                            if _elem_kind_s33_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s33_rpq = "empty"
-                            elif _elem_kind_s33_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s33_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s33_rpq = "bool"
-                            elif _elem_kind_s33_rpq == 1:
-                                _data_rpq = np.array(_flat_s33_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s33_rpq = "int64"
-                            elif _elem_kind_s33_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s33_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s33_rpq = "double"
-                            else:
-                                _buf_s33_rpq = bytearray()
-                                for _e_s33_rpq in _flat_s33_rpq:
-                                    _b_s33_rpq = _e_s33_rpq.encode("utf-8")
-                                    _buf_s33_rpq += len(_b_s33_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s33_rpq += _b_s33_rpq
-                                _data_rpq = bytes(_buf_s33_rpq)
-                                _elem_pt_s33_rpq = "unicode"
+                            _elem_pt_s33_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s33_rpq]
                             _kind_rpq = 52
                             _aux_rpq = int(_elem_kind_s33_rpq)
                             _pt_rpq = "list[" * 33 + _elem_pt_s33_rpq + "]" * 33
@@ -122203,42 +121701,16 @@ class HybridFrame:
                             )
                         elif _is_duotrigintuple_rpq:
                             (
-                                _flat_s32_rpq,
                                 _elem_kind_s32_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 32
                             )
                             if _elem_kind_s32_rpq is None:
                                 _elem_kind_s32_rpq = 7
-                            if _elem_kind_s32_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s32_rpq = "empty"
-                            elif _elem_kind_s32_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s32_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s32_rpq = "bool"
-                            elif _elem_kind_s32_rpq == 1:
-                                _data_rpq = np.array(_flat_s32_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s32_rpq = "int64"
-                            elif _elem_kind_s32_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s32_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s32_rpq = "double"
-                            else:
-                                _buf_s32_rpq = bytearray()
-                                for _e_s32_rpq in _flat_s32_rpq:
-                                    _b_s32_rpq = _e_s32_rpq.encode("utf-8")
-                                    _buf_s32_rpq += len(_b_s32_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s32_rpq += _b_s32_rpq
-                                _data_rpq = bytes(_buf_s32_rpq)
-                                _elem_pt_s32_rpq = "unicode"
+                            _elem_pt_s32_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s32_rpq]
                             _kind_rpq = 51
                             _aux_rpq = int(_elem_kind_s32_rpq)
                             _pt_rpq = "list[" * 32 + _elem_pt_s32_rpq + "]" * 32
@@ -122247,42 +121719,16 @@ class HybridFrame:
                             )
                         elif _is_untrigintuple_rpq:
                             (
-                                _flat_s31_rpq,
                                 _elem_kind_s31_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 31
                             )
                             if _elem_kind_s31_rpq is None:
                                 _elem_kind_s31_rpq = 7
-                            if _elem_kind_s31_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s31_rpq = "empty"
-                            elif _elem_kind_s31_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s31_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s31_rpq = "bool"
-                            elif _elem_kind_s31_rpq == 1:
-                                _data_rpq = np.array(_flat_s31_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s31_rpq = "int64"
-                            elif _elem_kind_s31_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s31_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s31_rpq = "double"
-                            else:
-                                _buf_s31_rpq = bytearray()
-                                for _e_s31_rpq in _flat_s31_rpq:
-                                    _b_s31_rpq = _e_s31_rpq.encode("utf-8")
-                                    _buf_s31_rpq += len(_b_s31_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s31_rpq += _b_s31_rpq
-                                _data_rpq = bytes(_buf_s31_rpq)
-                                _elem_pt_s31_rpq = "unicode"
+                            _elem_pt_s31_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s31_rpq]
                             _kind_rpq = 50
                             _aux_rpq = int(_elem_kind_s31_rpq)
                             _pt_rpq = "list[" * 31 + _elem_pt_s31_rpq + "]" * 31
@@ -122291,42 +121737,16 @@ class HybridFrame:
                             )
                         elif _is_trigintuple_rpq:
                             (
-                                _flat_s30_rpq,
                                 _elem_kind_s30_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 30
                             )
                             if _elem_kind_s30_rpq is None:
                                 _elem_kind_s30_rpq = 7
-                            if _elem_kind_s30_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s30_rpq = "empty"
-                            elif _elem_kind_s30_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s30_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s30_rpq = "bool"
-                            elif _elem_kind_s30_rpq == 1:
-                                _data_rpq = np.array(_flat_s30_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s30_rpq = "int64"
-                            elif _elem_kind_s30_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s30_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s30_rpq = "double"
-                            else:
-                                _buf_s30_rpq = bytearray()
-                                for _e_s30_rpq in _flat_s30_rpq:
-                                    _b_s30_rpq = _e_s30_rpq.encode("utf-8")
-                                    _buf_s30_rpq += len(_b_s30_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s30_rpq += _b_s30_rpq
-                                _data_rpq = bytes(_buf_s30_rpq)
-                                _elem_pt_s30_rpq = "unicode"
+                            _elem_pt_s30_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s30_rpq]
                             _kind_rpq = 49
                             _aux_rpq = int(_elem_kind_s30_rpq)
                             _pt_rpq = "list[" * 30 + _elem_pt_s30_rpq + "]" * 30
@@ -122335,42 +121755,16 @@ class HybridFrame:
                             )
                         elif _is_novemvigintuple_rpq:
                             (
-                                _flat_s29_rpq,
                                 _elem_kind_s29_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 29
                             )
                             if _elem_kind_s29_rpq is None:
                                 _elem_kind_s29_rpq = 7
-                            if _elem_kind_s29_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s29_rpq = "empty"
-                            elif _elem_kind_s29_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s29_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s29_rpq = "bool"
-                            elif _elem_kind_s29_rpq == 1:
-                                _data_rpq = np.array(_flat_s29_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s29_rpq = "int64"
-                            elif _elem_kind_s29_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s29_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s29_rpq = "double"
-                            else:
-                                _buf_s29_rpq = bytearray()
-                                for _e_s29_rpq in _flat_s29_rpq:
-                                    _b_s29_rpq = _e_s29_rpq.encode("utf-8")
-                                    _buf_s29_rpq += len(_b_s29_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s29_rpq += _b_s29_rpq
-                                _data_rpq = bytes(_buf_s29_rpq)
-                                _elem_pt_s29_rpq = "unicode"
+                            _elem_pt_s29_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s29_rpq]
                             _kind_rpq = 48
                             _aux_rpq = int(_elem_kind_s29_rpq)
                             _pt_rpq = "list[" * 29 + _elem_pt_s29_rpq + "]" * 29
@@ -122379,42 +121773,16 @@ class HybridFrame:
                             )
                         elif _is_octovigintuple_rpq:
                             (
-                                _flat_s28_rpq,
                                 _elem_kind_s28_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 28
                             )
                             if _elem_kind_s28_rpq is None:
                                 _elem_kind_s28_rpq = 7
-                            if _elem_kind_s28_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s28_rpq = "empty"
-                            elif _elem_kind_s28_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s28_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s28_rpq = "bool"
-                            elif _elem_kind_s28_rpq == 1:
-                                _data_rpq = np.array(_flat_s28_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s28_rpq = "int64"
-                            elif _elem_kind_s28_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s28_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s28_rpq = "double"
-                            else:
-                                _buf_s28_rpq = bytearray()
-                                for _e_s28_rpq in _flat_s28_rpq:
-                                    _b_s28_rpq = _e_s28_rpq.encode("utf-8")
-                                    _buf_s28_rpq += len(_b_s28_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s28_rpq += _b_s28_rpq
-                                _data_rpq = bytes(_buf_s28_rpq)
-                                _elem_pt_s28_rpq = "unicode"
+                            _elem_pt_s28_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s28_rpq]
                             _kind_rpq = 47
                             _aux_rpq = int(_elem_kind_s28_rpq)
                             _pt_rpq = "list[" * 28 + _elem_pt_s28_rpq + "]" * 28
@@ -122423,42 +121791,16 @@ class HybridFrame:
                             )
                         elif _is_septvigintuple_rpq:
                             (
-                                _flat_s27_rpq,
                                 _elem_kind_s27_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 27
                             )
                             if _elem_kind_s27_rpq is None:
                                 _elem_kind_s27_rpq = 7
-                            if _elem_kind_s27_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s27_rpq = "empty"
-                            elif _elem_kind_s27_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s27_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s27_rpq = "bool"
-                            elif _elem_kind_s27_rpq == 1:
-                                _data_rpq = np.array(_flat_s27_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s27_rpq = "int64"
-                            elif _elem_kind_s27_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s27_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s27_rpq = "double"
-                            else:
-                                _buf_s27_rpq = bytearray()
-                                for _e_s27_rpq in _flat_s27_rpq:
-                                    _b_s27_rpq = _e_s27_rpq.encode("utf-8")
-                                    _buf_s27_rpq += len(_b_s27_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s27_rpq += _b_s27_rpq
-                                _data_rpq = bytes(_buf_s27_rpq)
-                                _elem_pt_s27_rpq = "unicode"
+                            _elem_pt_s27_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s27_rpq]
                             _kind_rpq = 46
                             _aux_rpq = int(_elem_kind_s27_rpq)
                             _pt_rpq = "list[" * 27 + _elem_pt_s27_rpq + "]" * 27
@@ -122467,42 +121809,16 @@ class HybridFrame:
                             )
                         elif _is_sexvigintuple_rpq:
                             (
-                                _flat_s26_rpq,
                                 _elem_kind_s26_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 26
                             )
                             if _elem_kind_s26_rpq is None:
                                 _elem_kind_s26_rpq = 7
-                            if _elem_kind_s26_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s26_rpq = "empty"
-                            elif _elem_kind_s26_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s26_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s26_rpq = "bool"
-                            elif _elem_kind_s26_rpq == 1:
-                                _data_rpq = np.array(_flat_s26_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s26_rpq = "int64"
-                            elif _elem_kind_s26_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s26_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s26_rpq = "double"
-                            else:
-                                _buf_s26_rpq = bytearray()
-                                for _e_s26_rpq in _flat_s26_rpq:
-                                    _b_s26_rpq = _e_s26_rpq.encode("utf-8")
-                                    _buf_s26_rpq += len(_b_s26_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s26_rpq += _b_s26_rpq
-                                _data_rpq = bytes(_buf_s26_rpq)
-                                _elem_pt_s26_rpq = "unicode"
+                            _elem_pt_s26_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s26_rpq]
                             _kind_rpq = 45
                             _aux_rpq = int(_elem_kind_s26_rpq)
                             _pt_rpq = "list[" * 26 + _elem_pt_s26_rpq + "]" * 26
@@ -122511,42 +121827,16 @@ class HybridFrame:
                             )
                         elif _is_quinquavigintuple_rpq:
                             (
-                                _flat_s25_rpq,
                                 _elem_kind_s25_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 25
                             )
                             if _elem_kind_s25_rpq is None:
                                 _elem_kind_s25_rpq = 7
-                            if _elem_kind_s25_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s25_rpq = "empty"
-                            elif _elem_kind_s25_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s25_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s25_rpq = "bool"
-                            elif _elem_kind_s25_rpq == 1:
-                                _data_rpq = np.array(_flat_s25_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s25_rpq = "int64"
-                            elif _elem_kind_s25_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s25_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s25_rpq = "double"
-                            else:
-                                _buf_s25_rpq = bytearray()
-                                for _e_s25_rpq in _flat_s25_rpq:
-                                    _b_s25_rpq = _e_s25_rpq.encode("utf-8")
-                                    _buf_s25_rpq += len(_b_s25_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s25_rpq += _b_s25_rpq
-                                _data_rpq = bytes(_buf_s25_rpq)
-                                _elem_pt_s25_rpq = "unicode"
+                            _elem_pt_s25_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s25_rpq]
                             _kind_rpq = 44
                             _aux_rpq = int(_elem_kind_s25_rpq)
                             _pt_rpq = "list[" * 25 + _elem_pt_s25_rpq + "]" * 25
@@ -122555,42 +121845,16 @@ class HybridFrame:
                             )
                         elif _is_quattuorvigintuple_rpq:
                             (
-                                _flat_s24_rpq,
                                 _elem_kind_s24_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 24
                             )
                             if _elem_kind_s24_rpq is None:
                                 _elem_kind_s24_rpq = 7
-                            if _elem_kind_s24_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s24_rpq = "empty"
-                            elif _elem_kind_s24_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s24_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s24_rpq = "bool"
-                            elif _elem_kind_s24_rpq == 1:
-                                _data_rpq = np.array(_flat_s24_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s24_rpq = "int64"
-                            elif _elem_kind_s24_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s24_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s24_rpq = "double"
-                            else:
-                                _buf_s24_rpq = bytearray()
-                                for _e_s24_rpq in _flat_s24_rpq:
-                                    _b_s24_rpq = _e_s24_rpq.encode("utf-8")
-                                    _buf_s24_rpq += len(_b_s24_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s24_rpq += _b_s24_rpq
-                                _data_rpq = bytes(_buf_s24_rpq)
-                                _elem_pt_s24_rpq = "unicode"
+                            _elem_pt_s24_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s24_rpq]
                             _kind_rpq = 43
                             _aux_rpq = int(_elem_kind_s24_rpq)
                             _pt_rpq = "list[" * 24 + _elem_pt_s24_rpq + "]" * 24
@@ -122599,42 +121863,16 @@ class HybridFrame:
                             )
                         elif _is_trivigintuple_rpq:
                             (
-                                _flat_s23_rpq,
                                 _elem_kind_s23_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 23
                             )
                             if _elem_kind_s23_rpq is None:
                                 _elem_kind_s23_rpq = 7
-                            if _elem_kind_s23_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s23_rpq = "empty"
-                            elif _elem_kind_s23_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s23_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s23_rpq = "bool"
-                            elif _elem_kind_s23_rpq == 1:
-                                _data_rpq = np.array(_flat_s23_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s23_rpq = "int64"
-                            elif _elem_kind_s23_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s23_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s23_rpq = "double"
-                            else:
-                                _buf_s23_rpq = bytearray()
-                                for _e_s23_rpq in _flat_s23_rpq:
-                                    _b_s23_rpq = _e_s23_rpq.encode("utf-8")
-                                    _buf_s23_rpq += len(_b_s23_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s23_rpq += _b_s23_rpq
-                                _data_rpq = bytes(_buf_s23_rpq)
-                                _elem_pt_s23_rpq = "unicode"
+                            _elem_pt_s23_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s23_rpq]
                             _kind_rpq = 42
                             _aux_rpq = int(_elem_kind_s23_rpq)
                             _pt_rpq = "list[" * 23 + _elem_pt_s23_rpq + "]" * 23
@@ -122643,42 +121881,16 @@ class HybridFrame:
                             )
                         elif _is_duovigintuple_rpq:
                             (
-                                _flat_s22_rpq,
                                 _elem_kind_s22_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 22
                             )
                             if _elem_kind_s22_rpq is None:
                                 _elem_kind_s22_rpq = 7
-                            if _elem_kind_s22_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s22_rpq = "empty"
-                            elif _elem_kind_s22_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s22_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s22_rpq = "bool"
-                            elif _elem_kind_s22_rpq == 1:
-                                _data_rpq = np.array(_flat_s22_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s22_rpq = "int64"
-                            elif _elem_kind_s22_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s22_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s22_rpq = "double"
-                            else:
-                                _buf_s22_rpq = bytearray()
-                                for _e_s22_rpq in _flat_s22_rpq:
-                                    _b_s22_rpq = _e_s22_rpq.encode("utf-8")
-                                    _buf_s22_rpq += len(_b_s22_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s22_rpq += _b_s22_rpq
-                                _data_rpq = bytes(_buf_s22_rpq)
-                                _elem_pt_s22_rpq = "unicode"
+                            _elem_pt_s22_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s22_rpq]
                             _kind_rpq = 41
                             _aux_rpq = int(_elem_kind_s22_rpq)
                             _pt_rpq = "list[" * 22 + _elem_pt_s22_rpq + "]" * 22
@@ -122687,42 +121899,16 @@ class HybridFrame:
                             )
                         elif _is_unvigintuple_rpq:
                             (
-                                _flat_s21_rpq,
                                 _elem_kind_s21_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 21
                             )
                             if _elem_kind_s21_rpq is None:
                                 _elem_kind_s21_rpq = 7
-                            if _elem_kind_s21_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s21_rpq = "empty"
-                            elif _elem_kind_s21_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s21_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s21_rpq = "bool"
-                            elif _elem_kind_s21_rpq == 1:
-                                _data_rpq = np.array(_flat_s21_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s21_rpq = "int64"
-                            elif _elem_kind_s21_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s21_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s21_rpq = "double"
-                            else:
-                                _buf_s21_rpq = bytearray()
-                                for _e_s21_rpq in _flat_s21_rpq:
-                                    _b_s21_rpq = _e_s21_rpq.encode("utf-8")
-                                    _buf_s21_rpq += len(_b_s21_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s21_rpq += _b_s21_rpq
-                                _data_rpq = bytes(_buf_s21_rpq)
-                                _elem_pt_s21_rpq = "unicode"
+                            _elem_pt_s21_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s21_rpq]
                             _kind_rpq = 40
                             _aux_rpq = int(_elem_kind_s21_rpq)
                             _pt_rpq = "list[" * 21 + _elem_pt_s21_rpq + "]" * 21
@@ -122731,42 +121917,16 @@ class HybridFrame:
                             )
                         elif _is_vigintuple_rpq:
                             (
-                                _flat_s20_rpq,
                                 _elem_kind_s20_rpq,
                                 _off_rpq,
                                 _code_rpq,
+                                _data_rpq,
                             ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 20
                             )
                             if _elem_kind_s20_rpq is None:
                                 _elem_kind_s20_rpq = 7
-                            if _elem_kind_s20_rpq == 7:
-                                _data_rpq = b""
-                                _elem_pt_s20_rpq = "empty"
-                            elif _elem_kind_s20_rpq == 0:
-                                _data_rpq = np.packbits(
-                                    np.array(_flat_s20_rpq, dtype=np.uint8),
-                                    bitorder="little",
-                                ).tobytes()
-                                _elem_pt_s20_rpq = "bool"
-                            elif _elem_kind_s20_rpq == 1:
-                                _data_rpq = np.array(_flat_s20_rpq, dtype=np.int64).tobytes()
-                                _elem_pt_s20_rpq = "int64"
-                            elif _elem_kind_s20_rpq == 2:
-                                _data_rpq = np.array(
-                                    [float(_e) for _e in _flat_s20_rpq], dtype=np.float64
-                                ).tobytes()
-                                _elem_pt_s20_rpq = "double"
-                            else:
-                                _buf_s20_rpq = bytearray()
-                                for _e_s20_rpq in _flat_s20_rpq:
-                                    _b_s20_rpq = _e_s20_rpq.encode("utf-8")
-                                    _buf_s20_rpq += len(_b_s20_rpq).to_bytes(
-                                        4, "little", signed=True
-                                    )
-                                    _buf_s20_rpq += _b_s20_rpq
-                                _data_rpq = bytes(_buf_s20_rpq)
-                                _elem_pt_s20_rpq = "unicode"
+                            _elem_pt_s20_rpq = {7: "empty", 0: "bool", 1: "int64", 2: "double", 3: "unicode"}[_elem_kind_s20_rpq]
                             _kind_rpq = 39
                             _aux_rpq = int(_elem_kind_s20_rpq)
                             _pt_rpq = "list[" * 20 + _elem_pt_s20_rpq + "]" * 20

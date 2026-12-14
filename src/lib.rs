@@ -1065,7 +1065,7 @@ fn flatten_nested_rpq_packed<'py>(
     vals: Bound<'py, PyAny>,
     valid: Bound<'py, PyAny>,
     depth_in: i64,
-) -> PyResult<(Vec<Bound<'py, PyAny>>, Option<u8>, Vec<u8>, Vec<u8>)> {
+) -> PyResult<(Option<u8>, Vec<u8>, Vec<u8>, Vec<u8>)> {
     let parts = flatten_core(py, vals, valid, depth_in)?;
     let depth = depth_in as usize;
     let mut offs_bytes: Vec<u8> = Vec::new();
@@ -1082,7 +1082,48 @@ fn flatten_nested_rpq_packed<'py>(
         codes.extend_from_slice(&parts.valids[lv]);
     }
     codes.extend_from_slice(&parts.elem_valid);
-    Ok((parts.flat, parts.elem_kind, offs_bytes, codes))
+    // Scalar data bytes, packed exactly as the Python branches did:
+    // kind 0 bool -> little-endian packbits, 1 -> i64 LE, 2 -> f64 LE,
+    // 3 -> u32-LE length-prefixed utf8, None (all-empty) -> empty.
+    let mut data_bytes: Vec<u8> = Vec::new();
+    match parts.elem_kind {
+        None => {}
+        Some(0) => {
+            data_bytes.resize(parts.flat.len().div_ceil(8), 0);
+            for (i, e) in parts.flat.iter().enumerate() {
+                if e.is_truthy()? {
+                    data_bytes[i / 8] |= 1 << (i % 8);
+                }
+            }
+        }
+        Some(1) => {
+            data_bytes.reserve(parts.flat.len() * 8);
+            for e in &parts.flat {
+                let v: i64 = e.extract()?;
+                data_bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        Some(2) => {
+            data_bytes.reserve(parts.flat.len() * 8);
+            for e in &parts.flat {
+                let v: f64 = e.extract()?;
+                data_bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        Some(3) => {
+            for e in &parts.flat {
+                let s: &str = e.extract()?;
+                let b = s.as_bytes();
+                let len32 = i32::try_from(b.len()).map_err(|_| {
+                    pyo3::exceptions::PyOverflowError::new_err("string too long")
+                })?;
+                data_bytes.extend_from_slice(&len32.to_le_bytes());
+                data_bytes.extend_from_slice(b);
+            }
+        }
+        Some(_) => {}
+    }
+    Ok((parts.elem_kind, offs_bytes, codes, data_bytes))
 }
 
 
