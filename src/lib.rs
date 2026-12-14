@@ -920,20 +920,21 @@ fn col_scan<T: KernelScalar>(slice: &[T], op: i64) -> Vec<T> {
 /// (int+float -> float) and ValueError messages for mixed/unsupported
 /// element types, so callers can fall back to the Python helper (and
 /// ultimately pyarrow) on any error with identical semantics.
-#[pyfunction]
-fn flatten_nested_rpq<'py>(
+struct FlatParts<'py> {
+    flat: Vec<Bound<'py, PyAny>>,
+    elem_valid: Vec<u8>,
+    elem_kind: Option<u8>,
+    counts: Vec<i64>,
+    valids: Vec<Vec<u8>>,
+    offs: Vec<Vec<i64>>,
+}
+
+fn flatten_core<'py>(
     py: Python<'py>,
     vals: Bound<'py, PyAny>,
     valid: Bound<'py, PyAny>,
     depth_in: i64,
-) -> PyResult<(
-    Vec<Bound<'py, PyAny>>,
-    Vec<u8>,
-    Option<u8>,
-    Vec<i64>,
-    Vec<Vec<u8>>,
-    Vec<Vec<i64>>,
-)> {
+) -> PyResult<FlatParts<'py>> {
     if !(2..=512).contains(&depth_in) {
         return Err(PyValueError::new_err("flatten_nested_rpq: depth out of range"));
     }
@@ -1031,7 +1032,57 @@ fn flatten_nested_rpq<'py>(
         }
         offs[1].push(counts[2]);
     }
-    Ok((flat, elem_valid, elem_kind, counts, valids, offs))
+    Ok(FlatParts { flat, elem_valid, elem_kind, counts, valids, offs })
+}
+
+
+#[pyfunction]
+fn flatten_nested_rpq<'py>(
+    py: Python<'py>,
+    vals: Bound<'py, PyAny>,
+    valid: Bound<'py, PyAny>,
+    depth_in: i64,
+) -> PyResult<(
+    Vec<Bound<'py, PyAny>>,
+    Vec<u8>,
+    Option<u8>,
+    Vec<i64>,
+    Vec<Vec<u8>>,
+    Vec<Vec<i64>>,
+)> {
+    let parts = flatten_core(py, vals, valid, depth_in)?;
+    Ok((parts.flat, parts.elem_valid, parts.elem_kind, parts.counts, parts.valids, parts.offs))
+}
+
+/// Packed variant: also returns the concatenated little-endian i64
+/// offsets bytes (levels depth..1) and codes bytes (slot counts
+/// c2..c_depth as i64 LE + per-level validity + element validity)
+/// exactly as the Parquet prep branches assemble them, with no
+/// intermediate Python int lists.
+#[pyfunction]
+fn flatten_nested_rpq_packed<'py>(
+    py: Python<'py>,
+    vals: Bound<'py, PyAny>,
+    valid: Bound<'py, PyAny>,
+    depth_in: i64,
+) -> PyResult<(Vec<Bound<'py, PyAny>>, Option<u8>, Vec<u8>, Vec<u8>)> {
+    let parts = flatten_core(py, vals, valid, depth_in)?;
+    let depth = depth_in as usize;
+    let mut offs_bytes: Vec<u8> = Vec::new();
+    for lv in (1..=depth).rev() {
+        for v in &parts.offs[lv] {
+            offs_bytes.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    let mut codes: Vec<u8> = Vec::new();
+    for lv in 2..=depth {
+        codes.extend_from_slice(&parts.counts[lv].to_le_bytes());
+    }
+    for lv in 2..=depth {
+        codes.extend_from_slice(&parts.valids[lv]);
+    }
+    codes.extend_from_slice(&parts.elem_valid);
+    Ok((parts.flat, parts.elem_kind, offs_bytes, codes))
 }
 
 
@@ -102475,6 +102526,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(set_thread_count, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_columnar, m)?)?;
     m.add_function(wrap_pyfunction!(flatten_nested_rpq, m)?)?;
+    m.add_function(wrap_pyfunction!(flatten_nested_rpq_packed, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_groupby, m)?)?;
     m.add_function(wrap_pyfunction!(groupby_int_keys, m)?)?;
     m.add_function(wrap_pyfunction!(groupby_arrow_keys, m)?)?;

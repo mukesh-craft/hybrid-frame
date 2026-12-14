@@ -1611,6 +1611,38 @@ def _flatten_nested_rpq_fast(_vals, _valid, _depth):
 
 
 
+def _flatten_nested_rpq_packed_fast(_vals, _valid, _depth):
+    """Packed Rust flatten: (flat, elem_kind, offs_bytes, codes_bytes).
+
+    Byte-identical to the branch assembly from _flatten_nested_rpq
+    output (offsets levels _depth..1 concatenated as int64 LE; codes =
+    counts c2..c_depth int64 LE + per-level validity + element
+    validity). Falls back to the Python helper + assembly on any
+    kernel error, preserving gate/delegation semantics.
+    """
+    if HAS_RUST:
+        try:
+            _flat, _ek, _off, _code = _core.flatten_nested_rpq_packed(_vals, _valid, _depth)
+            return _flat, _ek, bytes(_off), bytes(_code)
+        except Exception:
+            pass
+    _flat, _elem_valid, _elem_kind, _counts, _valids, _offs = _flatten_nested_rpq(
+        _vals, _valid, _depth
+    )
+    _off = np.array(
+        sum((_offs[_lv] for _lv in range(_depth, 0, -1)), []), dtype=np.int64
+    ).tobytes()
+    _code = (
+        np.array(
+            [_counts[_lv] for _lv in range(2, _depth + 1)], dtype=np.int64
+        ).tobytes()
+        + b"".join(bytes(_valids[_lv]) for _lv in range(2, _depth + 1))
+        + bytes(_elem_valid)
+    )
+    return _flat, _elem_kind, _off, _code
+
+
+
 
 
 class HybridFrame:
@@ -121292,12 +121324,10 @@ class HybridFrame:
                         if _is_duoquinquagintuple_rpq:
                             (
                                 _flat_s52_rpq,
-                                _elem_valid_s52_rpq,
                                 _elem_kind_s52_rpq,
-                                _counts_s52_rpq,
-                                _valids_s52_rpq,
-                                _offs_s52_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 52
                             )
                             if _elem_kind_s52_rpq is None:
@@ -121330,24 +121360,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s52_rpq)
                                 _elem_pt_s52_rpq = "unicode"
                             _kind_rpq = 71
-                            _off_rpq = np.array(
-                                _offs_s52_rpq[52] + _offs_s52_rpq[51] + _offs_s52_rpq[50] + _offs_s52_rpq[49] + _offs_s52_rpq[48] + _offs_s52_rpq[47] + _offs_s52_rpq[46] + _offs_s52_rpq[45] + _offs_s52_rpq[44] + _offs_s52_rpq[43] + _offs_s52_rpq[42] + _offs_s52_rpq[41] + _offs_s52_rpq[40] + _offs_s52_rpq[39] + _offs_s52_rpq[38] + _offs_s52_rpq[37] + _offs_s52_rpq[36] + _offs_s52_rpq[35] + _offs_s52_rpq[34] + _offs_s52_rpq[33] + _offs_s52_rpq[32] + _offs_s52_rpq[31] + _offs_s52_rpq[30] + _offs_s52_rpq[29] + _offs_s52_rpq[28] + _offs_s52_rpq[27] + _offs_s52_rpq[26] + _offs_s52_rpq[25] + _offs_s52_rpq[24] + _offs_s52_rpq[23] + _offs_s52_rpq[22] + _offs_s52_rpq[21] + _offs_s52_rpq[20] + _offs_s52_rpq[19] + _offs_s52_rpq[18] + _offs_s52_rpq[17] + _offs_s52_rpq[16] + _offs_s52_rpq[15] + _offs_s52_rpq[14] + _offs_s52_rpq[13] + _offs_s52_rpq[12] + _offs_s52_rpq[11] + _offs_s52_rpq[10] + _offs_s52_rpq[9] + _offs_s52_rpq[8] + _offs_s52_rpq[7] + _offs_s52_rpq[6] + _offs_s52_rpq[5] + _offs_s52_rpq[4] + _offs_s52_rpq[3] + _offs_s52_rpq[2] + _offs_s52_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s52_rpq[_lv52]
-                                        for _lv52 in range(2, 53)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s52_rpq[_lv52])
-                                    for _lv52 in range(2, 53)
-                                )
-                                + bytes(_elem_valid_s52_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s52_rpq)
                             _pt_rpq = "list[" * 52 + _elem_pt_s52_rpq + "]" * 52
                             _nt_rpq = (
@@ -121356,12 +121368,10 @@ class HybridFrame:
                         elif _is_unquinquagintuple_rpq:
                             (
                                 _flat_s51_rpq,
-                                _elem_valid_s51_rpq,
                                 _elem_kind_s51_rpq,
-                                _counts_s51_rpq,
-                                _valids_s51_rpq,
-                                _offs_s51_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 51
                             )
                             if _elem_kind_s51_rpq is None:
@@ -121394,24 +121404,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s51_rpq)
                                 _elem_pt_s51_rpq = "unicode"
                             _kind_rpq = 70
-                            _off_rpq = np.array(
-                                _offs_s51_rpq[51] + _offs_s51_rpq[50] + _offs_s51_rpq[49] + _offs_s51_rpq[48] + _offs_s51_rpq[47] + _offs_s51_rpq[46] + _offs_s51_rpq[45] + _offs_s51_rpq[44] + _offs_s51_rpq[43] + _offs_s51_rpq[42] + _offs_s51_rpq[41] + _offs_s51_rpq[40] + _offs_s51_rpq[39] + _offs_s51_rpq[38] + _offs_s51_rpq[37] + _offs_s51_rpq[36] + _offs_s51_rpq[35] + _offs_s51_rpq[34] + _offs_s51_rpq[33] + _offs_s51_rpq[32] + _offs_s51_rpq[31] + _offs_s51_rpq[30] + _offs_s51_rpq[29] + _offs_s51_rpq[28] + _offs_s51_rpq[27] + _offs_s51_rpq[26] + _offs_s51_rpq[25] + _offs_s51_rpq[24] + _offs_s51_rpq[23] + _offs_s51_rpq[22] + _offs_s51_rpq[21] + _offs_s51_rpq[20] + _offs_s51_rpq[19] + _offs_s51_rpq[18] + _offs_s51_rpq[17] + _offs_s51_rpq[16] + _offs_s51_rpq[15] + _offs_s51_rpq[14] + _offs_s51_rpq[13] + _offs_s51_rpq[12] + _offs_s51_rpq[11] + _offs_s51_rpq[10] + _offs_s51_rpq[9] + _offs_s51_rpq[8] + _offs_s51_rpq[7] + _offs_s51_rpq[6] + _offs_s51_rpq[5] + _offs_s51_rpq[4] + _offs_s51_rpq[3] + _offs_s51_rpq[2] + _offs_s51_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s51_rpq[_lv51]
-                                        for _lv51 in range(2, 52)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s51_rpq[_lv51])
-                                    for _lv51 in range(2, 52)
-                                )
-                                + bytes(_elem_valid_s51_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s51_rpq)
                             _pt_rpq = "list[" * 51 + _elem_pt_s51_rpq + "]" * 51
                             _nt_rpq = (
@@ -121420,12 +121412,10 @@ class HybridFrame:
                         elif _is_quinquagintuple_rpq:
                             (
                                 _flat_s50_rpq,
-                                _elem_valid_s50_rpq,
                                 _elem_kind_s50_rpq,
-                                _counts_s50_rpq,
-                                _valids_s50_rpq,
-                                _offs_s50_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 50
                             )
                             if _elem_kind_s50_rpq is None:
@@ -121458,24 +121448,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s50_rpq)
                                 _elem_pt_s50_rpq = "unicode"
                             _kind_rpq = 69
-                            _off_rpq = np.array(
-                                _offs_s50_rpq[50] + _offs_s50_rpq[49] + _offs_s50_rpq[48] + _offs_s50_rpq[47] + _offs_s50_rpq[46] + _offs_s50_rpq[45] + _offs_s50_rpq[44] + _offs_s50_rpq[43] + _offs_s50_rpq[42] + _offs_s50_rpq[41] + _offs_s50_rpq[40] + _offs_s50_rpq[39] + _offs_s50_rpq[38] + _offs_s50_rpq[37] + _offs_s50_rpq[36] + _offs_s50_rpq[35] + _offs_s50_rpq[34] + _offs_s50_rpq[33] + _offs_s50_rpq[32] + _offs_s50_rpq[31] + _offs_s50_rpq[30] + _offs_s50_rpq[29] + _offs_s50_rpq[28] + _offs_s50_rpq[27] + _offs_s50_rpq[26] + _offs_s50_rpq[25] + _offs_s50_rpq[24] + _offs_s50_rpq[23] + _offs_s50_rpq[22] + _offs_s50_rpq[21] + _offs_s50_rpq[20] + _offs_s50_rpq[19] + _offs_s50_rpq[18] + _offs_s50_rpq[17] + _offs_s50_rpq[16] + _offs_s50_rpq[15] + _offs_s50_rpq[14] + _offs_s50_rpq[13] + _offs_s50_rpq[12] + _offs_s50_rpq[11] + _offs_s50_rpq[10] + _offs_s50_rpq[9] + _offs_s50_rpq[8] + _offs_s50_rpq[7] + _offs_s50_rpq[6] + _offs_s50_rpq[5] + _offs_s50_rpq[4] + _offs_s50_rpq[3] + _offs_s50_rpq[2] + _offs_s50_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s50_rpq[_lv50]
-                                        for _lv50 in range(2, 51)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s50_rpq[_lv50])
-                                    for _lv50 in range(2, 51)
-                                )
-                                + bytes(_elem_valid_s50_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s50_rpq)
                             _pt_rpq = "list[" * 50 + _elem_pt_s50_rpq + "]" * 50
                             _nt_rpq = (
@@ -121484,12 +121456,10 @@ class HybridFrame:
                         elif _is_novemquadragintuple_rpq:
                             (
                                 _flat_s49_rpq,
-                                _elem_valid_s49_rpq,
                                 _elem_kind_s49_rpq,
-                                _counts_s49_rpq,
-                                _valids_s49_rpq,
-                                _offs_s49_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 49
                             )
                             if _elem_kind_s49_rpq is None:
@@ -121522,24 +121492,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s49_rpq)
                                 _elem_pt_s49_rpq = "unicode"
                             _kind_rpq = 68
-                            _off_rpq = np.array(
-                                _offs_s49_rpq[49] + _offs_s49_rpq[48] + _offs_s49_rpq[47] + _offs_s49_rpq[46] + _offs_s49_rpq[45] + _offs_s49_rpq[44] + _offs_s49_rpq[43] + _offs_s49_rpq[42] + _offs_s49_rpq[41] + _offs_s49_rpq[40] + _offs_s49_rpq[39] + _offs_s49_rpq[38] + _offs_s49_rpq[37] + _offs_s49_rpq[36] + _offs_s49_rpq[35] + _offs_s49_rpq[34] + _offs_s49_rpq[33] + _offs_s49_rpq[32] + _offs_s49_rpq[31] + _offs_s49_rpq[30] + _offs_s49_rpq[29] + _offs_s49_rpq[28] + _offs_s49_rpq[27] + _offs_s49_rpq[26] + _offs_s49_rpq[25] + _offs_s49_rpq[24] + _offs_s49_rpq[23] + _offs_s49_rpq[22] + _offs_s49_rpq[21] + _offs_s49_rpq[20] + _offs_s49_rpq[19] + _offs_s49_rpq[18] + _offs_s49_rpq[17] + _offs_s49_rpq[16] + _offs_s49_rpq[15] + _offs_s49_rpq[14] + _offs_s49_rpq[13] + _offs_s49_rpq[12] + _offs_s49_rpq[11] + _offs_s49_rpq[10] + _offs_s49_rpq[9] + _offs_s49_rpq[8] + _offs_s49_rpq[7] + _offs_s49_rpq[6] + _offs_s49_rpq[5] + _offs_s49_rpq[4] + _offs_s49_rpq[3] + _offs_s49_rpq[2] + _offs_s49_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s49_rpq[_lv49]
-                                        for _lv49 in range(2, 50)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s49_rpq[_lv49])
-                                    for _lv49 in range(2, 50)
-                                )
-                                + bytes(_elem_valid_s49_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s49_rpq)
                             _pt_rpq = "list[" * 49 + _elem_pt_s49_rpq + "]" * 49
                             _nt_rpq = (
@@ -121548,12 +121500,10 @@ class HybridFrame:
                         elif _is_octoquadragintuple_rpq:
                             (
                                 _flat_s48_rpq,
-                                _elem_valid_s48_rpq,
                                 _elem_kind_s48_rpq,
-                                _counts_s48_rpq,
-                                _valids_s48_rpq,
-                                _offs_s48_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 48
                             )
                             if _elem_kind_s48_rpq is None:
@@ -121586,24 +121536,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s48_rpq)
                                 _elem_pt_s48_rpq = "unicode"
                             _kind_rpq = 67
-                            _off_rpq = np.array(
-                                _offs_s48_rpq[48] + _offs_s48_rpq[47] + _offs_s48_rpq[46] + _offs_s48_rpq[45] + _offs_s48_rpq[44] + _offs_s48_rpq[43] + _offs_s48_rpq[42] + _offs_s48_rpq[41] + _offs_s48_rpq[40] + _offs_s48_rpq[39] + _offs_s48_rpq[38] + _offs_s48_rpq[37] + _offs_s48_rpq[36] + _offs_s48_rpq[35] + _offs_s48_rpq[34] + _offs_s48_rpq[33] + _offs_s48_rpq[32] + _offs_s48_rpq[31] + _offs_s48_rpq[30] + _offs_s48_rpq[29] + _offs_s48_rpq[28] + _offs_s48_rpq[27] + _offs_s48_rpq[26] + _offs_s48_rpq[25] + _offs_s48_rpq[24] + _offs_s48_rpq[23] + _offs_s48_rpq[22] + _offs_s48_rpq[21] + _offs_s48_rpq[20] + _offs_s48_rpq[19] + _offs_s48_rpq[18] + _offs_s48_rpq[17] + _offs_s48_rpq[16] + _offs_s48_rpq[15] + _offs_s48_rpq[14] + _offs_s48_rpq[13] + _offs_s48_rpq[12] + _offs_s48_rpq[11] + _offs_s48_rpq[10] + _offs_s48_rpq[9] + _offs_s48_rpq[8] + _offs_s48_rpq[7] + _offs_s48_rpq[6] + _offs_s48_rpq[5] + _offs_s48_rpq[4] + _offs_s48_rpq[3] + _offs_s48_rpq[2] + _offs_s48_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s48_rpq[_lv48]
-                                        for _lv48 in range(2, 49)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s48_rpq[_lv48])
-                                    for _lv48 in range(2, 49)
-                                )
-                                + bytes(_elem_valid_s48_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s48_rpq)
                             _pt_rpq = "list[" * 48 + _elem_pt_s48_rpq + "]" * 48
                             _nt_rpq = (
@@ -121612,12 +121544,10 @@ class HybridFrame:
                         elif _is_septquadragintuple_rpq:
                             (
                                 _flat_s47_rpq,
-                                _elem_valid_s47_rpq,
                                 _elem_kind_s47_rpq,
-                                _counts_s47_rpq,
-                                _valids_s47_rpq,
-                                _offs_s47_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 47
                             )
                             if _elem_kind_s47_rpq is None:
@@ -121650,24 +121580,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s47_rpq)
                                 _elem_pt_s47_rpq = "unicode"
                             _kind_rpq = 66
-                            _off_rpq = np.array(
-                                _offs_s47_rpq[47] + _offs_s47_rpq[46] + _offs_s47_rpq[45] + _offs_s47_rpq[44] + _offs_s47_rpq[43] + _offs_s47_rpq[42] + _offs_s47_rpq[41] + _offs_s47_rpq[40] + _offs_s47_rpq[39] + _offs_s47_rpq[38] + _offs_s47_rpq[37] + _offs_s47_rpq[36] + _offs_s47_rpq[35] + _offs_s47_rpq[34] + _offs_s47_rpq[33] + _offs_s47_rpq[32] + _offs_s47_rpq[31] + _offs_s47_rpq[30] + _offs_s47_rpq[29] + _offs_s47_rpq[28] + _offs_s47_rpq[27] + _offs_s47_rpq[26] + _offs_s47_rpq[25] + _offs_s47_rpq[24] + _offs_s47_rpq[23] + _offs_s47_rpq[22] + _offs_s47_rpq[21] + _offs_s47_rpq[20] + _offs_s47_rpq[19] + _offs_s47_rpq[18] + _offs_s47_rpq[17] + _offs_s47_rpq[16] + _offs_s47_rpq[15] + _offs_s47_rpq[14] + _offs_s47_rpq[13] + _offs_s47_rpq[12] + _offs_s47_rpq[11] + _offs_s47_rpq[10] + _offs_s47_rpq[9] + _offs_s47_rpq[8] + _offs_s47_rpq[7] + _offs_s47_rpq[6] + _offs_s47_rpq[5] + _offs_s47_rpq[4] + _offs_s47_rpq[3] + _offs_s47_rpq[2] + _offs_s47_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s47_rpq[_lv47]
-                                        for _lv47 in range(2, 48)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s47_rpq[_lv47])
-                                    for _lv47 in range(2, 48)
-                                )
-                                + bytes(_elem_valid_s47_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s47_rpq)
                             _pt_rpq = "list[" * 47 + _elem_pt_s47_rpq + "]" * 47
                             _nt_rpq = (
@@ -121676,12 +121588,10 @@ class HybridFrame:
                         elif _is_sexquadragintuple_rpq:
                             (
                                 _flat_s46_rpq,
-                                _elem_valid_s46_rpq,
                                 _elem_kind_s46_rpq,
-                                _counts_s46_rpq,
-                                _valids_s46_rpq,
-                                _offs_s46_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 46
                             )
                             if _elem_kind_s46_rpq is None:
@@ -121714,24 +121624,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s46_rpq)
                                 _elem_pt_s46_rpq = "unicode"
                             _kind_rpq = 65
-                            _off_rpq = np.array(
-                                _offs_s46_rpq[46] + _offs_s46_rpq[45] + _offs_s46_rpq[44] + _offs_s46_rpq[43] + _offs_s46_rpq[42] + _offs_s46_rpq[41] + _offs_s46_rpq[40] + _offs_s46_rpq[39] + _offs_s46_rpq[38] + _offs_s46_rpq[37] + _offs_s46_rpq[36] + _offs_s46_rpq[35] + _offs_s46_rpq[34] + _offs_s46_rpq[33] + _offs_s46_rpq[32] + _offs_s46_rpq[31] + _offs_s46_rpq[30] + _offs_s46_rpq[29] + _offs_s46_rpq[28] + _offs_s46_rpq[27] + _offs_s46_rpq[26] + _offs_s46_rpq[25] + _offs_s46_rpq[24] + _offs_s46_rpq[23] + _offs_s46_rpq[22] + _offs_s46_rpq[21] + _offs_s46_rpq[20] + _offs_s46_rpq[19] + _offs_s46_rpq[18] + _offs_s46_rpq[17] + _offs_s46_rpq[16] + _offs_s46_rpq[15] + _offs_s46_rpq[14] + _offs_s46_rpq[13] + _offs_s46_rpq[12] + _offs_s46_rpq[11] + _offs_s46_rpq[10] + _offs_s46_rpq[9] + _offs_s46_rpq[8] + _offs_s46_rpq[7] + _offs_s46_rpq[6] + _offs_s46_rpq[5] + _offs_s46_rpq[4] + _offs_s46_rpq[3] + _offs_s46_rpq[2] + _offs_s46_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s46_rpq[_lv46]
-                                        for _lv46 in range(2, 47)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s46_rpq[_lv46])
-                                    for _lv46 in range(2, 47)
-                                )
-                                + bytes(_elem_valid_s46_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s46_rpq)
                             _pt_rpq = "list[" * 46 + _elem_pt_s46_rpq + "]" * 46
                             _nt_rpq = (
@@ -121740,12 +121632,10 @@ class HybridFrame:
                         elif _is_quinquequadragintuple_rpq:
                             (
                                 _flat_s45_rpq,
-                                _elem_valid_s45_rpq,
                                 _elem_kind_s45_rpq,
-                                _counts_s45_rpq,
-                                _valids_s45_rpq,
-                                _offs_s45_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 45
                             )
                             if _elem_kind_s45_rpq is None:
@@ -121778,24 +121668,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s45_rpq)
                                 _elem_pt_s45_rpq = "unicode"
                             _kind_rpq = 64
-                            _off_rpq = np.array(
-                                _offs_s45_rpq[45] + _offs_s45_rpq[44] + _offs_s45_rpq[43] + _offs_s45_rpq[42] + _offs_s45_rpq[41] + _offs_s45_rpq[40] + _offs_s45_rpq[39] + _offs_s45_rpq[38] + _offs_s45_rpq[37] + _offs_s45_rpq[36] + _offs_s45_rpq[35] + _offs_s45_rpq[34] + _offs_s45_rpq[33] + _offs_s45_rpq[32] + _offs_s45_rpq[31] + _offs_s45_rpq[30] + _offs_s45_rpq[29] + _offs_s45_rpq[28] + _offs_s45_rpq[27] + _offs_s45_rpq[26] + _offs_s45_rpq[25] + _offs_s45_rpq[24] + _offs_s45_rpq[23] + _offs_s45_rpq[22] + _offs_s45_rpq[21] + _offs_s45_rpq[20] + _offs_s45_rpq[19] + _offs_s45_rpq[18] + _offs_s45_rpq[17] + _offs_s45_rpq[16] + _offs_s45_rpq[15] + _offs_s45_rpq[14] + _offs_s45_rpq[13] + _offs_s45_rpq[12] + _offs_s45_rpq[11] + _offs_s45_rpq[10] + _offs_s45_rpq[9] + _offs_s45_rpq[8] + _offs_s45_rpq[7] + _offs_s45_rpq[6] + _offs_s45_rpq[5] + _offs_s45_rpq[4] + _offs_s45_rpq[3] + _offs_s45_rpq[2] + _offs_s45_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s45_rpq[_lv45]
-                                        for _lv45 in range(2, 46)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s45_rpq[_lv45])
-                                    for _lv45 in range(2, 46)
-                                )
-                                + bytes(_elem_valid_s45_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s45_rpq)
                             _pt_rpq = "list[" * 45 + _elem_pt_s45_rpq + "]" * 45
                             _nt_rpq = (
@@ -121804,12 +121676,10 @@ class HybridFrame:
                         elif _is_quattuorquadragintuple_rpq:
                             (
                                 _flat_s44_rpq,
-                                _elem_valid_s44_rpq,
                                 _elem_kind_s44_rpq,
-                                _counts_s44_rpq,
-                                _valids_s44_rpq,
-                                _offs_s44_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 44
                             )
                             if _elem_kind_s44_rpq is None:
@@ -121842,24 +121712,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s44_rpq)
                                 _elem_pt_s44_rpq = "unicode"
                             _kind_rpq = 63
-                            _off_rpq = np.array(
-                                _offs_s44_rpq[44] + _offs_s44_rpq[43] + _offs_s44_rpq[42] + _offs_s44_rpq[41] + _offs_s44_rpq[40] + _offs_s44_rpq[39] + _offs_s44_rpq[38] + _offs_s44_rpq[37] + _offs_s44_rpq[36] + _offs_s44_rpq[35] + _offs_s44_rpq[34] + _offs_s44_rpq[33] + _offs_s44_rpq[32] + _offs_s44_rpq[31] + _offs_s44_rpq[30] + _offs_s44_rpq[29] + _offs_s44_rpq[28] + _offs_s44_rpq[27] + _offs_s44_rpq[26] + _offs_s44_rpq[25] + _offs_s44_rpq[24] + _offs_s44_rpq[23] + _offs_s44_rpq[22] + _offs_s44_rpq[21] + _offs_s44_rpq[20] + _offs_s44_rpq[19] + _offs_s44_rpq[18] + _offs_s44_rpq[17] + _offs_s44_rpq[16] + _offs_s44_rpq[15] + _offs_s44_rpq[14] + _offs_s44_rpq[13] + _offs_s44_rpq[12] + _offs_s44_rpq[11] + _offs_s44_rpq[10] + _offs_s44_rpq[9] + _offs_s44_rpq[8] + _offs_s44_rpq[7] + _offs_s44_rpq[6] + _offs_s44_rpq[5] + _offs_s44_rpq[4] + _offs_s44_rpq[3] + _offs_s44_rpq[2] + _offs_s44_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s44_rpq[_lv44]
-                                        for _lv44 in range(2, 45)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s44_rpq[_lv44])
-                                    for _lv44 in range(2, 45)
-                                )
-                                + bytes(_elem_valid_s44_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s44_rpq)
                             _pt_rpq = "list[" * 44 + _elem_pt_s44_rpq + "]" * 44
                             _nt_rpq = (
@@ -121868,12 +121720,10 @@ class HybridFrame:
                         elif _is_triquadragintuple_rpq:
                             (
                                 _flat_s43_rpq,
-                                _elem_valid_s43_rpq,
                                 _elem_kind_s43_rpq,
-                                _counts_s43_rpq,
-                                _valids_s43_rpq,
-                                _offs_s43_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 43
                             )
                             if _elem_kind_s43_rpq is None:
@@ -121906,24 +121756,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s43_rpq)
                                 _elem_pt_s43_rpq = "unicode"
                             _kind_rpq = 62
-                            _off_rpq = np.array(
-                                _offs_s43_rpq[43] + _offs_s43_rpq[42] + _offs_s43_rpq[41] + _offs_s43_rpq[40] + _offs_s43_rpq[39] + _offs_s43_rpq[38] + _offs_s43_rpq[37] + _offs_s43_rpq[36] + _offs_s43_rpq[35] + _offs_s43_rpq[34] + _offs_s43_rpq[33] + _offs_s43_rpq[32] + _offs_s43_rpq[31] + _offs_s43_rpq[30] + _offs_s43_rpq[29] + _offs_s43_rpq[28] + _offs_s43_rpq[27] + _offs_s43_rpq[26] + _offs_s43_rpq[25] + _offs_s43_rpq[24] + _offs_s43_rpq[23] + _offs_s43_rpq[22] + _offs_s43_rpq[21] + _offs_s43_rpq[20] + _offs_s43_rpq[19] + _offs_s43_rpq[18] + _offs_s43_rpq[17] + _offs_s43_rpq[16] + _offs_s43_rpq[15] + _offs_s43_rpq[14] + _offs_s43_rpq[13] + _offs_s43_rpq[12] + _offs_s43_rpq[11] + _offs_s43_rpq[10] + _offs_s43_rpq[9] + _offs_s43_rpq[8] + _offs_s43_rpq[7] + _offs_s43_rpq[6] + _offs_s43_rpq[5] + _offs_s43_rpq[4] + _offs_s43_rpq[3] + _offs_s43_rpq[2] + _offs_s43_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s43_rpq[_lv43]
-                                        for _lv43 in range(2, 44)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s43_rpq[_lv43])
-                                    for _lv43 in range(2, 44)
-                                )
-                                + bytes(_elem_valid_s43_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s43_rpq)
                             _pt_rpq = "list[" * 43 + _elem_pt_s43_rpq + "]" * 43
                             _nt_rpq = (
@@ -121932,12 +121764,10 @@ class HybridFrame:
                         elif _is_duoquadragintuple_rpq:
                             (
                                 _flat_s42_rpq,
-                                _elem_valid_s42_rpq,
                                 _elem_kind_s42_rpq,
-                                _counts_s42_rpq,
-                                _valids_s42_rpq,
-                                _offs_s42_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 42
                             )
                             if _elem_kind_s42_rpq is None:
@@ -121970,24 +121800,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s42_rpq)
                                 _elem_pt_s42_rpq = "unicode"
                             _kind_rpq = 61
-                            _off_rpq = np.array(
-                                _offs_s42_rpq[42] + _offs_s42_rpq[41] + _offs_s42_rpq[40] + _offs_s42_rpq[39] + _offs_s42_rpq[38] + _offs_s42_rpq[37] + _offs_s42_rpq[36] + _offs_s42_rpq[35] + _offs_s42_rpq[34] + _offs_s42_rpq[33] + _offs_s42_rpq[32] + _offs_s42_rpq[31] + _offs_s42_rpq[30] + _offs_s42_rpq[29] + _offs_s42_rpq[28] + _offs_s42_rpq[27] + _offs_s42_rpq[26] + _offs_s42_rpq[25] + _offs_s42_rpq[24] + _offs_s42_rpq[23] + _offs_s42_rpq[22] + _offs_s42_rpq[21] + _offs_s42_rpq[20] + _offs_s42_rpq[19] + _offs_s42_rpq[18] + _offs_s42_rpq[17] + _offs_s42_rpq[16] + _offs_s42_rpq[15] + _offs_s42_rpq[14] + _offs_s42_rpq[13] + _offs_s42_rpq[12] + _offs_s42_rpq[11] + _offs_s42_rpq[10] + _offs_s42_rpq[9] + _offs_s42_rpq[8] + _offs_s42_rpq[7] + _offs_s42_rpq[6] + _offs_s42_rpq[5] + _offs_s42_rpq[4] + _offs_s42_rpq[3] + _offs_s42_rpq[2] + _offs_s42_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s42_rpq[_lv42]
-                                        for _lv42 in range(2, 43)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s42_rpq[_lv42])
-                                    for _lv42 in range(2, 43)
-                                )
-                                + bytes(_elem_valid_s42_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s42_rpq)
                             _pt_rpq = "list[" * 42 + _elem_pt_s42_rpq + "]" * 42
                             _nt_rpq = (
@@ -121996,12 +121808,10 @@ class HybridFrame:
                         elif _is_unquadragintuple_rpq:
                             (
                                 _flat_s41_rpq,
-                                _elem_valid_s41_rpq,
                                 _elem_kind_s41_rpq,
-                                _counts_s41_rpq,
-                                _valids_s41_rpq,
-                                _offs_s41_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 41
                             )
                             if _elem_kind_s41_rpq is None:
@@ -122034,24 +121844,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s41_rpq)
                                 _elem_pt_s41_rpq = "unicode"
                             _kind_rpq = 60
-                            _off_rpq = np.array(
-                                _offs_s41_rpq[41] + _offs_s41_rpq[40] + _offs_s41_rpq[39] + _offs_s41_rpq[38] + _offs_s41_rpq[37] + _offs_s41_rpq[36] + _offs_s41_rpq[35] + _offs_s41_rpq[34] + _offs_s41_rpq[33] + _offs_s41_rpq[32] + _offs_s41_rpq[31] + _offs_s41_rpq[30] + _offs_s41_rpq[29] + _offs_s41_rpq[28] + _offs_s41_rpq[27] + _offs_s41_rpq[26] + _offs_s41_rpq[25] + _offs_s41_rpq[24] + _offs_s41_rpq[23] + _offs_s41_rpq[22] + _offs_s41_rpq[21] + _offs_s41_rpq[20] + _offs_s41_rpq[19] + _offs_s41_rpq[18] + _offs_s41_rpq[17] + _offs_s41_rpq[16] + _offs_s41_rpq[15] + _offs_s41_rpq[14] + _offs_s41_rpq[13] + _offs_s41_rpq[12] + _offs_s41_rpq[11] + _offs_s41_rpq[10] + _offs_s41_rpq[9] + _offs_s41_rpq[8] + _offs_s41_rpq[7] + _offs_s41_rpq[6] + _offs_s41_rpq[5] + _offs_s41_rpq[4] + _offs_s41_rpq[3] + _offs_s41_rpq[2] + _offs_s41_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s41_rpq[_lv41]
-                                        for _lv41 in range(2, 42)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s41_rpq[_lv41])
-                                    for _lv41 in range(2, 42)
-                                )
-                                + bytes(_elem_valid_s41_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s41_rpq)
                             _pt_rpq = "list[" * 41 + _elem_pt_s41_rpq + "]" * 41
                             _nt_rpq = (
@@ -122060,12 +121852,10 @@ class HybridFrame:
                         elif _is_quadragintuple_rpq:
                             (
                                 _flat_s40_rpq,
-                                _elem_valid_s40_rpq,
                                 _elem_kind_s40_rpq,
-                                _counts_s40_rpq,
-                                _valids_s40_rpq,
-                                _offs_s40_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 40
                             )
                             if _elem_kind_s40_rpq is None:
@@ -122098,24 +121888,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s40_rpq)
                                 _elem_pt_s40_rpq = "unicode"
                             _kind_rpq = 59
-                            _off_rpq = np.array(
-                                _offs_s40_rpq[40] + _offs_s40_rpq[39] + _offs_s40_rpq[38] + _offs_s40_rpq[37] + _offs_s40_rpq[36] + _offs_s40_rpq[35] + _offs_s40_rpq[34] + _offs_s40_rpq[33] + _offs_s40_rpq[32] + _offs_s40_rpq[31] + _offs_s40_rpq[30] + _offs_s40_rpq[29] + _offs_s40_rpq[28] + _offs_s40_rpq[27] + _offs_s40_rpq[26] + _offs_s40_rpq[25] + _offs_s40_rpq[24] + _offs_s40_rpq[23] + _offs_s40_rpq[22] + _offs_s40_rpq[21] + _offs_s40_rpq[20] + _offs_s40_rpq[19] + _offs_s40_rpq[18] + _offs_s40_rpq[17] + _offs_s40_rpq[16] + _offs_s40_rpq[15] + _offs_s40_rpq[14] + _offs_s40_rpq[13] + _offs_s40_rpq[12] + _offs_s40_rpq[11] + _offs_s40_rpq[10] + _offs_s40_rpq[9] + _offs_s40_rpq[8] + _offs_s40_rpq[7] + _offs_s40_rpq[6] + _offs_s40_rpq[5] + _offs_s40_rpq[4] + _offs_s40_rpq[3] + _offs_s40_rpq[2] + _offs_s40_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s40_rpq[_lv40]
-                                        for _lv40 in range(2, 41)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s40_rpq[_lv40])
-                                    for _lv40 in range(2, 41)
-                                )
-                                + bytes(_elem_valid_s40_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s40_rpq)
                             _pt_rpq = "list[" * 40 + _elem_pt_s40_rpq + "]" * 40
                             _nt_rpq = (
@@ -122124,12 +121896,10 @@ class HybridFrame:
                         elif _is_novemtrigintuple_rpq:
                             (
                                 _flat_s39_rpq,
-                                _elem_valid_s39_rpq,
                                 _elem_kind_s39_rpq,
-                                _counts_s39_rpq,
-                                _valids_s39_rpq,
-                                _offs_s39_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 39
                             )
                             if _elem_kind_s39_rpq is None:
@@ -122162,24 +121932,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s39_rpq)
                                 _elem_pt_s39_rpq = "unicode"
                             _kind_rpq = 58
-                            _off_rpq = np.array(
-                                _offs_s39_rpq[39] + _offs_s39_rpq[38] + _offs_s39_rpq[37] + _offs_s39_rpq[36] + _offs_s39_rpq[35] + _offs_s39_rpq[34] + _offs_s39_rpq[33] + _offs_s39_rpq[32] + _offs_s39_rpq[31] + _offs_s39_rpq[30] + _offs_s39_rpq[29] + _offs_s39_rpq[28] + _offs_s39_rpq[27] + _offs_s39_rpq[26] + _offs_s39_rpq[25] + _offs_s39_rpq[24] + _offs_s39_rpq[23] + _offs_s39_rpq[22] + _offs_s39_rpq[21] + _offs_s39_rpq[20] + _offs_s39_rpq[19] + _offs_s39_rpq[18] + _offs_s39_rpq[17] + _offs_s39_rpq[16] + _offs_s39_rpq[15] + _offs_s39_rpq[14] + _offs_s39_rpq[13] + _offs_s39_rpq[12] + _offs_s39_rpq[11] + _offs_s39_rpq[10] + _offs_s39_rpq[9] + _offs_s39_rpq[8] + _offs_s39_rpq[7] + _offs_s39_rpq[6] + _offs_s39_rpq[5] + _offs_s39_rpq[4] + _offs_s39_rpq[3] + _offs_s39_rpq[2] + _offs_s39_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s39_rpq[_lv39]
-                                        for _lv39 in range(2, 40)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s39_rpq[_lv39])
-                                    for _lv39 in range(2, 40)
-                                )
-                                + bytes(_elem_valid_s39_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s39_rpq)
                             _pt_rpq = "list[" * 39 + _elem_pt_s39_rpq + "]" * 39
                             _nt_rpq = (
@@ -122188,12 +121940,10 @@ class HybridFrame:
                         elif _is_octotrigintuple_rpq:
                             (
                                 _flat_s38_rpq,
-                                _elem_valid_s38_rpq,
                                 _elem_kind_s38_rpq,
-                                _counts_s38_rpq,
-                                _valids_s38_rpq,
-                                _offs_s38_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 38
                             )
                             if _elem_kind_s38_rpq is None:
@@ -122226,24 +121976,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s38_rpq)
                                 _elem_pt_s38_rpq = "unicode"
                             _kind_rpq = 57
-                            _off_rpq = np.array(
-                                _offs_s38_rpq[38] + _offs_s38_rpq[37] + _offs_s38_rpq[36] + _offs_s38_rpq[35] + _offs_s38_rpq[34] + _offs_s38_rpq[33] + _offs_s38_rpq[32] + _offs_s38_rpq[31] + _offs_s38_rpq[30] + _offs_s38_rpq[29] + _offs_s38_rpq[28] + _offs_s38_rpq[27] + _offs_s38_rpq[26] + _offs_s38_rpq[25] + _offs_s38_rpq[24] + _offs_s38_rpq[23] + _offs_s38_rpq[22] + _offs_s38_rpq[21] + _offs_s38_rpq[20] + _offs_s38_rpq[19] + _offs_s38_rpq[18] + _offs_s38_rpq[17] + _offs_s38_rpq[16] + _offs_s38_rpq[15] + _offs_s38_rpq[14] + _offs_s38_rpq[13] + _offs_s38_rpq[12] + _offs_s38_rpq[11] + _offs_s38_rpq[10] + _offs_s38_rpq[9] + _offs_s38_rpq[8] + _offs_s38_rpq[7] + _offs_s38_rpq[6] + _offs_s38_rpq[5] + _offs_s38_rpq[4] + _offs_s38_rpq[3] + _offs_s38_rpq[2] + _offs_s38_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s38_rpq[_lv38]
-                                        for _lv38 in range(2, 39)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s38_rpq[_lv38])
-                                    for _lv38 in range(2, 39)
-                                )
-                                + bytes(_elem_valid_s38_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s38_rpq)
                             _pt_rpq = "list[" * 38 + _elem_pt_s38_rpq + "]" * 38
                             _nt_rpq = (
@@ -122252,12 +121984,10 @@ class HybridFrame:
                         elif _is_septtrigintuple_rpq:
                             (
                                 _flat_s37_rpq,
-                                _elem_valid_s37_rpq,
                                 _elem_kind_s37_rpq,
-                                _counts_s37_rpq,
-                                _valids_s37_rpq,
-                                _offs_s37_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 37
                             )
                             if _elem_kind_s37_rpq is None:
@@ -122290,24 +122020,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s37_rpq)
                                 _elem_pt_s37_rpq = "unicode"
                             _kind_rpq = 56
-                            _off_rpq = np.array(
-                                _offs_s37_rpq[37] + _offs_s37_rpq[36] + _offs_s37_rpq[35] + _offs_s37_rpq[34] + _offs_s37_rpq[33] + _offs_s37_rpq[32] + _offs_s37_rpq[31] + _offs_s37_rpq[30] + _offs_s37_rpq[29] + _offs_s37_rpq[28] + _offs_s37_rpq[27] + _offs_s37_rpq[26] + _offs_s37_rpq[25] + _offs_s37_rpq[24] + _offs_s37_rpq[23] + _offs_s37_rpq[22] + _offs_s37_rpq[21] + _offs_s37_rpq[20] + _offs_s37_rpq[19] + _offs_s37_rpq[18] + _offs_s37_rpq[17] + _offs_s37_rpq[16] + _offs_s37_rpq[15] + _offs_s37_rpq[14] + _offs_s37_rpq[13] + _offs_s37_rpq[12] + _offs_s37_rpq[11] + _offs_s37_rpq[10] + _offs_s37_rpq[9] + _offs_s37_rpq[8] + _offs_s37_rpq[7] + _offs_s37_rpq[6] + _offs_s37_rpq[5] + _offs_s37_rpq[4] + _offs_s37_rpq[3] + _offs_s37_rpq[2] + _offs_s37_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s37_rpq[_lv37]
-                                        for _lv37 in range(2, 38)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s37_rpq[_lv37])
-                                    for _lv37 in range(2, 38)
-                                )
-                                + bytes(_elem_valid_s37_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s37_rpq)
                             _pt_rpq = "list[" * 37 + _elem_pt_s37_rpq + "]" * 37
                             _nt_rpq = (
@@ -122316,12 +122028,10 @@ class HybridFrame:
                         elif _is_sextrigintuple_rpq:
                             (
                                 _flat_s36_rpq,
-                                _elem_valid_s36_rpq,
                                 _elem_kind_s36_rpq,
-                                _counts_s36_rpq,
-                                _valids_s36_rpq,
-                                _offs_s36_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 36
                             )
                             if _elem_kind_s36_rpq is None:
@@ -122354,24 +122064,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s36_rpq)
                                 _elem_pt_s36_rpq = "unicode"
                             _kind_rpq = 55
-                            _off_rpq = np.array(
-                                _offs_s36_rpq[36] + _offs_s36_rpq[35] + _offs_s36_rpq[34] + _offs_s36_rpq[33] + _offs_s36_rpq[32] + _offs_s36_rpq[31] + _offs_s36_rpq[30] + _offs_s36_rpq[29] + _offs_s36_rpq[28] + _offs_s36_rpq[27] + _offs_s36_rpq[26] + _offs_s36_rpq[25] + _offs_s36_rpq[24] + _offs_s36_rpq[23] + _offs_s36_rpq[22] + _offs_s36_rpq[21] + _offs_s36_rpq[20] + _offs_s36_rpq[19] + _offs_s36_rpq[18] + _offs_s36_rpq[17] + _offs_s36_rpq[16] + _offs_s36_rpq[15] + _offs_s36_rpq[14] + _offs_s36_rpq[13] + _offs_s36_rpq[12] + _offs_s36_rpq[11] + _offs_s36_rpq[10] + _offs_s36_rpq[9] + _offs_s36_rpq[8] + _offs_s36_rpq[7] + _offs_s36_rpq[6] + _offs_s36_rpq[5] + _offs_s36_rpq[4] + _offs_s36_rpq[3] + _offs_s36_rpq[2] + _offs_s36_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s36_rpq[_lv36]
-                                        for _lv36 in range(2, 37)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s36_rpq[_lv36])
-                                    for _lv36 in range(2, 37)
-                                )
-                                + bytes(_elem_valid_s36_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s36_rpq)
                             _pt_rpq = "list[" * 36 + _elem_pt_s36_rpq + "]" * 36
                             _nt_rpq = (
@@ -122380,12 +122072,10 @@ class HybridFrame:
                         elif _is_quinquetrigintuple_rpq:
                             (
                                 _flat_s35_rpq,
-                                _elem_valid_s35_rpq,
                                 _elem_kind_s35_rpq,
-                                _counts_s35_rpq,
-                                _valids_s35_rpq,
-                                _offs_s35_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 35
                             )
                             if _elem_kind_s35_rpq is None:
@@ -122418,24 +122108,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s35_rpq)
                                 _elem_pt_s35_rpq = "unicode"
                             _kind_rpq = 54
-                            _off_rpq = np.array(
-                                _offs_s35_rpq[35] + _offs_s35_rpq[34] + _offs_s35_rpq[33] + _offs_s35_rpq[32] + _offs_s35_rpq[31] + _offs_s35_rpq[30] + _offs_s35_rpq[29] + _offs_s35_rpq[28] + _offs_s35_rpq[27] + _offs_s35_rpq[26] + _offs_s35_rpq[25] + _offs_s35_rpq[24] + _offs_s35_rpq[23] + _offs_s35_rpq[22] + _offs_s35_rpq[21] + _offs_s35_rpq[20] + _offs_s35_rpq[19] + _offs_s35_rpq[18] + _offs_s35_rpq[17] + _offs_s35_rpq[16] + _offs_s35_rpq[15] + _offs_s35_rpq[14] + _offs_s35_rpq[13] + _offs_s35_rpq[12] + _offs_s35_rpq[11] + _offs_s35_rpq[10] + _offs_s35_rpq[9] + _offs_s35_rpq[8] + _offs_s35_rpq[7] + _offs_s35_rpq[6] + _offs_s35_rpq[5] + _offs_s35_rpq[4] + _offs_s35_rpq[3] + _offs_s35_rpq[2] + _offs_s35_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s35_rpq[_lv35]
-                                        for _lv35 in range(2, 36)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s35_rpq[_lv35])
-                                    for _lv35 in range(2, 36)
-                                )
-                                + bytes(_elem_valid_s35_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s35_rpq)
                             _pt_rpq = "list[" * 35 + _elem_pt_s35_rpq + "]" * 35
                             _nt_rpq = (
@@ -122444,12 +122116,10 @@ class HybridFrame:
                         elif _is_quattuortrigintuple_rpq:
                             (
                                 _flat_s34_rpq,
-                                _elem_valid_s34_rpq,
                                 _elem_kind_s34_rpq,
-                                _counts_s34_rpq,
-                                _valids_s34_rpq,
-                                _offs_s34_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 34
                             )
                             if _elem_kind_s34_rpq is None:
@@ -122482,24 +122152,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s34_rpq)
                                 _elem_pt_s34_rpq = "unicode"
                             _kind_rpq = 53
-                            _off_rpq = np.array(
-                                _offs_s34_rpq[34] + _offs_s34_rpq[33] + _offs_s34_rpq[32] + _offs_s34_rpq[31] + _offs_s34_rpq[30] + _offs_s34_rpq[29] + _offs_s34_rpq[28] + _offs_s34_rpq[27] + _offs_s34_rpq[26] + _offs_s34_rpq[25] + _offs_s34_rpq[24] + _offs_s34_rpq[23] + _offs_s34_rpq[22] + _offs_s34_rpq[21] + _offs_s34_rpq[20] + _offs_s34_rpq[19] + _offs_s34_rpq[18] + _offs_s34_rpq[17] + _offs_s34_rpq[16] + _offs_s34_rpq[15] + _offs_s34_rpq[14] + _offs_s34_rpq[13] + _offs_s34_rpq[12] + _offs_s34_rpq[11] + _offs_s34_rpq[10] + _offs_s34_rpq[9] + _offs_s34_rpq[8] + _offs_s34_rpq[7] + _offs_s34_rpq[6] + _offs_s34_rpq[5] + _offs_s34_rpq[4] + _offs_s34_rpq[3] + _offs_s34_rpq[2] + _offs_s34_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s34_rpq[_lv34]
-                                        for _lv34 in range(2, 35)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s34_rpq[_lv34])
-                                    for _lv34 in range(2, 35)
-                                )
-                                + bytes(_elem_valid_s34_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s34_rpq)
                             _pt_rpq = "list[" * 34 + _elem_pt_s34_rpq + "]" * 34
                             _nt_rpq = (
@@ -122508,12 +122160,10 @@ class HybridFrame:
                         elif _is_tritrigintuple_rpq:
                             (
                                 _flat_s33_rpq,
-                                _elem_valid_s33_rpq,
                                 _elem_kind_s33_rpq,
-                                _counts_s33_rpq,
-                                _valids_s33_rpq,
-                                _offs_s33_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 33
                             )
                             if _elem_kind_s33_rpq is None:
@@ -122546,24 +122196,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s33_rpq)
                                 _elem_pt_s33_rpq = "unicode"
                             _kind_rpq = 52
-                            _off_rpq = np.array(
-                                _offs_s33_rpq[33] + _offs_s33_rpq[32] + _offs_s33_rpq[31] + _offs_s33_rpq[30] + _offs_s33_rpq[29] + _offs_s33_rpq[28] + _offs_s33_rpq[27] + _offs_s33_rpq[26] + _offs_s33_rpq[25] + _offs_s33_rpq[24] + _offs_s33_rpq[23] + _offs_s33_rpq[22] + _offs_s33_rpq[21] + _offs_s33_rpq[20] + _offs_s33_rpq[19] + _offs_s33_rpq[18] + _offs_s33_rpq[17] + _offs_s33_rpq[16] + _offs_s33_rpq[15] + _offs_s33_rpq[14] + _offs_s33_rpq[13] + _offs_s33_rpq[12] + _offs_s33_rpq[11] + _offs_s33_rpq[10] + _offs_s33_rpq[9] + _offs_s33_rpq[8] + _offs_s33_rpq[7] + _offs_s33_rpq[6] + _offs_s33_rpq[5] + _offs_s33_rpq[4] + _offs_s33_rpq[3] + _offs_s33_rpq[2] + _offs_s33_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s33_rpq[_lv33]
-                                        for _lv33 in range(2, 34)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s33_rpq[_lv33])
-                                    for _lv33 in range(2, 34)
-                                )
-                                + bytes(_elem_valid_s33_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s33_rpq)
                             _pt_rpq = "list[" * 33 + _elem_pt_s33_rpq + "]" * 33
                             _nt_rpq = (
@@ -122572,12 +122204,10 @@ class HybridFrame:
                         elif _is_duotrigintuple_rpq:
                             (
                                 _flat_s32_rpq,
-                                _elem_valid_s32_rpq,
                                 _elem_kind_s32_rpq,
-                                _counts_s32_rpq,
-                                _valids_s32_rpq,
-                                _offs_s32_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 32
                             )
                             if _elem_kind_s32_rpq is None:
@@ -122610,24 +122240,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s32_rpq)
                                 _elem_pt_s32_rpq = "unicode"
                             _kind_rpq = 51
-                            _off_rpq = np.array(
-                                _offs_s32_rpq[32] + _offs_s32_rpq[31] + _offs_s32_rpq[30] + _offs_s32_rpq[29] + _offs_s32_rpq[28] + _offs_s32_rpq[27] + _offs_s32_rpq[26] + _offs_s32_rpq[25] + _offs_s32_rpq[24] + _offs_s32_rpq[23] + _offs_s32_rpq[22] + _offs_s32_rpq[21] + _offs_s32_rpq[20] + _offs_s32_rpq[19] + _offs_s32_rpq[18] + _offs_s32_rpq[17] + _offs_s32_rpq[16] + _offs_s32_rpq[15] + _offs_s32_rpq[14] + _offs_s32_rpq[13] + _offs_s32_rpq[12] + _offs_s32_rpq[11] + _offs_s32_rpq[10] + _offs_s32_rpq[9] + _offs_s32_rpq[8] + _offs_s32_rpq[7] + _offs_s32_rpq[6] + _offs_s32_rpq[5] + _offs_s32_rpq[4] + _offs_s32_rpq[3] + _offs_s32_rpq[2] + _offs_s32_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s32_rpq[_lv32]
-                                        for _lv32 in range(2, 33)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s32_rpq[_lv32])
-                                    for _lv32 in range(2, 33)
-                                )
-                                + bytes(_elem_valid_s32_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s32_rpq)
                             _pt_rpq = "list[" * 32 + _elem_pt_s32_rpq + "]" * 32
                             _nt_rpq = (
@@ -122636,12 +122248,10 @@ class HybridFrame:
                         elif _is_untrigintuple_rpq:
                             (
                                 _flat_s31_rpq,
-                                _elem_valid_s31_rpq,
                                 _elem_kind_s31_rpq,
-                                _counts_s31_rpq,
-                                _valids_s31_rpq,
-                                _offs_s31_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 31
                             )
                             if _elem_kind_s31_rpq is None:
@@ -122674,24 +122284,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s31_rpq)
                                 _elem_pt_s31_rpq = "unicode"
                             _kind_rpq = 50
-                            _off_rpq = np.array(
-                                _offs_s31_rpq[31] + _offs_s31_rpq[30] + _offs_s31_rpq[29] + _offs_s31_rpq[28] + _offs_s31_rpq[27] + _offs_s31_rpq[26] + _offs_s31_rpq[25] + _offs_s31_rpq[24] + _offs_s31_rpq[23] + _offs_s31_rpq[22] + _offs_s31_rpq[21] + _offs_s31_rpq[20] + _offs_s31_rpq[19] + _offs_s31_rpq[18] + _offs_s31_rpq[17] + _offs_s31_rpq[16] + _offs_s31_rpq[15] + _offs_s31_rpq[14] + _offs_s31_rpq[13] + _offs_s31_rpq[12] + _offs_s31_rpq[11] + _offs_s31_rpq[10] + _offs_s31_rpq[9] + _offs_s31_rpq[8] + _offs_s31_rpq[7] + _offs_s31_rpq[6] + _offs_s31_rpq[5] + _offs_s31_rpq[4] + _offs_s31_rpq[3] + _offs_s31_rpq[2] + _offs_s31_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s31_rpq[_lv31]
-                                        for _lv31 in range(2, 32)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s31_rpq[_lv31])
-                                    for _lv31 in range(2, 32)
-                                )
-                                + bytes(_elem_valid_s31_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s31_rpq)
                             _pt_rpq = "list[" * 31 + _elem_pt_s31_rpq + "]" * 31
                             _nt_rpq = (
@@ -122700,12 +122292,10 @@ class HybridFrame:
                         elif _is_trigintuple_rpq:
                             (
                                 _flat_s30_rpq,
-                                _elem_valid_s30_rpq,
                                 _elem_kind_s30_rpq,
-                                _counts_s30_rpq,
-                                _valids_s30_rpq,
-                                _offs_s30_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 30
                             )
                             if _elem_kind_s30_rpq is None:
@@ -122738,24 +122328,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s30_rpq)
                                 _elem_pt_s30_rpq = "unicode"
                             _kind_rpq = 49
-                            _off_rpq = np.array(
-                                _offs_s30_rpq[30] + _offs_s30_rpq[29] + _offs_s30_rpq[28] + _offs_s30_rpq[27] + _offs_s30_rpq[26] + _offs_s30_rpq[25] + _offs_s30_rpq[24] + _offs_s30_rpq[23] + _offs_s30_rpq[22] + _offs_s30_rpq[21] + _offs_s30_rpq[20] + _offs_s30_rpq[19] + _offs_s30_rpq[18] + _offs_s30_rpq[17] + _offs_s30_rpq[16] + _offs_s30_rpq[15] + _offs_s30_rpq[14] + _offs_s30_rpq[13] + _offs_s30_rpq[12] + _offs_s30_rpq[11] + _offs_s30_rpq[10] + _offs_s30_rpq[9] + _offs_s30_rpq[8] + _offs_s30_rpq[7] + _offs_s30_rpq[6] + _offs_s30_rpq[5] + _offs_s30_rpq[4] + _offs_s30_rpq[3] + _offs_s30_rpq[2] + _offs_s30_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s30_rpq[_lv30]
-                                        for _lv30 in range(2, 31)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s30_rpq[_lv30])
-                                    for _lv30 in range(2, 31)
-                                )
-                                + bytes(_elem_valid_s30_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s30_rpq)
                             _pt_rpq = "list[" * 30 + _elem_pt_s30_rpq + "]" * 30
                             _nt_rpq = (
@@ -122764,12 +122336,10 @@ class HybridFrame:
                         elif _is_novemvigintuple_rpq:
                             (
                                 _flat_s29_rpq,
-                                _elem_valid_s29_rpq,
                                 _elem_kind_s29_rpq,
-                                _counts_s29_rpq,
-                                _valids_s29_rpq,
-                                _offs_s29_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 29
                             )
                             if _elem_kind_s29_rpq is None:
@@ -122802,24 +122372,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s29_rpq)
                                 _elem_pt_s29_rpq = "unicode"
                             _kind_rpq = 48
-                            _off_rpq = np.array(
-                                _offs_s29_rpq[29] + _offs_s29_rpq[28] + _offs_s29_rpq[27] + _offs_s29_rpq[26] + _offs_s29_rpq[25] + _offs_s29_rpq[24] + _offs_s29_rpq[23] + _offs_s29_rpq[22] + _offs_s29_rpq[21] + _offs_s29_rpq[20] + _offs_s29_rpq[19] + _offs_s29_rpq[18] + _offs_s29_rpq[17] + _offs_s29_rpq[16] + _offs_s29_rpq[15] + _offs_s29_rpq[14] + _offs_s29_rpq[13] + _offs_s29_rpq[12] + _offs_s29_rpq[11] + _offs_s29_rpq[10] + _offs_s29_rpq[9] + _offs_s29_rpq[8] + _offs_s29_rpq[7] + _offs_s29_rpq[6] + _offs_s29_rpq[5] + _offs_s29_rpq[4] + _offs_s29_rpq[3] + _offs_s29_rpq[2] + _offs_s29_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s29_rpq[_lv29]
-                                        for _lv29 in range(2, 30)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s29_rpq[_lv29])
-                                    for _lv29 in range(2, 30)
-                                )
-                                + bytes(_elem_valid_s29_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s29_rpq)
                             _pt_rpq = "list[" * 29 + _elem_pt_s29_rpq + "]" * 29
                             _nt_rpq = (
@@ -122828,12 +122380,10 @@ class HybridFrame:
                         elif _is_octovigintuple_rpq:
                             (
                                 _flat_s28_rpq,
-                                _elem_valid_s28_rpq,
                                 _elem_kind_s28_rpq,
-                                _counts_s28_rpq,
-                                _valids_s28_rpq,
-                                _offs_s28_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 28
                             )
                             if _elem_kind_s28_rpq is None:
@@ -122866,24 +122416,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s28_rpq)
                                 _elem_pt_s28_rpq = "unicode"
                             _kind_rpq = 47
-                            _off_rpq = np.array(
-                                _offs_s28_rpq[28] + _offs_s28_rpq[27] + _offs_s28_rpq[26] + _offs_s28_rpq[25] + _offs_s28_rpq[24] + _offs_s28_rpq[23] + _offs_s28_rpq[22] + _offs_s28_rpq[21] + _offs_s28_rpq[20] + _offs_s28_rpq[19] + _offs_s28_rpq[18] + _offs_s28_rpq[17] + _offs_s28_rpq[16] + _offs_s28_rpq[15] + _offs_s28_rpq[14] + _offs_s28_rpq[13] + _offs_s28_rpq[12] + _offs_s28_rpq[11] + _offs_s28_rpq[10] + _offs_s28_rpq[9] + _offs_s28_rpq[8] + _offs_s28_rpq[7] + _offs_s28_rpq[6] + _offs_s28_rpq[5] + _offs_s28_rpq[4] + _offs_s28_rpq[3] + _offs_s28_rpq[2] + _offs_s28_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s28_rpq[_lv28]
-                                        for _lv28 in range(2, 29)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s28_rpq[_lv28])
-                                    for _lv28 in range(2, 29)
-                                )
-                                + bytes(_elem_valid_s28_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s28_rpq)
                             _pt_rpq = "list[" * 28 + _elem_pt_s28_rpq + "]" * 28
                             _nt_rpq = (
@@ -122892,12 +122424,10 @@ class HybridFrame:
                         elif _is_septvigintuple_rpq:
                             (
                                 _flat_s27_rpq,
-                                _elem_valid_s27_rpq,
                                 _elem_kind_s27_rpq,
-                                _counts_s27_rpq,
-                                _valids_s27_rpq,
-                                _offs_s27_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 27
                             )
                             if _elem_kind_s27_rpq is None:
@@ -122930,24 +122460,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s27_rpq)
                                 _elem_pt_s27_rpq = "unicode"
                             _kind_rpq = 46
-                            _off_rpq = np.array(
-                                _offs_s27_rpq[27] + _offs_s27_rpq[26] + _offs_s27_rpq[25] + _offs_s27_rpq[24] + _offs_s27_rpq[23] + _offs_s27_rpq[22] + _offs_s27_rpq[21] + _offs_s27_rpq[20] + _offs_s27_rpq[19] + _offs_s27_rpq[18] + _offs_s27_rpq[17] + _offs_s27_rpq[16] + _offs_s27_rpq[15] + _offs_s27_rpq[14] + _offs_s27_rpq[13] + _offs_s27_rpq[12] + _offs_s27_rpq[11] + _offs_s27_rpq[10] + _offs_s27_rpq[9] + _offs_s27_rpq[8] + _offs_s27_rpq[7] + _offs_s27_rpq[6] + _offs_s27_rpq[5] + _offs_s27_rpq[4] + _offs_s27_rpq[3] + _offs_s27_rpq[2] + _offs_s27_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s27_rpq[_lv27]
-                                        for _lv27 in range(2, 28)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s27_rpq[_lv27])
-                                    for _lv27 in range(2, 28)
-                                )
-                                + bytes(_elem_valid_s27_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s27_rpq)
                             _pt_rpq = "list[" * 27 + _elem_pt_s27_rpq + "]" * 27
                             _nt_rpq = (
@@ -122956,12 +122468,10 @@ class HybridFrame:
                         elif _is_sexvigintuple_rpq:
                             (
                                 _flat_s26_rpq,
-                                _elem_valid_s26_rpq,
                                 _elem_kind_s26_rpq,
-                                _counts_s26_rpq,
-                                _valids_s26_rpq,
-                                _offs_s26_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 26
                             )
                             if _elem_kind_s26_rpq is None:
@@ -122994,24 +122504,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s26_rpq)
                                 _elem_pt_s26_rpq = "unicode"
                             _kind_rpq = 45
-                            _off_rpq = np.array(
-                                _offs_s26_rpq[26] + _offs_s26_rpq[25] + _offs_s26_rpq[24] + _offs_s26_rpq[23] + _offs_s26_rpq[22] + _offs_s26_rpq[21] + _offs_s26_rpq[20] + _offs_s26_rpq[19] + _offs_s26_rpq[18] + _offs_s26_rpq[17] + _offs_s26_rpq[16] + _offs_s26_rpq[15] + _offs_s26_rpq[14] + _offs_s26_rpq[13] + _offs_s26_rpq[12] + _offs_s26_rpq[11] + _offs_s26_rpq[10] + _offs_s26_rpq[9] + _offs_s26_rpq[8] + _offs_s26_rpq[7] + _offs_s26_rpq[6] + _offs_s26_rpq[5] + _offs_s26_rpq[4] + _offs_s26_rpq[3] + _offs_s26_rpq[2] + _offs_s26_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s26_rpq[_lv26]
-                                        for _lv26 in range(2, 27)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s26_rpq[_lv26])
-                                    for _lv26 in range(2, 27)
-                                )
-                                + bytes(_elem_valid_s26_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s26_rpq)
                             _pt_rpq = "list[" * 26 + _elem_pt_s26_rpq + "]" * 26
                             _nt_rpq = (
@@ -123020,12 +122512,10 @@ class HybridFrame:
                         elif _is_quinquavigintuple_rpq:
                             (
                                 _flat_s25_rpq,
-                                _elem_valid_s25_rpq,
                                 _elem_kind_s25_rpq,
-                                _counts_s25_rpq,
-                                _valids_s25_rpq,
-                                _offs_s25_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 25
                             )
                             if _elem_kind_s25_rpq is None:
@@ -123058,24 +122548,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s25_rpq)
                                 _elem_pt_s25_rpq = "unicode"
                             _kind_rpq = 44
-                            _off_rpq = np.array(
-                                _offs_s25_rpq[25] + _offs_s25_rpq[24] + _offs_s25_rpq[23] + _offs_s25_rpq[22] + _offs_s25_rpq[21] + _offs_s25_rpq[20] + _offs_s25_rpq[19] + _offs_s25_rpq[18] + _offs_s25_rpq[17] + _offs_s25_rpq[16] + _offs_s25_rpq[15] + _offs_s25_rpq[14] + _offs_s25_rpq[13] + _offs_s25_rpq[12] + _offs_s25_rpq[11] + _offs_s25_rpq[10] + _offs_s25_rpq[9] + _offs_s25_rpq[8] + _offs_s25_rpq[7] + _offs_s25_rpq[6] + _offs_s25_rpq[5] + _offs_s25_rpq[4] + _offs_s25_rpq[3] + _offs_s25_rpq[2] + _offs_s25_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s25_rpq[_lv25]
-                                        for _lv25 in range(2, 26)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s25_rpq[_lv25])
-                                    for _lv25 in range(2, 26)
-                                )
-                                + bytes(_elem_valid_s25_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s25_rpq)
                             _pt_rpq = "list[" * 25 + _elem_pt_s25_rpq + "]" * 25
                             _nt_rpq = (
@@ -123084,12 +122556,10 @@ class HybridFrame:
                         elif _is_quattuorvigintuple_rpq:
                             (
                                 _flat_s24_rpq,
-                                _elem_valid_s24_rpq,
                                 _elem_kind_s24_rpq,
-                                _counts_s24_rpq,
-                                _valids_s24_rpq,
-                                _offs_s24_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 24
                             )
                             if _elem_kind_s24_rpq is None:
@@ -123122,24 +122592,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s24_rpq)
                                 _elem_pt_s24_rpq = "unicode"
                             _kind_rpq = 43
-                            _off_rpq = np.array(
-                                _offs_s24_rpq[24] + _offs_s24_rpq[23] + _offs_s24_rpq[22] + _offs_s24_rpq[21] + _offs_s24_rpq[20] + _offs_s24_rpq[19] + _offs_s24_rpq[18] + _offs_s24_rpq[17] + _offs_s24_rpq[16] + _offs_s24_rpq[15] + _offs_s24_rpq[14] + _offs_s24_rpq[13] + _offs_s24_rpq[12] + _offs_s24_rpq[11] + _offs_s24_rpq[10] + _offs_s24_rpq[9] + _offs_s24_rpq[8] + _offs_s24_rpq[7] + _offs_s24_rpq[6] + _offs_s24_rpq[5] + _offs_s24_rpq[4] + _offs_s24_rpq[3] + _offs_s24_rpq[2] + _offs_s24_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s24_rpq[_lv24]
-                                        for _lv24 in range(2, 25)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s24_rpq[_lv24])
-                                    for _lv24 in range(2, 25)
-                                )
-                                + bytes(_elem_valid_s24_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s24_rpq)
                             _pt_rpq = "list[" * 24 + _elem_pt_s24_rpq + "]" * 24
                             _nt_rpq = (
@@ -123148,12 +122600,10 @@ class HybridFrame:
                         elif _is_trivigintuple_rpq:
                             (
                                 _flat_s23_rpq,
-                                _elem_valid_s23_rpq,
                                 _elem_kind_s23_rpq,
-                                _counts_s23_rpq,
-                                _valids_s23_rpq,
-                                _offs_s23_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 23
                             )
                             if _elem_kind_s23_rpq is None:
@@ -123186,24 +122636,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s23_rpq)
                                 _elem_pt_s23_rpq = "unicode"
                             _kind_rpq = 42
-                            _off_rpq = np.array(
-                                _offs_s23_rpq[23] + _offs_s23_rpq[22] + _offs_s23_rpq[21] + _offs_s23_rpq[20] + _offs_s23_rpq[19] + _offs_s23_rpq[18] + _offs_s23_rpq[17] + _offs_s23_rpq[16] + _offs_s23_rpq[15] + _offs_s23_rpq[14] + _offs_s23_rpq[13] + _offs_s23_rpq[12] + _offs_s23_rpq[11] + _offs_s23_rpq[10] + _offs_s23_rpq[9] + _offs_s23_rpq[8] + _offs_s23_rpq[7] + _offs_s23_rpq[6] + _offs_s23_rpq[5] + _offs_s23_rpq[4] + _offs_s23_rpq[3] + _offs_s23_rpq[2] + _offs_s23_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s23_rpq[_lv23]
-                                        for _lv23 in range(2, 24)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s23_rpq[_lv23])
-                                    for _lv23 in range(2, 24)
-                                )
-                                + bytes(_elem_valid_s23_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s23_rpq)
                             _pt_rpq = "list[" * 23 + _elem_pt_s23_rpq + "]" * 23
                             _nt_rpq = (
@@ -123212,12 +122644,10 @@ class HybridFrame:
                         elif _is_duovigintuple_rpq:
                             (
                                 _flat_s22_rpq,
-                                _elem_valid_s22_rpq,
                                 _elem_kind_s22_rpq,
-                                _counts_s22_rpq,
-                                _valids_s22_rpq,
-                                _offs_s22_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 22
                             )
                             if _elem_kind_s22_rpq is None:
@@ -123250,24 +122680,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s22_rpq)
                                 _elem_pt_s22_rpq = "unicode"
                             _kind_rpq = 41
-                            _off_rpq = np.array(
-                                _offs_s22_rpq[22] + _offs_s22_rpq[21] + _offs_s22_rpq[20] + _offs_s22_rpq[19] + _offs_s22_rpq[18] + _offs_s22_rpq[17] + _offs_s22_rpq[16] + _offs_s22_rpq[15] + _offs_s22_rpq[14] + _offs_s22_rpq[13] + _offs_s22_rpq[12] + _offs_s22_rpq[11] + _offs_s22_rpq[10] + _offs_s22_rpq[9] + _offs_s22_rpq[8] + _offs_s22_rpq[7] + _offs_s22_rpq[6] + _offs_s22_rpq[5] + _offs_s22_rpq[4] + _offs_s22_rpq[3] + _offs_s22_rpq[2] + _offs_s22_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s22_rpq[_lv22]
-                                        for _lv22 in range(2, 23)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s22_rpq[_lv22])
-                                    for _lv22 in range(2, 23)
-                                )
-                                + bytes(_elem_valid_s22_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s22_rpq)
                             _pt_rpq = "list[" * 22 + _elem_pt_s22_rpq + "]" * 22
                             _nt_rpq = (
@@ -123276,12 +122688,10 @@ class HybridFrame:
                         elif _is_unvigintuple_rpq:
                             (
                                 _flat_s21_rpq,
-                                _elem_valid_s21_rpq,
                                 _elem_kind_s21_rpq,
-                                _counts_s21_rpq,
-                                _valids_s21_rpq,
-                                _offs_s21_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 21
                             )
                             if _elem_kind_s21_rpq is None:
@@ -123314,24 +122724,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s21_rpq)
                                 _elem_pt_s21_rpq = "unicode"
                             _kind_rpq = 40
-                            _off_rpq = np.array(
-                                _offs_s21_rpq[21] + _offs_s21_rpq[20] + _offs_s21_rpq[19] + _offs_s21_rpq[18] + _offs_s21_rpq[17] + _offs_s21_rpq[16] + _offs_s21_rpq[15] + _offs_s21_rpq[14] + _offs_s21_rpq[13] + _offs_s21_rpq[12] + _offs_s21_rpq[11] + _offs_s21_rpq[10] + _offs_s21_rpq[9] + _offs_s21_rpq[8] + _offs_s21_rpq[7] + _offs_s21_rpq[6] + _offs_s21_rpq[5] + _offs_s21_rpq[4] + _offs_s21_rpq[3] + _offs_s21_rpq[2] + _offs_s21_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s21_rpq[_lv21]
-                                        for _lv21 in range(2, 22)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s21_rpq[_lv21])
-                                    for _lv21 in range(2, 22)
-                                )
-                                + bytes(_elem_valid_s21_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s21_rpq)
                             _pt_rpq = "list[" * 21 + _elem_pt_s21_rpq + "]" * 21
                             _nt_rpq = (
@@ -123340,12 +122732,10 @@ class HybridFrame:
                         elif _is_vigintuple_rpq:
                             (
                                 _flat_s20_rpq,
-                                _elem_valid_s20_rpq,
                                 _elem_kind_s20_rpq,
-                                _counts_s20_rpq,
-                                _valids_s20_rpq,
-                                _offs_s20_rpq,
-                            ) = _flatten_nested_rpq_fast(
+                                _off_rpq,
+                                _code_rpq,
+                            ) = _flatten_nested_rpq_packed_fast(
                                 _vals_list_rpq, _valid_rpq, 20
                             )
                             if _elem_kind_s20_rpq is None:
@@ -123378,24 +122768,6 @@ class HybridFrame:
                                 _data_rpq = bytes(_buf_s20_rpq)
                                 _elem_pt_s20_rpq = "unicode"
                             _kind_rpq = 39
-                            _off_rpq = np.array(
-                                _offs_s20_rpq[20] + _offs_s20_rpq[19] + _offs_s20_rpq[18] + _offs_s20_rpq[17] + _offs_s20_rpq[16] + _offs_s20_rpq[15] + _offs_s20_rpq[14] + _offs_s20_rpq[13] + _offs_s20_rpq[12] + _offs_s20_rpq[11] + _offs_s20_rpq[10] + _offs_s20_rpq[9] + _offs_s20_rpq[8] + _offs_s20_rpq[7] + _offs_s20_rpq[6] + _offs_s20_rpq[5] + _offs_s20_rpq[4] + _offs_s20_rpq[3] + _offs_s20_rpq[2] + _offs_s20_rpq[1],
-                                dtype=np.int64,
-                            ).tobytes()
-                            _code_rpq = (
-                                np.array(
-                                    [
-                                        _counts_s20_rpq[_lv20]
-                                        for _lv20 in range(2, 21)
-                                    ],
-                                    dtype=np.int64,
-                                ).tobytes()
-                                + b"".join(
-                                    bytes(_valids_s20_rpq[_lv20])
-                                    for _lv20 in range(2, 21)
-                                )
-                                + bytes(_elem_valid_s20_rpq)
-                            )
                             _aux_rpq = int(_elem_kind_s20_rpq)
                             _pt_rpq = "list[" * 20 + _elem_pt_s20_rpq + "]" * 20
                             _nt_rpq = (
