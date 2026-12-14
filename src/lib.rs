@@ -456,6 +456,64 @@ fn out_slice_tag(o: &OutSliceMut<'_>) -> &'static str {
     }
 }
 
+fn col_tag(b: &ColBuf) -> &'static str {
+    match b {
+        ColBuf::F32(_) => "f32",
+        ColBuf::F64(_) => "f64",
+        ColBuf::I64(_) => "i64",
+        ColBuf::I32(_) => "i32",
+        ColBuf::U64(_) => "u64",
+        ColBuf::U32(_) => "u32",
+        ColBuf::I16(_) => "i16",
+        ColBuf::U16(_) => "u16",
+        ColBuf::I8(_) => "i8",
+        ColBuf::U8(_) => "u8",
+    }
+}
+
+fn col_byte_range(b: &ColBuf) -> (usize, usize) {
+    match b {
+        ColBuf::F32(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<f32>()),
+        ColBuf::F64(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<f64>()),
+        ColBuf::I64(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<i64>()),
+        ColBuf::I32(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<i32>()),
+        ColBuf::U64(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<u64>()),
+        ColBuf::U32(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<u32>()),
+        ColBuf::I16(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<i16>()),
+        ColBuf::U16(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<u16>()),
+        ColBuf::I8(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<i8>()),
+        ColBuf::U8(buf) => (buf.buf_ptr() as usize, buf.buf_ptr() as usize + buf.shape()[0] * std::mem::size_of::<u8>()),
+    }
+}
+
+fn check_out_pair(ib: &ColBuf, ob: &OutBufOwned, expected: &str, who: &str) -> PyResult<()> {
+    if ib.len() != ob.len() {
+        return Err(PyValueError::new_err(format!(
+            "{}: input/output length mismatch ({} vs {})",
+            who,
+            ib.len(),
+            ob.len()
+        )));
+    }
+    if ob.tag() != expected {
+        return Err(PyValueError::new_err(format!(
+            "{}: output dtype {} does not match expected {}",
+            who,
+            ob.tag(),
+            expected
+        )));
+    }
+    let (is0, is1) = col_byte_range(ib);
+    let (os0, os1) = ob.byte_range();
+    if is0 < os1 && os0 < is1 {
+        return Err(PyValueError::new_err(format!(
+            "{}: output must not alias input",
+            who
+        )));
+    }
+    Ok(())
+}
+
 /// Stack 1-D numeric arrays into a contiguous row-major float32 matrix.
 /// Returns (raw little-endian float32 bytes, n_rows, n_cols); the caller
 /// reshapes with NumPy (`np.frombuffer(...).reshape(...)`).
@@ -720,24 +778,6 @@ fn alloc_zeroed<T: Copy + Default>(n: usize) -> Vec<T> {
     // panics mid-fill (the previous uninit+set_len contract required
     // every element to be written before any read/drop).
     vec![T::default(); n]
-}
-
-fn par_unary<T: KernelScalar>(slice: &[T], f: impl Fn(T) -> T + Sync) -> Vec<T> {
-    let mut out = alloc_zeroed::<T>(slice.len());
-    if slice.len() <= KCHUNK {
-        for (o, v) in out.iter_mut().zip(slice.iter()) {
-            *o = f(*v);
-        }
-    } else {
-        out.par_chunks_mut(KCHUNK)
-            .zip(slice.par_chunks(KCHUNK))
-            .for_each(|(oc, ic)| {
-                for (o, v) in oc.iter_mut().zip(ic.iter()) {
-                    *o = f(*v);
-                }
-            });
-    }
-    out
 }
 
 fn par_unary_out<T: KernelScalar>(slice: &[T], out: &mut [T], f: impl Fn(T) -> T + Sync) {
@@ -2636,53 +2676,65 @@ fn filter_like_mask<'py>(
     });
     Ok(PyBytes::new_bound(py, &mask))
 }
-fn replace_typed<T: KernelScalar>(slice: &[T], froms: &[f64], tos: &[f64]) -> Vec<T> {
+fn replace_typed_out<T: KernelScalar>(slice: &[T], out: &mut [T], froms: &[f64], tos: &[f64]) {
+    debug_assert_eq!(slice.len(), out.len());
     let mut map: std::collections::HashMap<u64, T> = std::collections::HashMap::new();
     for (f, t) in froms.iter().zip(tos.iter()) {
         map.insert(T::from_f64(*f).bits_key(), T::from_f64(*t));
     }
-    par_unary(slice, |v| match map.get(&v.bits_key()) {
+    par_unary_out(slice, out, |v| match map.get(&v.bits_key()) {
         Some(rep) => *rep,
         None => v,
     })
 }
 
+
 /// Parallel value replacement for numeric columns (exact-bit matching;
 /// replacement values cast through f64 like the other kernels).
 /// Returns (per-column bytes, per-column dtype tags) like parallel_columnar.
 #[pyfunction]
-fn parallel_replace<'py>(
-    py: Python<'py>,
-    arrays: Vec<Bound<'py, PyAny>>,
+fn parallel_replace(
+    _py: Python<'_>,
+    arrays: Vec<Bound<'_, PyAny>>,
+    outs: Vec<Bound<'_, PyAny>>,
     from_values: Vec<f64>,
     to_values: Vec<f64>,
-) -> PyResult<(Vec<Bound<'py, PyBytes>>, Vec<String>)> {
+) -> PyResult<Vec<String>> {
     if from_values.is_empty() || from_values.len() != to_values.len() {
-        return Err(PyValueError::new_err(
-            "parallel_replace: from/to length mismatch",
-        ));
+        return Err(PyValueError::new_err("parallel_replace: from/to length mismatch"));
+    }
+    if outs.len() != arrays.len() {
+        return Err(PyValueError::new_err("parallel_replace: outputs length must match inputs"));
     }
     let bufs: Vec<ColBuf> = arrays.iter().map(column_buf).collect::<PyResult<Vec<ColBuf>>>()?;
+    let out_bufs: Vec<OutBufOwned> = outs.iter().map(column_buf_mut).collect::<PyResult<Vec<OutBufOwned>>>()?;
+    let tags: Vec<String> = bufs.iter().map(|b| col_tag(b).to_string()).collect();
+    for (ib, ob) in bufs.iter().zip(out_bufs.iter()) {
+        check_out_pair(ib, ob, col_tag(ib), "parallel_replace")?;
+    }
     let cols: Vec<ColSlice<'_>> = bufs.iter().map(col_slice).collect();
-    let outs: Vec<OutBuf> = get_pool().install(|| {
+    let mut owned = out_bufs;
+    let slices: Vec<OutSliceMut<'_>> = owned.iter_mut().map(|b| b.as_slice_mut()).collect();
+    get_pool().install(|| {
         cols.iter()
-            .map(|col| match col {
-                ColSlice::F32(s) => OutBuf::F32(replace_typed(s, &from_values, &to_values)),
-                ColSlice::F64(s) => OutBuf::F64(replace_typed(s, &from_values, &to_values)),
-                ColSlice::I64(s) => OutBuf::I64(replace_typed(s, &from_values, &to_values)),
-                ColSlice::I32(s) => OutBuf::I32(replace_typed(s, &from_values, &to_values)),
-                ColSlice::U64(s) => OutBuf::U64(replace_typed(s, &from_values, &to_values)),
-                ColSlice::U32(s) => OutBuf::U32(replace_typed(s, &from_values, &to_values)),
-                ColSlice::I16(s) => OutBuf::I16(replace_typed(s, &from_values, &to_values)),
-                ColSlice::U16(s) => OutBuf::U16(replace_typed(s, &from_values, &to_values)),
-                ColSlice::I8(s) => OutBuf::I8(replace_typed(s, &from_values, &to_values)),
-                ColSlice::U8(s) => OutBuf::U8(replace_typed(s, &from_values, &to_values)),
-            })
-            .collect::<Vec<OutBuf>>()
+            .zip(slices.into_iter())
+            .for_each(|(col, out)| {
+                match (col, out) {
+                    (ColSlice::F32(s), OutSliceMut::F32(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::F64(s), OutSliceMut::F64(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::I64(s), OutSliceMut::I64(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::I32(s), OutSliceMut::I32(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::U64(s), OutSliceMut::U64(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::U32(s), OutSliceMut::U32(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::I16(s), OutSliceMut::I16(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::U16(s), OutSliceMut::U16(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::I8(s), OutSliceMut::I8(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    (ColSlice::U8(s), OutSliceMut::U8(o)) => replace_typed_out(s, o, &from_values, &to_values),
+                    _ => {}
+                }
+            });
     });
-    let tags: Vec<String> = outs.iter().map(|o| o.tag().to_string()).collect();
-    let bytes: Vec<Bound<'py, PyBytes>> = outs.iter().map(|o| o.to_pybytes(py)).collect();
-    Ok((bytes, tags))
+    Ok(tags)
 }
 
 /// Parallel exact-match string replacement over Arrow buffers.
@@ -3701,13 +3753,37 @@ fn shift_typed_out<T: KernelScalar>(slice: &[T], out: &mut [T], periods: i64, fi
     let fillv = fill.map(T::from_f64).unwrap_or_else(|| T::from_f64(f64::NAN));
     if periods >= 0 {
         let p = periods as usize;
-        for i in 0..n {
-            out[i] = if i >= p { slice[i - p] } else { fillv };
+        if n <= KCHUNK {
+            for i in 0..n {
+                out[i] = if i >= p { slice[i - p] } else { fillv };
+            }
+        } else {
+            out.par_chunks_mut(KCHUNK)
+                .enumerate()
+                .for_each(|(ci, oc)| {
+                    let r0 = ci * KCHUNK;
+                    for (ri, o) in oc.iter_mut().enumerate() {
+                        let r = r0 + ri;
+                        *o = if r >= p { slice[r - p] } else { fillv };
+                    }
+                });
         }
     } else {
         let p = (-periods) as usize;
-        for i in 0..n {
-            out[i] = if i + p < n { slice[i + p] } else { fillv };
+        if n <= KCHUNK {
+            for i in 0..n {
+                out[i] = if i + p < n { slice[i + p] } else { fillv };
+            }
+        } else {
+            out.par_chunks_mut(KCHUNK)
+                .enumerate()
+                .for_each(|(ci, oc)| {
+                    let r0 = ci * KCHUNK;
+                    for (ri, o) in oc.iter_mut().enumerate() {
+                        let r = r0 + ri;
+                        *o = if r + p < n { slice[r + p] } else { fillv };
+                    }
+                });
         }
     }
 }
@@ -3718,13 +3794,37 @@ fn shift_int_to_f64_out<T: KernelScalar>(slice: &[T], out: &mut [f64], periods: 
     let fv = fill.unwrap_or(f64::NAN);
     if periods >= 0 {
         let p = periods as usize;
-        for i in 0..n {
-            out[i] = if i >= p { slice[i - p].to_f64() } else { fv };
+        if n <= KCHUNK {
+            for i in 0..n {
+                out[i] = if i >= p { slice[i - p].to_f64() } else { fv };
+            }
+        } else {
+            out.par_chunks_mut(KCHUNK)
+                .enumerate()
+                .for_each(|(ci, oc)| {
+                    let r0 = ci * KCHUNK;
+                    for (ri, o) in oc.iter_mut().enumerate() {
+                        let r = r0 + ri;
+                        *o = if r >= p { slice[r - p].to_f64() } else { fv };
+                    }
+                });
         }
     } else {
         let p = (-periods) as usize;
-        for i in 0..n {
-            out[i] = if i + p < n { slice[i + p].to_f64() } else { fv };
+        if n <= KCHUNK {
+            for i in 0..n {
+                out[i] = if i + p < n { slice[i + p].to_f64() } else { fv };
+            }
+        } else {
+            out.par_chunks_mut(KCHUNK)
+                .enumerate()
+                .for_each(|(ci, oc)| {
+                    let r0 = ci * KCHUNK;
+                    for (ri, o) in oc.iter_mut().enumerate() {
+                        let r = r0 + ri;
+                        *o = if r + p < n { slice[r + p].to_f64() } else { fv };
+                    }
+                });
         }
     }
 }
@@ -3732,32 +3832,58 @@ fn shift_int_to_f64_out<T: KernelScalar>(slice: &[T], out: &mut [f64], periods: 
 fn pct_typed_out<T: KernelScalar>(slice: &[T], out: &mut [T], periods: usize) {
     debug_assert_eq!(slice.len(), out.len());
     let n = slice.len();
-    for i in 0..n {
-        out[i] = if i >= periods {
+    let compute = |i: usize, o: &mut T| {
+        *o = if i >= periods {
             let cur = slice[i].to_f64();
             let prev = slice[i - periods].to_f64();
             T::from_f64((cur - prev) / prev)
         } else {
             T::from_f64(f64::NAN)
         };
+    };
+    if n <= KCHUNK {
+        for i in 0..n {
+            compute(i, &mut out[i]);
+        }
+    } else {
+        out.par_chunks_mut(KCHUNK)
+            .enumerate()
+            .for_each(|(ci, oc)| {
+                let r0 = ci * KCHUNK;
+                for (ri, o) in oc.iter_mut().enumerate() {
+                    compute(r0 + ri, o);
+                }
+            });
     }
 }
-
 
 fn pct_int_to_f64_out<T: KernelScalar>(slice: &[T], out: &mut [f64], periods: usize) {
     debug_assert_eq!(slice.len(), out.len());
     let n = slice.len();
-    for i in 0..n {
-        out[i] = if i >= periods {
+    let compute = |i: usize, o: &mut f64| {
+        *o = if i >= periods {
             let cur = slice[i].to_f64();
             let prev = slice[i - periods].to_f64();
             (cur - prev) / prev
         } else {
             f64::NAN
         };
+    };
+    if n <= KCHUNK {
+        for i in 0..n {
+            compute(i, &mut out[i]);
+        }
+    } else {
+        out.par_chunks_mut(KCHUNK)
+            .enumerate()
+            .for_each(|(ci, oc)| {
+                let r0 = ci * KCHUNK;
+                for (ri, o) in oc.iter_mut().enumerate() {
+                    compute(r0 + ri, o);
+                }
+            });
     }
 }
-
 
 struct Agg {
     count: u64,
@@ -4281,20 +4407,36 @@ fn parallel_reduce<'py>(
 /// Parallel per-column ranking (float columns; NaN -> NaN).
 /// method: 0=average 1=min 2=max 3=first 4=dense. pct: rank / count.
 #[pyfunction]
-fn parallel_rank<'py>(
-    py: Python<'py>,
-    arrays: Vec<Bound<'py, PyAny>>,
+fn parallel_rank(
+    _py: Python<'_>,
+    arrays: Vec<Bound<'_, PyAny>>,
+    outs: Vec<Bound<'_, PyAny>>,
     ascending: bool,
     method: i64,
     pct: bool,
-) -> PyResult<(Vec<Bound<'py, PyBytes>>, Vec<String>)> {
+) -> PyResult<Vec<String>> {
+    if outs.len() != arrays.len() {
+        return Err(PyValueError::new_err("parallel_rank: outputs length must match inputs"));
+    }
     let bufs: Vec<ColBuf> = arrays.iter().map(column_buf).collect::<PyResult<Vec<ColBuf>>>()?;
+    let out_bufs: Vec<OutBufOwned> = outs.iter().map(column_buf_mut).collect::<PyResult<Vec<OutBufOwned>>>()?;
+    for (ib, ob) in bufs.iter().zip(out_bufs.iter()) {
+        check_out_pair(ib, ob, "f64", "parallel_rank")?;
+    }
     let cols: Vec<ColSlice<'_>> = bufs.iter().map(col_slice).collect();
-    let outs: Vec<OutBuf> = get_pool().install(|| {
+    let mut owned = out_bufs;
+    let slices: Vec<OutSliceMut<'_>> = owned.iter_mut().map(|b| b.as_slice_mut()).collect();
+    get_pool().install(|| {
         cols.iter()
-            .map(|col| {
+            .zip(slices.into_iter())
+            .for_each(|(col, out)| {
+                let o: &mut [f64] = match out {
+                    OutSliceMut::F64(o) => o,
+                    _ => return,
+                };
                 let n = col.len();
-                let mut vals: Vec<f64> = (0..n).map(|i| {
+                o.fill(f64::NAN);
+                let vals: Vec<f64> = (0..n).map(|i| {
                     let v = col.get_f64(i);
                     if v == 0.0 { 0.0 } else { v }
                 }).collect();
@@ -4306,20 +4448,13 @@ fn parallel_rank<'py>(
                     let (va, vb) = (vals[a as usize], vals[b as usize]);
                     let ord = va.partial_cmp(&vb).unwrap_or(std::cmp::Ordering::Equal);
                     let ord = if ascending { ord } else { ord.reverse() };
-                    if ord == std::cmp::Ordering::Equal {
-                        a.cmp(&b)
-                    } else {
-                        ord
-                    }
+                    if ord == std::cmp::Ordering::Equal { a.cmp(&b) } else { ord }
                 });
-                let mut ranks = vec![f64::NAN; n];
                 let mut i = 0usize;
                 let mut dense_rank = 0usize;
                 while i < idx.len() {
                     let mut j = i + 1;
-                    while j < idx.len() && vals[idx[j] as usize] == vals[idx[i] as usize] {
-                        j += 1;
-                    }
+                    while j < idx.len() && vals[idx[j] as usize] == vals[idx[i] as usize] { j += 1; }
                     dense_rank += 1;
                     for t in i..j {
                         let r = match method {
@@ -4329,19 +4464,15 @@ fn parallel_rank<'py>(
                             3 => t as f64 + 1.0,
                             _ => dense_rank as f64,
                         };
-                        ranks[idx[t] as usize] = if pct && cnt > 0.0 { r / cnt } else { r };
+                        o[idx[t] as usize] = if pct && cnt > 0.0 { r / cnt } else { r };
                     }
                     i = j;
                 }
-                let _ = &mut vals;
-                OutBuf::F64(ranks)
-            })
-            .collect::<Vec<OutBuf>>()
+            });
     });
-    let tags: Vec<String> = outs.iter().map(|o| o.tag().to_string()).collect();
-    let bytes: Vec<Bound<'py, PyBytes>> = outs.iter().map(|o| o.to_pybytes(py)).collect();
-    Ok((bytes, tags))
+    Ok(vec!["f64".to_string(); cols.len()])
 }
+
 fn col_is_int_kind(col: &ColSlice<'_>) -> bool {
     matches!(
         col,
@@ -4769,10 +4900,11 @@ fn cmp_op<T: PartialOrd>(op: i64, a: T, b: T) -> bool {
 
 fn rolling_typed2<T: KernelScalar>(
     slice: &[T],
+    out: &mut [f64],
     window: usize,
     min_periods: usize,
     mode: i64,
-) -> Vec<f64> {
+) {
     let n = slice.len();
     let mut filled: Vec<f64> = Vec::with_capacity(n);
     let mut valid: Vec<f64> = Vec::with_capacity(n);
@@ -4794,7 +4926,8 @@ fn rolling_typed2<T: KernelScalar>(
     } else {
         Vec::new()
     };
-    let mut out = vec![f64::NAN; n];
+    debug_assert_eq!(slice.len(), out.len());
+    out.fill(f64::NAN);
     if mode == 3 || mode == 4 {
         // Sliding window min/max via monotonic deque (serial per column;
         // columns themselves are processed in parallel by the caller).
@@ -4837,7 +4970,7 @@ fn rolling_typed2<T: KernelScalar>(
                 }
             }
         }
-        return out;
+        return;
     }
     out.par_chunks_mut(8192).enumerate().for_each(|(ci, chunk)| {
         let r0 = ci * 8192;
@@ -4863,48 +4996,56 @@ fn rolling_typed2<T: KernelScalar>(
             }
         }
     });
-    out
 }
 
 /// Parallel rolling aggregations (pandas semantics: NaN-skipping,
 /// min_periods on non-NaN count, float64 output).
 /// mode: 0=sum 1=mean 2=std(ddof=1) 3=min 4=max
 #[pyfunction]
-fn parallel_rolling2<'py>(
-    py: Python<'py>,
-    arrays: Vec<Bound<'py, PyAny>>,
+fn parallel_rolling2(
+    _py: Python<'_>,
+    arrays: Vec<Bound<'_, PyAny>>,
+    outs: Vec<Bound<'_, PyAny>>,
     window: i64,
     min_periods: i64,
     mode: i64,
-) -> PyResult<(Vec<Bound<'py, PyBytes>>, Vec<String>)> {
+) -> PyResult<Vec<String>> {
     if window < 1 || min_periods < 1 || !(0..=4).contains(&mode) {
         return Err(PyValueError::new_err("parallel_rolling2: bad args"));
     }
+    if outs.len() != arrays.len() {
+        return Err(PyValueError::new_err("parallel_rolling2: outputs length must match inputs"));
+    }
     let bufs: Vec<ColBuf> = arrays.iter().map(column_buf).collect::<PyResult<Vec<ColBuf>>>()?;
+    let out_bufs: Vec<OutBufOwned> = outs.iter().map(column_buf_mut).collect::<PyResult<Vec<OutBufOwned>>>()?;
+    for (ib, ob) in bufs.iter().zip(out_bufs.iter()) {
+        check_out_pair(ib, ob, "f64", "parallel_rolling2")?;
+    }
     let cols: Vec<ColSlice<'_>> = bufs.iter().map(col_slice).collect();
-    let outs: Vec<OutBuf> = get_pool().install(|| {
+    let mut owned = out_bufs;
+    let slices: Vec<OutSliceMut<'_>> = owned.iter_mut().map(|b| b.as_slice_mut()).collect();
+    get_pool().install(|| {
         cols.iter()
-            .map(|col| {
-                let v: Vec<f64> = match col {
-                    ColSlice::F32(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::F64(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::I64(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::I32(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::U64(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::U32(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::I16(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::U16(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::I8(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                    ColSlice::U8(s) => rolling_typed2(s, window as usize, min_periods as usize, mode),
-                };
-                OutBuf::F64(v)
-            })
-            .collect::<Vec<OutBuf>>()
+            .zip(slices.into_iter())
+            .for_each(|(col, out)| {
+                match (col, out) {
+                    (ColSlice::F32(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::F64(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::I64(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::I32(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::U64(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::U32(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::I16(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::U16(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::I8(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    (ColSlice::U8(s), OutSliceMut::F64(o)) => rolling_typed2(s, o, window as usize, min_periods as usize, mode),
+                    _ => {}
+                }
+            });
     });
-    let tags: Vec<String> = outs.iter().map(|o| o.tag().to_string()).collect();
-    let bytes: Vec<Bound<'py, PyBytes>> = outs.iter().map(|o| o.to_pybytes(py)).collect();
-    Ok((bytes, tags))
+    Ok(vec!["f64".to_string(); cols.len()])
 }
+
 fn ewm_col_adjust_false<T: KernelScalar>(
     slice: &[T],
     alpha: f64,
@@ -6303,26 +6444,30 @@ fn rolling_median_heap(
 }
 fn rolling_typed3<T: KernelScalar>(
     slice: &[T],
+    out: &mut [f64],
     left: usize,
     right: usize,
     min_periods: usize,
     mode: i64,
     ddof: f64,
-) -> Vec<f64> {
+) {
     let n = slice.len();
-    let mut out = vec![f64::NAN; n];
+    debug_assert_eq!(slice.len(), out.len());
+    out.fill(f64::NAN);
     if n == 0 {
-        return out;
+        return;
     }
     let vals: Vec<f64> = slice.iter().map(|v| v.to_f64()).collect();
     if mode == 7 {
         // Narrow windows: sorted-Vec memmove wins on constants.
         // Wide windows: two-heap O(n log w) wins asymptotically.
-        return if left + right < 1024 {
+        let med = if left + right < 1024 {
             rolling_median_sorted(&vals, left, right, min_periods)
         } else {
             rolling_median_heap(&vals, left, right, min_periods)
         };
+        out.copy_from_slice(&med);
+        return;
     }
     if mode == 2 || mode == 6 {
         // Sliding Welford (add/remove) avoids prefix-sum cancellation
@@ -6377,7 +6522,7 @@ fn rolling_typed3<T: KernelScalar>(
                 }
             }
         }
-        return out;
+        return;
     }
     let mut filled: Vec<f64> = Vec::with_capacity(n);
     let mut valid: Vec<f64> = Vec::with_capacity(n);
@@ -6428,7 +6573,7 @@ fn rolling_typed3<T: KernelScalar>(
                 }
             }
         }
-        return out;
+        return;
     }
     out.par_chunks_mut(8192).enumerate().for_each(|(ci, chunk)| {
         let r0 = ci * 8192;
@@ -6453,7 +6598,6 @@ fn rolling_typed3<T: KernelScalar>(
             }
         }
     });
-    out
 }
 
 /// Generalized rolling aggregations over [i-left, i+right] extents
@@ -6462,45 +6606,51 @@ fn rolling_typed3<T: KernelScalar>(
 /// the non-NaN count, float64 output (NaN below min_periods).
 /// mode: 0=sum 1=mean 2=std 3=min 4=max 5=count 6=var 7=median
 #[pyfunction]
-fn parallel_rolling3<'py>(
-    py: Python<'py>,
-    arrays: Vec<Bound<'py, PyAny>>,
+fn parallel_rolling3(
+    _py: Python<'_>,
+    arrays: Vec<Bound<'_, PyAny>>,
+    outs: Vec<Bound<'_, PyAny>>,
     left: i64,
     right: i64,
     min_periods: i64,
     mode: i64,
     ddof: f64,
-) -> PyResult<(Vec<Bound<'py, PyBytes>>, Vec<String>)> {
+) -> PyResult<Vec<String>> {
     if left < 0 || right < 0 || min_periods < 1 || !(0..=7).contains(&mode) || ddof.is_nan() || ddof < 0.0 {
         return Err(PyValueError::new_err("parallel_rolling3: bad args"));
     }
+    if outs.len() != arrays.len() {
+        return Err(PyValueError::new_err("parallel_rolling3: outputs length must match inputs"));
+    }
     let bufs: Vec<ColBuf> = arrays.iter().map(column_buf).collect::<PyResult<Vec<ColBuf>>>()?;
+    let out_bufs: Vec<OutBufOwned> = outs.iter().map(column_buf_mut).collect::<PyResult<Vec<OutBufOwned>>>()?;
+    for (ib, ob) in bufs.iter().zip(out_bufs.iter()) {
+        check_out_pair(ib, ob, "f64", "parallel_rolling3")?;
+    }
     let cols: Vec<ColSlice<'_>> = bufs.iter().map(col_slice).collect();
-    let (left_u, right_u, mp_u) = (left as usize, right as usize, min_periods as usize);
-    let outs: Vec<OutBuf> = get_pool().install(|| {
+    let mut owned = out_bufs;
+    let slices: Vec<OutSliceMut<'_>> = owned.iter_mut().map(|b| b.as_slice_mut()).collect();
+    get_pool().install(|| {
         cols.iter()
-            .map(|col| {
-                let v: Vec<f64> = match col {
-                    ColSlice::F32(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::F64(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::I64(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::I32(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::U64(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::U32(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::I16(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::U16(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::I8(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                    ColSlice::U8(s) => rolling_typed3(s, left_u, right_u, mp_u, mode, ddof),
-                };
-                OutBuf::F64(v)
-            })
-            .collect::<Vec<OutBuf>>()
+            .zip(slices.into_iter())
+            .for_each(|(col, out)| {
+                match (col, out) {
+                    (ColSlice::F32(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::F64(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::I64(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::I32(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::U64(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::U32(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::I16(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::U16(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::I8(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    (ColSlice::U8(s), OutSliceMut::F64(o)) => rolling_typed3(s, o, left as usize, right as usize, min_periods as usize, mode, ddof),
+                    _ => {}
+                }
+            });
     });
-    let tags: Vec<String> = outs.iter().map(|o| o.tag().to_string()).collect();
-    let bytes: Vec<Bound<'py, PyBytes>> = outs.iter().map(|o| o.to_pybytes(py)).collect();
-    Ok((bytes, tags))
+    Ok(vec!["f64".to_string(); cols.len()])
 }
-
 
 fn ewm_times_col<T: KernelScalar>(
     slice: &[T],

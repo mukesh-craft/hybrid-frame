@@ -813,9 +813,10 @@ def test_rolling_median_large_window_native(monkeypatch):
 
     x = rng.integers(-3, 4, size=3000).astype(float)
     x[rng.random(3000) < 0.1] = np.nan
-    raw, _tags = _core.parallel_rolling3([x], 1999, 0, 1, 7, 1.0)
+    _out = np.empty_like(x)
+    _core.parallel_rolling3([x], [_out], 1999, 0, 1, 7, 1.0)
     exp = pd.Series(x).rolling(2000, min_periods=1).median().to_numpy()
-    assert np.allclose(np.frombuffer(raw[0], dtype=np.float64), exp, equal_nan=True)
+    assert np.allclose(_out, exp, equal_nan=True)
     # HybridFrame level: rolling_median + expanding median, large windows
     df = pd.DataFrame({"v": x[:1500]})
     hf = HybridFrame.from_pandas(df.copy(), copy=False)

@@ -7325,11 +7325,14 @@ class HybridFrame:
                 if _fcols and len(self._df) * len(_fcols) >= type(self)._PARALLEL_MIN_ELEMENTS:
                     try:
                         _mcode = {"average": 0, "min": 1, "max": 2, "first": 3, "dense": 4}[method]
-                        _raws, _tags = _core.parallel_rank(
-                            [_fviews[c] for c in _fcols], bool(ascending), _mcode, bool(pct)
+                        _outs = [
+                            np.empty(len(_fviews[c]), dtype=np.float64) for c in _fcols
+                        ]
+                        _core.parallel_rank(
+                            [_fviews[c] for c in _fcols], _outs, bool(ascending), _mcode, bool(pct)
                         )
-                        for c, raw in zip(_fcols, _raws):
-                            self._df[c] = np.frombuffer(raw, dtype=np.float64)
+                        for c, _arr in zip(_fcols, _outs):
+                            self._df[c] = _arr
                             _handled.add(c)
                     except Exception:
                         _handled = set()
@@ -9135,14 +9138,17 @@ class HybridFrame:
             return set()
         _mode = {"min": 3, "max": 4, "count": 5, "median": 7}[agg_name]
         try:
-            raw_list, _tags = _core.parallel_rolling3(
-                list(views.values()), len(self._df), 0, int(min_periods), _mode, 1.0
+            _outs = [
+                np.empty(len(_v), dtype=np.float64) for _v in views.values()
+            ]
+            _core.parallel_rolling3(
+                list(views.values()), _outs, len(self._df), 0, int(min_periods), _mode, 1.0
             )
         except Exception:
             return set()
         handled = set()
-        for c, raw in zip(views.keys(), raw_list):
-            self._df[c] = np.frombuffer(raw, dtype=np.float64)
+        for c, _arr in zip(views.keys(), _outs):
+            self._df[c] = _arr
             handled.add(c)
         return handled
 
@@ -134657,12 +134663,14 @@ class HybridFrame:
                     view = _numeric_numpy_view(s)
                     if not isinstance(view, np.ndarray) or view.dtype.kind not in "fiu":
                         continue
-                    raw_list, tags = _core.parallel_replace(
+                    _out = np.empty(len(view), dtype=view.dtype)
+                    tags = _core.parallel_replace(
                         [view],
+                        [_out],
                         [float(k) for k in mapping],
                         [float(v) for v in mapping.values()],
                     )
-                    self._assign_kernel_column(c, raw_list[0], tags[0])
+                    self._assign_kernel_array(c, _out, tags[0])
                     handled.add(c)
             except Exception:
                 continue
@@ -134701,7 +134709,7 @@ class HybridFrame:
             except duckdb.Error as e:
                 raise HybridFrameError(f"replace failed: {e}") from e
             return self
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         _handled = self._try_native_replace(to_replace)
         _rem = [c for c in self.columns if c not in _handled]
         if _rem:
@@ -135086,20 +135094,24 @@ class HybridFrame:
             total = sum(len(v) for v in views.values())
             if views and total >= type(self)._PARALLEL_MIN_ELEMENTS:
                 try:
+                    _outs = [
+                        np.empty(len(_v), dtype=np.float64)
+                        for _v in views.values()
+                    ]
                     if _needs3:
                         _left = window // 2 if center else window - 1
                         _right = (window - 1 - _left) if center else 0
                         _mode3 = {"sum": 0, "mean": 1, "std": 2, "min": 3, "max": 4, "count": 5, "var": 6, "median": 7}[agg]
-                        raw_list, _tags = _core.parallel_rolling3(
-                            list(views.values()), _left, _right, mp, _mode3, float(ddof)
+                        _core.parallel_rolling3(
+                            list(views.values()), _outs, _left, _right, mp, _mode3, float(ddof)
                         )
                     else:
                         _mode_code = {"sum": 0, "mean": 1, "std": 2, "min": 3, "max": 4}[agg]
-                        raw_list, _tags = _core.parallel_rolling2(
-                            list(views.values()), window, mp, _mode_code
+                        _core.parallel_rolling2(
+                            list(views.values()), _outs, window, mp, _mode_code
                         )
-                    for (c, _v), raw in zip(views.items(), raw_list):
-                        self._df[c] = np.frombuffer(raw, dtype=np.float64)
+                    for (c, _v), _arr in zip(views.items(), _outs):
+                        self._df[c] = _arr
                         handled.add(c)
                 except Exception:
                     handled = set()

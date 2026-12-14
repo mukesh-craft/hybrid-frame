@@ -148,3 +148,46 @@ def test_parallel_columnar_rejects_invalid_buffers():
     assert out.tolist() == [1.0, 3.0, 6.0]
     empty_out = np.empty(0)
     assert core.parallel_columnar(5, [np.empty(0)], [empty_out], [], []) == ["f64"]
+
+
+def test_inplace_kernels_reject_invalid_outputs():
+    # rolling2/rolling3/rank/replace write into caller-allocated outputs
+    # and share parallel_columnar's validation contract (writable,
+    # contiguous, right dtype/length, non-aliasing).
+    core = pytest.importorskip("hybrid_frame._core")
+    a = np.array([1.0, 2.0, 3.0])
+    ai = np.array([1, 2, 3])
+    ro = np.frombuffer(b"\x00" * 24, dtype=np.float64)
+    ro.flags.writeable = False
+    with pytest.raises(ValueError):
+        core.parallel_rolling2([a], [ro], 2, 1, 1)
+    with pytest.raises(ValueError):
+        core.parallel_rolling2([a], [a], 2, 1, 1)  # aliased
+    with pytest.raises(ValueError):
+        core.parallel_rolling2([a], [np.empty(3, dtype=np.float32)], 2, 1, 1)
+    with pytest.raises(ValueError):
+        core.parallel_rolling2([a], [np.empty(2)], 2, 1, 1)
+    with pytest.raises(ValueError):
+        core.parallel_rolling2([a], [np.empty(3)], 0, 1, 1)  # window < 1
+    with pytest.raises(ValueError):
+        core.parallel_rolling3([a], [np.empty(3)], 1, 0, 1, 99, 1.0)  # bad mode
+    with pytest.raises(ValueError):
+        core.parallel_rolling3([a], [a], 1, 0, 1, 1, 1.0)  # aliased
+    with pytest.raises(ValueError):
+        core.parallel_rank([a], [np.empty(3, dtype=np.int64)], True, 0, False)
+    with pytest.raises(ValueError):
+        core.parallel_rank([a], [a], True, 0, False)  # aliased
+    with pytest.raises(ValueError):
+        core.parallel_replace([ai], [ai], [1.0], [9.0])  # aliased
+    with pytest.raises(ValueError):
+        core.parallel_replace([ai], [np.empty(3, dtype=np.float64)], [1.0], [9.0])
+    # Happy paths still compute correctly in place.
+    out = np.empty(3)
+    core.parallel_rolling2([a], [out], 2, 1, 1)
+    assert out.tolist()[1:] == [1.5, 2.5]
+    rout = np.empty(3)
+    core.parallel_rank([np.array([10.0, 30.0, 20.0])], [rout], True, 0, False)
+    assert rout.tolist() == [1.0, 3.0, 2.0]
+    pout = np.empty(3, dtype=np.int64)
+    core.parallel_replace([ai], [pout], [2.0], [99.0])
+    assert pout.tolist() == [1, 99, 3]
