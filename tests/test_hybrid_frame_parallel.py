@@ -796,3 +796,36 @@ def test_shallow_detach_ops_leave_caller_unchanged():
     out = hf.to_pandas(copy=False)
     assert out["i"].tolist() == [20, 20, 150]
     assert out["s"].tolist() == ["a", None, "c"]
+
+
+def test_pct_change_pad_fill_nan_semantics():
+    # Regression (exposed by always-engage native threading): the Rust
+    # pct kernel must implement pandas pad-fill semantics — forward-fill
+    # NaNs, then ratio against the filled lag — for all periods,
+    # including leading NaNs. Previously one NaN poisoned every later
+    # value. Round must also match pandas bit-exactly (divide by the
+    # power of ten, not multiply by its inexact reciprocal).
+    import warnings as _w
+
+    rng = np.random.default_rng(3)
+    for _trial in range(10):
+        n = int(rng.integers(2, 200))
+        x = rng.standard_normal(n) * 10
+        x[rng.random(n) < 0.3] = np.nan
+        df = pd.DataFrame({"x": x})
+        for per in (0, 1, 2, 5):
+            with _w.catch_warnings():
+                _w.simplefilter("ignore")
+                exp = df.pct_change(periods=per)["x"].to_numpy()
+            hf = HybridFrame.from_pandas(df.copy(), copy=False)
+            hf.pct_change(periods=per)
+            got = hf.to_pandas(copy=False)["x"].to_numpy(dtype=float)
+            assert np.allclose(got, exp, equal_nan=True), (per, got, exp)
+    for dec in (-2, -1, 0, 1, 2, 6):
+        x = rng.standard_normal(2000) * 100
+        df = pd.DataFrame({"x": x})
+        exp = df.round(dec)["x"].to_numpy()
+        hf = HybridFrame.from_pandas(df.copy(), copy=False)
+        hf.round(dec)
+        got = hf.to_pandas(copy=False)["x"].to_numpy(dtype=float)
+        assert np.array_equal(got, exp), dec

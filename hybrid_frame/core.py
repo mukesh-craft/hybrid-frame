@@ -1595,6 +1595,22 @@ def _flatten_nested_rpq(_vals, _valid, _depth):
         _offs[1].append(_counts[2])
     return _flat, _elem_valid, _elem_kind, _counts, _valids, _offs
 
+def _flatten_nested_rpq_fast(_vals, _valid, _depth):
+    """Rust kernel port of _flatten_nested_rpq with identical semantics.
+
+    Any kernel error (mixed/unsupported element types, exotic inputs)
+    falls back to the Python helper, which raises the same errors the
+    Parquet gate has always produced (delegating that column to pyarrow).
+    """
+    if HAS_RUST:
+        try:
+            return _core.flatten_nested_rpq(_vals, _valid, _depth)
+        except Exception:
+            pass
+    return _flatten_nested_rpq(_vals, _valid, _depth)
+
+
+
 
 
 class HybridFrame:
@@ -1642,21 +1658,22 @@ class HybridFrame:
 
     # -- pandas-engine parallelism (Rust kernels; 0 = all cores, 1 = off) --
     _PANDAS_THREADS: int = _env_int("HYBRIDFRAME_PANDAS_THREADS", 0)
-    # Gates measured vs the HybridFrame pandas fallback route (which
-    # pays subset-assignment overhead): native kernels win from
-    # ~10k elements for ewm/rolling/columnar ops.
-    _PARALLEL_MIN_ELEMENTS: int = _env_int("HYBRIDFRAME_PARALLEL_MIN_ELEMENTS", 10_000)
+    # Native threading (default): elementwise/scan/rolling/rank kernels
+    # always engage; rayon serializes small chunks internally
+    # (KCHUNK-sized serial paths), so no manual size/thread tuning is
+    # needed. The env gates remain as opt-out escape hatches only
+    # (raise them to force the pandas fallback for a workload).
+    _PARALLEL_MIN_ELEMENTS: int = _env_int("HYBRIDFRAME_PARALLEL_MIN_ELEMENTS", 0)
     _PARALLEL_UNARY_MIN_ELEMENTS: int = _env_int(
-        "HYBRIDFRAME_PARALLEL_UNARY_MIN_ELEMENTS", 10_000
+        "HYBRIDFRAME_PARALLEL_UNARY_MIN_ELEMENTS", 0
     )
     _PARALLEL_GROUPBY_MIN_ROWS: int = _env_int(
         "HYBRIDFRAME_PARALLEL_GROUPBY_MIN_ROWS", 250_000
     )
-    # Measured crossover (2-col numeric, copies included both sides):
-    # kernel loses at 50k elements (0.45 vs 0.32 ms), wins at 100k
-    # (0.53 vs 0.62 ms) and increasingly beyond.
+    # Scan gate follows the same native-threading default (0 = always
+    # engage; the blocked scan serializes below its block floor).
     _PARALLEL_SCAN_MIN_ELEMENTS: int = _env_int(
-        "HYBRIDFRAME_PARALLEL_SCAN_MIN_ELEMENTS", 100_000
+        "HYBRIDFRAME_PARALLEL_SCAN_MIN_ELEMENTS", 0
     )
     # Out-of-core external sort: rows above this threshold spill to
     # temp-file runs instead of an in-memory argsort.
@@ -121280,7 +121297,7 @@ class HybridFrame:
                                 _counts_s52_rpq,
                                 _valids_s52_rpq,
                                 _offs_s52_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 52
                             )
                             if _elem_kind_s52_rpq is None:
@@ -121344,7 +121361,7 @@ class HybridFrame:
                                 _counts_s51_rpq,
                                 _valids_s51_rpq,
                                 _offs_s51_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 51
                             )
                             if _elem_kind_s51_rpq is None:
@@ -121408,7 +121425,7 @@ class HybridFrame:
                                 _counts_s50_rpq,
                                 _valids_s50_rpq,
                                 _offs_s50_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 50
                             )
                             if _elem_kind_s50_rpq is None:
@@ -121472,7 +121489,7 @@ class HybridFrame:
                                 _counts_s49_rpq,
                                 _valids_s49_rpq,
                                 _offs_s49_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 49
                             )
                             if _elem_kind_s49_rpq is None:
@@ -121536,7 +121553,7 @@ class HybridFrame:
                                 _counts_s48_rpq,
                                 _valids_s48_rpq,
                                 _offs_s48_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 48
                             )
                             if _elem_kind_s48_rpq is None:
@@ -121600,7 +121617,7 @@ class HybridFrame:
                                 _counts_s47_rpq,
                                 _valids_s47_rpq,
                                 _offs_s47_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 47
                             )
                             if _elem_kind_s47_rpq is None:
@@ -121664,7 +121681,7 @@ class HybridFrame:
                                 _counts_s46_rpq,
                                 _valids_s46_rpq,
                                 _offs_s46_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 46
                             )
                             if _elem_kind_s46_rpq is None:
@@ -121728,7 +121745,7 @@ class HybridFrame:
                                 _counts_s45_rpq,
                                 _valids_s45_rpq,
                                 _offs_s45_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 45
                             )
                             if _elem_kind_s45_rpq is None:
@@ -121792,7 +121809,7 @@ class HybridFrame:
                                 _counts_s44_rpq,
                                 _valids_s44_rpq,
                                 _offs_s44_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 44
                             )
                             if _elem_kind_s44_rpq is None:
@@ -121856,7 +121873,7 @@ class HybridFrame:
                                 _counts_s43_rpq,
                                 _valids_s43_rpq,
                                 _offs_s43_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 43
                             )
                             if _elem_kind_s43_rpq is None:
@@ -121920,7 +121937,7 @@ class HybridFrame:
                                 _counts_s42_rpq,
                                 _valids_s42_rpq,
                                 _offs_s42_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 42
                             )
                             if _elem_kind_s42_rpq is None:
@@ -121984,7 +122001,7 @@ class HybridFrame:
                                 _counts_s41_rpq,
                                 _valids_s41_rpq,
                                 _offs_s41_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 41
                             )
                             if _elem_kind_s41_rpq is None:
@@ -122048,7 +122065,7 @@ class HybridFrame:
                                 _counts_s40_rpq,
                                 _valids_s40_rpq,
                                 _offs_s40_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 40
                             )
                             if _elem_kind_s40_rpq is None:
@@ -122112,7 +122129,7 @@ class HybridFrame:
                                 _counts_s39_rpq,
                                 _valids_s39_rpq,
                                 _offs_s39_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 39
                             )
                             if _elem_kind_s39_rpq is None:
@@ -122176,7 +122193,7 @@ class HybridFrame:
                                 _counts_s38_rpq,
                                 _valids_s38_rpq,
                                 _offs_s38_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 38
                             )
                             if _elem_kind_s38_rpq is None:
@@ -122240,7 +122257,7 @@ class HybridFrame:
                                 _counts_s37_rpq,
                                 _valids_s37_rpq,
                                 _offs_s37_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 37
                             )
                             if _elem_kind_s37_rpq is None:
@@ -122304,7 +122321,7 @@ class HybridFrame:
                                 _counts_s36_rpq,
                                 _valids_s36_rpq,
                                 _offs_s36_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 36
                             )
                             if _elem_kind_s36_rpq is None:
@@ -122368,7 +122385,7 @@ class HybridFrame:
                                 _counts_s35_rpq,
                                 _valids_s35_rpq,
                                 _offs_s35_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 35
                             )
                             if _elem_kind_s35_rpq is None:
@@ -122432,7 +122449,7 @@ class HybridFrame:
                                 _counts_s34_rpq,
                                 _valids_s34_rpq,
                                 _offs_s34_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 34
                             )
                             if _elem_kind_s34_rpq is None:
@@ -122496,7 +122513,7 @@ class HybridFrame:
                                 _counts_s33_rpq,
                                 _valids_s33_rpq,
                                 _offs_s33_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 33
                             )
                             if _elem_kind_s33_rpq is None:
@@ -122560,7 +122577,7 @@ class HybridFrame:
                                 _counts_s32_rpq,
                                 _valids_s32_rpq,
                                 _offs_s32_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 32
                             )
                             if _elem_kind_s32_rpq is None:
@@ -122624,7 +122641,7 @@ class HybridFrame:
                                 _counts_s31_rpq,
                                 _valids_s31_rpq,
                                 _offs_s31_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 31
                             )
                             if _elem_kind_s31_rpq is None:
@@ -122688,7 +122705,7 @@ class HybridFrame:
                                 _counts_s30_rpq,
                                 _valids_s30_rpq,
                                 _offs_s30_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 30
                             )
                             if _elem_kind_s30_rpq is None:
@@ -122752,7 +122769,7 @@ class HybridFrame:
                                 _counts_s29_rpq,
                                 _valids_s29_rpq,
                                 _offs_s29_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 29
                             )
                             if _elem_kind_s29_rpq is None:
@@ -122816,7 +122833,7 @@ class HybridFrame:
                                 _counts_s28_rpq,
                                 _valids_s28_rpq,
                                 _offs_s28_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 28
                             )
                             if _elem_kind_s28_rpq is None:
@@ -122880,7 +122897,7 @@ class HybridFrame:
                                 _counts_s27_rpq,
                                 _valids_s27_rpq,
                                 _offs_s27_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 27
                             )
                             if _elem_kind_s27_rpq is None:
@@ -122944,7 +122961,7 @@ class HybridFrame:
                                 _counts_s26_rpq,
                                 _valids_s26_rpq,
                                 _offs_s26_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 26
                             )
                             if _elem_kind_s26_rpq is None:
@@ -123008,7 +123025,7 @@ class HybridFrame:
                                 _counts_s25_rpq,
                                 _valids_s25_rpq,
                                 _offs_s25_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 25
                             )
                             if _elem_kind_s25_rpq is None:
@@ -123072,7 +123089,7 @@ class HybridFrame:
                                 _counts_s24_rpq,
                                 _valids_s24_rpq,
                                 _offs_s24_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 24
                             )
                             if _elem_kind_s24_rpq is None:
@@ -123136,7 +123153,7 @@ class HybridFrame:
                                 _counts_s23_rpq,
                                 _valids_s23_rpq,
                                 _offs_s23_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 23
                             )
                             if _elem_kind_s23_rpq is None:
@@ -123200,7 +123217,7 @@ class HybridFrame:
                                 _counts_s22_rpq,
                                 _valids_s22_rpq,
                                 _offs_s22_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 22
                             )
                             if _elem_kind_s22_rpq is None:
@@ -123264,7 +123281,7 @@ class HybridFrame:
                                 _counts_s21_rpq,
                                 _valids_s21_rpq,
                                 _offs_s21_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 21
                             )
                             if _elem_kind_s21_rpq is None:
@@ -123328,7 +123345,7 @@ class HybridFrame:
                                 _counts_s20_rpq,
                                 _valids_s20_rpq,
                                 _offs_s20_rpq,
-                            ) = _flatten_nested_rpq(
+                            ) = _flatten_nested_rpq_fast(
                                 _vals_list_rpq, _valid_rpq, 20
                             )
                             if _elem_kind_s20_rpq is None:

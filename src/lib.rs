@@ -623,8 +623,8 @@ macro_rules! impl_float_scalar {
             fn zero() -> Self { 0.0 }
             fn one() -> Self { 1.0 }
             fn abs_val(self) -> Self { self.abs() }
-            fn round_val(self, factor: f64, inv: f64) -> Self {
-                ((self.to_f64() * factor).round() * inv) as $t
+            fn round_val(self, factor: f64, _inv: f64) -> Self {
+                ((self.to_f64() * factor).round() / factor) as $t
             }
             fn sub_val(self, other: Self) -> Self { self - other }
             fn arith(op: i64, a: Self, b: Self) -> Self {
@@ -909,6 +909,129 @@ fn col_scan<T: KernelScalar>(slice: &[T], op: i64) -> Vec<T> {
     let mut out = alloc_zeroed::<T>(slice.len());
     col_scan_out(slice, &mut out, op);
     out
+}
+
+
+/// Rust port of `_flatten_nested_rpq` (hybrid_frame/core.py): iterative
+/// stack flattening of depth-`depth` nested list/tuple rows into
+/// (flat present scalars, per-scalar validity, element kind,
+/// per-level slot counts, per-level validity, per-level offsets).
+/// Mirrors the Python helper exactly, including elem-kind promotion
+/// (int+float -> float) and ValueError messages for mixed/unsupported
+/// element types, so callers can fall back to the Python helper (and
+/// ultimately pyarrow) on any error with identical semantics.
+#[pyfunction]
+fn flatten_nested_rpq<'py>(
+    py: Python<'py>,
+    vals: Bound<'py, PyAny>,
+    valid: Bound<'py, PyAny>,
+    depth_in: i64,
+) -> PyResult<(
+    Vec<Bound<'py, PyAny>>,
+    Vec<u8>,
+    Option<u8>,
+    Vec<i64>,
+    Vec<Vec<u8>>,
+    Vec<Vec<i64>>,
+)> {
+    if !(2..=512).contains(&depth_in) {
+        return Err(PyValueError::new_err("flatten_nested_rpq: depth out of range"));
+    }
+    let depth = depth_in as usize;
+    let np_mod = PyModule::import_bound(py, "numpy")?;
+    let np_bool = np_mod.getattr("bool_")?;
+    let np_integer = np_mod.getattr("integer")?;
+    let np_floating = np_mod.getattr("floating")?;
+    let pd_mod = PyModule::import_bound(py, "pandas")?;
+    let na_obj = pd_mod.getattr("NA")?;
+    let nat_obj = pd_mod.getattr("NaT")?;
+    let is_null = |o: &Bound<'py, PyAny>| -> bool {
+        o.is_none() || o.as_ptr() == na_obj.as_ptr() || o.as_ptr() == nat_obj.as_ptr()
+    };
+    let mut counts: Vec<i64> = vec![0; depth + 1];
+    let mut valids: Vec<Vec<u8>> = vec![Vec::new(); depth + 1];
+    let mut offs: Vec<Vec<i64>> = vec![Vec::new(); depth + 1];
+    for lv in 1..=depth {
+        offs[lv].push(0);
+    }
+    let mut flat: Vec<Bound<'py, PyAny>> = Vec::new();
+    let mut elem_valid: Vec<u8> = Vec::new();
+    let mut elem_kind: Option<u8> = None;
+    let mut total: i64 = 0;
+    struct Frame<'py> {
+        lst: Bound<'py, PyAny>,
+        lv: usize,
+        idx: usize,
+    }
+    let n = vals.len()?.min(valid.len()?);
+    for row in 0..n {
+        if !valid.get_item(row)?.is_truthy()? {
+            offs[1].push(counts[2]);
+            continue;
+        }
+        let v = vals.get_item(row)?;
+        let mut stack: Vec<Frame<'py>> = vec![Frame { lst: v, lv: 1, idx: 0 }];
+        while let Some(top) = stack.last() {
+            let lst = top.lst.clone();
+            let lv = top.lv;
+            let idx = top.idx;
+            if idx >= lst.len()? {
+                stack.pop();
+                if lv >= 2 {
+                    offs[lv].push(if lv == depth { total } else { counts[lv + 1] });
+                }
+                continue;
+            }
+            stack.last_mut().unwrap().idx += 1;
+            let el = lst.get_item(idx)?;
+            let child = lv + 1;
+            counts[child] += 1;
+            if is_null(&el) {
+                valids[child].push(0);
+                offs[child].push(if child == depth { total } else { counts[child + 1] });
+            } else {
+                valids[child].push(1);
+                if child == depth {
+                    for j in 0..el.len()? {
+                        let e = el.get_item(j)?;
+                        total += 1;
+                        if is_null(&e) {
+                            elem_valid.push(0);
+                            continue;
+                        }
+                        elem_valid.push(1);
+                        let ek: u8 = if e.is_instance_of::<pyo3::types::PyBool>() || e.is_instance(&np_bool)? {
+                            0
+                        } else if e.is_instance_of::<pyo3::types::PyLong>() || e.is_instance(&np_integer)? {
+                            1
+                        } else if e.is_instance_of::<pyo3::types::PyFloat>() || e.is_instance(&np_floating)? {
+                            2
+                        } else if e.is_instance_of::<pyo3::types::PyString>() {
+                            3
+                        } else {
+                            return Err(PyValueError::new_err("nested list element gate"));
+                        };
+                        match elem_kind {
+                            None => elem_kind = Some(ek),
+                            Some(cur) if cur == ek => {}
+                            Some(cur) if (cur == 1 && ek == 2) || (cur == 2 && ek == 1) => {
+                                elem_kind = Some(2)
+                            }
+                            Some(_) => {
+                                return Err(PyValueError::new_err("mixed nested element gate"))
+                            }
+                        }
+                        flat.push(e);
+                    }
+                    offs[child].push(total);
+                } else {
+                    stack.push(Frame { lst: el, lv: child, idx: 0 });
+                }
+            }
+        }
+        offs[1].push(counts[2]);
+    }
+    Ok((flat, elem_valid, elem_kind, counts, valids, offs))
 }
 
 
@@ -3832,11 +3955,21 @@ fn shift_int_to_f64_out<T: KernelScalar>(slice: &[T], out: &mut [f64], periods: 
 fn pct_typed_out<T: KernelScalar>(slice: &[T], out: &mut [T], periods: usize) {
     debug_assert_eq!(slice.len(), out.len());
     let n = slice.len();
+    // Pandas pct_change pad-fill semantics: forward-fill NaNs first,
+    // then (filled[i] - filled[i-periods]) / filled[i-periods].
+    let mut filled: Vec<f64> = Vec::with_capacity(n);
+    let mut last = f64::NAN;
+    for v in slice {
+        let f = v.to_f64();
+        if !f.is_nan() {
+            last = f;
+        }
+        filled.push(last);
+    }
     let compute = |i: usize, o: &mut T| {
         *o = if i >= periods {
-            let cur = slice[i].to_f64();
-            let prev = slice[i - periods].to_f64();
-            T::from_f64((cur - prev) / prev)
+            let prev = filled[i - periods];
+            T::from_f64((filled[i] - prev) / prev)
         } else {
             T::from_f64(f64::NAN)
         };
@@ -3860,6 +3993,8 @@ fn pct_typed_out<T: KernelScalar>(slice: &[T], out: &mut [T], periods: usize) {
 fn pct_int_to_f64_out<T: KernelScalar>(slice: &[T], out: &mut [f64], periods: usize) {
     debug_assert_eq!(slice.len(), out.len());
     let n = slice.len();
+    // Integer inputs have no NaNs, so pad-fill is the identity here;
+    // keep the same formula shape as pct_typed_out.
     let compute = |i: usize, o: &mut f64| {
         *o = if i >= periods {
             let cur = slice[i].to_f64();
@@ -102339,6 +102474,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(policy_version, m)?)?;
     m.add_function(wrap_pyfunction!(set_thread_count, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_columnar, m)?)?;
+    m.add_function(wrap_pyfunction!(flatten_nested_rpq, m)?)?;
     m.add_function(wrap_pyfunction!(parallel_groupby, m)?)?;
     m.add_function(wrap_pyfunction!(groupby_int_keys, m)?)?;
     m.add_function(wrap_pyfunction!(groupby_arrow_keys, m)?)?;
