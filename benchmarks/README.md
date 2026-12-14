@@ -22,17 +22,17 @@ Command: `python3 benchmarks/bench.py 1000000`
 |---|---|
 | pandas `head(5)` | 0.012 ms |
 | HybridFrame (pandas source) `head(5)` | 0.040 ms |
-| pandas `groupby("dept")["salary"].sum()` | 31.59 ms |
-| HybridFrame (pandas source) `groupby_agg → to_pandas` | 24.36 ms |
-| pandas filter `age > 30` | 17.85 ms |
-| HybridFrame (pandas source) `filter → to_pandas` | 38.00 ms |
-| HybridFrame `_to_duckdb` only (registration) | 0.82 ms |
-| HybridFrame (parquet source) `head(5)` | 3.51 ms |
-| HybridFrame (parquet source) `to_pandas` (full) | 50.53 ms |
-| HybridFrame (parquet source) `groupby_agg → to_pandas` | 9.60 ms |
-| HybridFrame (parquet source) `filter → to_pandas` | 48.71 ms |
-| DuckDB relation `.df()` (object materialization) | 147.16 ms |
-| DuckDB relation ArrowDtype `to_pandas` | 48.78 ms |
+| pandas `groupby("dept")["salary"].sum()` | 31.41 ms |
+| HybridFrame (pandas source) `groupby_agg → to_pandas` | 24.22 ms |
+| pandas filter `age > 30` | 17.47 ms |
+| HybridFrame (pandas source) `filter → to_pandas` | 34.55 ms |
+| HybridFrame `_to_duckdb` only (registration) | 0.85 ms |
+| HybridFrame (parquet source) `head(5)` | 3.74 ms |
+| HybridFrame (parquet source) `to_pandas` (full) | 48.73 ms |
+| HybridFrame (parquet source) `groupby_agg → to_pandas` | 9.78 ms |
+| HybridFrame (parquet source) `filter → to_pandas` | 45.75 ms |
+| DuckDB relation `.df()` (object materialization) | 155.67 ms |
+| DuckDB relation ArrowDtype `to_pandas` | 46.31 ms |
 | `hf.dtypes` (cached schema metadata) | 0.010 ms |
 
 Pandas-engine parallel kernels (threshold raised so groupby/sort stay
@@ -43,10 +43,10 @@ like-for-like; use the symmetric scoped table below for clip/cumsum:
 
 | Operation (1M rows) | pandas | HybridFrame | |
 |---|---|---|---|
-| `clip` (mixed frame copy incl.) | 13.26 ms | 36.95 ms | copy-dominated, see scoped table |
-| `cumsum` (mixed frame copy incl.) | 11.69 ms | 36.62 ms | copy-dominated, see scoped table |
-| `sort_values("salary")` | 212.48 ms | **17.79 ms** | parallel argsort |
-| `groupby sum` | 31.79 ms | **17.85 ms** | parallel hash-sharded |
+| `clip` (mixed frame copy incl.) | 11.20 ms | 37.03 ms | copy-dominated, see scoped table |
+| `cumsum` (mixed frame copy incl.) | 11.15 ms | 37.00 ms | copy-dominated, see scoped table |
+| `sort_values("salary")` | 209.24 ms | **18.39 ms** | parallel argsort |
+| `groupby sum` | 31.26 ms | **17.58 ms** | parallel hash-sharded |
 
 ## Scoped measurements (median of 5; 3 for Parquet write)
 
@@ -72,7 +72,7 @@ Same 1M-row mixed frame unless noted. HybridFrame numbers include
   single-column small ops where threading overhead dominates.
 - **Where it depends:** filter-from-pandas pays the DuckDB registration
   + materialization round trip at 1M rows (37.7 ms vs pandas 17.1 ms);
-  from Parquet the same filter is 49.5 ms including scan + Arrow
+  from Parquet the same filter is 45.7 ms including scan + Arrow
   materialization. The fused pending-plan chain (filter → groupby →
   sort → head) avoids stepwise materialization entirely — see
   `native_chain_bench.py`.

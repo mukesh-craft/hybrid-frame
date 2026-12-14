@@ -2000,5 +2000,29 @@ class TestDirectConstruction:
         assert HybridFrame().shape == (0, 0)
 
 
+
+class TestNotebookSimplicity:
+    """Onboarding notebooks need only hybrid_frame imports."""
+
+    def _code(self, name):
+        import json
+
+        nb = json.loads((Path(__file__).parent.parent / "examples" / name).read_text())
+        return "\n".join("".join(c.get("source", [])) for c in nb["cells"] if c["cell_type"] == "code")
+
+    def test_quickstart_needs_only_hybrid_frame(self):
+        code = self._code("quickstart.ipynb")
+        assert "import pandas" not in code
+        assert "from_pandas" not in code
+        assert "hf.DataFrame" in code
+
+    def test_demo_top_import_is_hybrid_frame_only(self):
+        code = self._code("demo.ipynb")
+        first_cell = code.split("\n\n")[0]
+        assert "import hybrid_frame as hf" in first_cell
+        assert "import pandas" not in first_cell
+        assert "from_pandas" not in code
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=short", "-x"])
