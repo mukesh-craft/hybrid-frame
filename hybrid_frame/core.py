@@ -125,6 +125,15 @@ def _numeric_numpy_view(series: pd.Series) -> np.ndarray:
     return series.to_numpy(copy=False)
 
 
+def _series_has_nulls(series) -> bool:
+    """True if a Series contains any NA/null (True on check failure)."""
+    try:
+        return bool(series.isna().any())
+    except Exception:
+        return True
+
+
+
 def _pack_numeric_matrix(df: pd.DataFrame, columns: List[str]) -> np.ndarray:
     """Stack numeric columns into one contiguous float32 matrix.
 
@@ -5084,7 +5093,7 @@ class HybridFrame:
             except duckdb.Error as e:
                 raise HybridFrameError(f"fillna failed: {e}") from e
             return self
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         _handled: set = set()
         _params: Dict[str, Tuple[float, float]] = {}
         if isinstance(value, dict):
@@ -5123,6 +5132,10 @@ class HybridFrame:
                     or self._df[c].dtype.kind not in "iub"
                 ]
                 _sub = value
+            if _fb:
+                # fillna on a null-free column is a no-op; skipping avoids
+                # full scans of (e.g. string) columns that rarely hold nulls.
+                _fb = [c for c in _fb if _series_has_nulls(self._df[c])]
             if _fb and not (isinstance(_sub, dict) and not _sub):
                 self._df[_fb] = self._df[_fb].fillna(_sub)
         return self
@@ -7240,7 +7253,7 @@ class HybridFrame:
                 except duckdb.Error as e:
                     raise HybridFrameError(f"shift failed: {e}") from e
                 return self
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         num_cols = self._get_numeric_columns()
         if num_cols:
             if fill_value is None:
@@ -7268,7 +7281,7 @@ class HybridFrame:
 
     def pct_change(self, periods: int = 1) -> "HybridFrame":
         """Percent change of numeric columns (pandas semantics)."""
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         num_cols = self._get_numeric_columns()
         if num_cols:
             # HF's pct_change keeps pandas' current pad-fill values but
@@ -7294,7 +7307,7 @@ class HybridFrame:
 
     def rank(self, method: str = "average", ascending: bool = True, pct: bool = False) -> "HybridFrame":
         """Rank numeric columns (pandas semantics)."""
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         num_cols = self._get_numeric_columns()
         if num_cols:
             _handled = set()
@@ -134803,20 +134816,20 @@ class HybridFrame:
             except duckdb.Error as e:
                 raise HybridFrameError(f"abs failed: {e}") from e
             return self
-        self._to_pandas()
-        _all = list(self.columns)
-        _handled = set()
-        try:
-            _kinds = {self._df[c].dtype.kind for c in _all}
-        except Exception:
-            _kinds = set()
-        if _kinds and _kinds <= set("fiub"):
-            _handled = self._try_parallel_columnar(_K_ABS, _all, params={})
-        _rem = [c for c in _all if c not in _handled]
+        self._to_pandas(_shallow_detach=True)
+        # Numeric-only, matching the DuckDB path above (non-numeric
+        # columns pass through unchanged). Previously the pandas path
+        # only attempted the kernel when EVERY column was numeric and
+        # otherwise called abs() on the whole mixed frame, crashing on
+        # string columns.
+        _num = self._get_numeric_columns()
+        _handled = (
+            self._try_parallel_columnar(_K_ABS, _num, params={}) if _num else set()
+        )
+        _rem = [c for c in _num if c not in _handled]
         if _rem:
             self._df[_rem] = self._df[_rem].abs()
-        elif not _handled:
-            self._df = self._df.abs()
+        return self
         return self
 
     def round(self, decimals: int = 0) -> "HybridFrame":
@@ -134838,7 +134851,7 @@ class HybridFrame:
             except duckdb.Error as e:
                 raise HybridFrameError(f"round failed: {e}") from e
             return self
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         _float_cols = [
             c for c in self.columns if self._df[c].dtype.kind == "f"
         ]
@@ -134850,7 +134863,15 @@ class HybridFrame:
             if _float_cols
             else set()
         )
-        _rem = [c for c in self.columns if c not in _handled]
+        _rem = [
+            c
+            for c in self.columns
+            if c not in _handled
+            and (
+                self._df[c].dtype.kind == "f"
+                or (decimals < 0 and self._df[c].dtype.kind in "iu")
+            )
+        ]
         if _rem:
             self._df[_rem] = self._df[_rem].round(decimals)
         return self
@@ -134885,7 +134906,7 @@ class HybridFrame:
                 except duckdb.Error as e:
                     raise HybridFrameError(f"diff failed: {e}") from e
                 return self
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         numeric_cols = self._get_numeric_columns()
         _handled = self._try_parallel_columnar(_K_DIFF, numeric_cols, params={})
         _rem = [c for c in numeric_cols if c not in _handled]
@@ -135048,7 +135069,7 @@ class HybridFrame:
             # without ORDER BY would scramble frame order. Always
             # materialize (scan order) and run the Rust rolling kernels.
             self._to_pandas()
-        self._to_pandas()
+        self._to_pandas(_shallow_detach=True)
         num_cols = self._get_numeric_columns()
         if not num_cols:
             return self

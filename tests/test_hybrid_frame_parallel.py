@@ -740,3 +740,59 @@ def test_cum_ops_nan_skipna_semantics():
         hf = HybridFrame.from_pandas(df2.copy(), copy=False)
         getattr(hf, name)()
         _assert_close(hf.to_pandas(copy=False)["x"], getattr(df2, name)()["x"])
+
+def test_abs_mixed_frame_numeric_only():
+    # Regression: abs() on a mixed frame crashed in its pandas path
+    # (whole-frame .abs() over string columns) while the DuckDB path is
+    # numeric-only. Non-numeric columns now pass through unchanged.
+    df = pd.DataFrame(
+        {
+            "x": [-1.0, 2.0, -3.0],
+            "k": np.array([-4, 5, -6]),
+            "s": ["a", "b", "c"],
+        }
+    )
+    hf = HybridFrame.from_pandas(df.copy(), copy=False)
+    hf.abs()
+    out = hf.to_pandas(copy=False)
+    assert out["x"].tolist() == [1.0, 2.0, 3.0]
+    assert out["k"].tolist() == [4, 5, 6]
+    assert out["s"].tolist() == ["a", "b", "c"]
+
+
+def test_shallow_detach_ops_leave_caller_unchanged():
+    # Assign-only ops (fillna/round/diff/shift/pct_change/abs/rank) take
+    # the shallow-detach fast path on copy=False frames; the caller's
+    # DataFrame must never be written through shared blocks.
+    df = pd.DataFrame(
+        {
+            "f": [1.0, np.nan, -3.5],
+            "i": np.array([15, 25, 149]),
+            "s": ["a", None, "c"],
+        }
+    )
+    snap = df.copy(deep=True)
+    for fn in (
+        lambda h: h.fillna(0),
+        lambda h: h.round(-1),
+        lambda h: h.round(2),
+        lambda h: h.diff(),
+        lambda h: h.shift(1),
+        lambda h: h.pct_change(),
+        lambda h: h.abs(),
+        lambda h: h.rank(),
+    ):
+        hf = HybridFrame.from_pandas(df, copy=False)
+        fn(hf)
+        pd.testing.assert_frame_equal(df, snap)
+    # fillna still fills nulls inside string columns (null-skip fast path
+    # only skips columns that provably have no nulls).
+    hf = HybridFrame.from_pandas(df, copy=False)
+    hf.fillna(0)
+    assert hf.to_pandas(copy=False)["s"].tolist() == ["a", 0, "c"]
+    # round with negative decimals still rounds integer columns.
+    hf = HybridFrame.from_pandas(df, copy=False)
+    hf.round(-1)
+    out = hf.to_pandas(copy=False)
+    assert out["i"].tolist() == [20, 20, 150]
+    assert out["s"].tolist() == ["a", None, "c"]
