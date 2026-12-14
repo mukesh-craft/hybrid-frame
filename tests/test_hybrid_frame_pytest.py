@@ -1964,5 +1964,41 @@ class TestAssign:
         assert list(hf_small.to_pandas()["a"]) == [10, 20, 30]
 
 
+
+class TestDirectConstruction:
+    """HybridFrame(data) / hf.DataFrame(data): no pandas import needed."""
+
+    def test_from_dict_via_constructor(self):
+        frame = HybridFrame({"a": [1, 2], "b": ["x", "y"]})
+        pdf = frame.to_pandas()
+        assert list(pdf["a"]) == [1, 2]
+        assert list(pdf["b"]) == ["x", "y"]
+
+    def test_from_records_via_constructor(self):
+        frame = HybridFrame([{"a": 1}, {"a": 2}])
+        assert frame.shape == (2, 1)
+        assert list(frame.to_pandas()["a"]) == [1, 2]
+
+    def test_from_pandas_via_constructor_copies_by_default(self):
+        src = pd.DataFrame({"a": [1]})
+        frame = HybridFrame(src)
+        frame.assign(a=lambda d: d["a"] + 1)
+        assert list(src["a"]) == [1]
+
+    def test_dataframe_alias(self):
+        import hybrid_frame as hf
+
+        assert hf.DataFrame is HybridFrame
+        frame = hf.DataFrame({"a": [1]})
+        assert frame.shape == (1, 1)
+
+    def test_invalid_data_raises(self):
+        with pytest.raises(HybridFrameError):
+            HybridFrame(123)
+
+    def test_empty_constructor_still_works(self):
+        assert HybridFrame().shape == (0, 0)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=short", "-x"])

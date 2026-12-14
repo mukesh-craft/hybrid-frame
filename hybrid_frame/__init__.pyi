@@ -33,10 +33,13 @@ class HybridFrame:
 
     def __init__(
         self,
+        data: Any = ...,
+        *,
         memory_limit: Optional[str] = ...,
         temp_directory: Optional[str] = ...,
         threads: Optional[int] = ...,
         connection: Optional[duckdb.DuckDBPyConnection] = ...,
+        copy: bool = ...,
     ) -> None: ...
 
     @classmethod
@@ -99,3 +102,5 @@ class HybridFrame:
     def to_arrow_reader(self, batch_size: int = ...): ...
     def to_torch_dataloader(self, target_column: str, batch_size: int = ..., shuffle: bool = ..., **kwargs: Any): ...
     def memory_usage(self, deep: bool = ...) -> pd.Series: ...
+
+DataFrame = HybridFrame

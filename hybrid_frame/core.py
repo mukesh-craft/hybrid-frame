@@ -1962,11 +1962,23 @@ class HybridFrame:
     # ------------------------------------------------------------------
     def __init__(
         self,
+        data=None,
+        *,
         memory_limit: Optional[str] = None,
         temp_directory: Optional[str] = None,
         threads: Optional[int] = None,
         connection: Optional[duckdb.DuckDBPyConnection] = None,
+        copy: bool = True,
     ) -> None:
+        """Create a frame directly from data — no engine/source wiring.
+
+        ``data`` may be a dict of columns, a list of records, a pandas
+        DataFrame, a pyarrow Table, or another pandas-backed HybridFrame.
+        With no data, creates an empty frame (used by the classmethod
+        constructors such as ``from_csv``). Engine selection stays
+        automatic; ``from_pandas``/``from_csv``/``from_parquet`` remain
+        available for explicit interop.
+        """
         if connection is not None:
             self._conn = connection
             type(self)._incr_conn_ref(connection, borrowed=True)
@@ -1995,6 +2007,36 @@ class HybridFrame:
         self._rows_hint: Optional[int] = None
         self._skip_next_estimate: bool = False
         self._attrs: Dict[str, Any] = {}
+        if data is not None:
+            if isinstance(data, HybridFrame):
+                if data._df is None:
+                    raise HybridFrameError(
+                        "HybridFrame(data) requires a pandas-backed frame; "
+                        "use data.copy() for DuckDB-backed frames"
+                    )
+                _df = data._df.copy() if copy else data._df
+                _shared = not copy
+            elif isinstance(data, pd.DataFrame):
+                _df = data.copy() if copy else data
+                _shared = not copy
+            elif isinstance(data, dict):
+                _df = pd.DataFrame(data)
+                _shared = False
+            elif isinstance(data, (list, tuple)):
+                _df = pd.DataFrame(data)
+                _shared = False
+            elif HAS_PYARROW and isinstance(data, pa.Table):
+                _df = data.to_pandas()
+                _shared = False
+            else:
+                raise HybridFrameError(
+                    "HybridFrame data must be a dict, list of records, "
+                    f"pandas DataFrame or pyarrow Table, got {type(data).__name__}"
+                )
+            self._df = _df
+            self._df_shared = _shared
+            self._rows_hint = int(_df.shape[0])
+            self._engine = Engine.PANDAS_DATAFRAME
 
     # -- class constructors -------------------------------------------
 

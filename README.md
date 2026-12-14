@@ -47,21 +47,19 @@
 ## Quick Start
 
 ```python
-from hybrid_frame import HybridFrame
-import pandas as pd
+import hybrid_frame as hf
 
-df = pd.DataFrame({
+df = hf.DataFrame({
     "name": ["Alice", "Bob", "Charlie", "Diana", "Eve"],
     "age": [25, 30, 35, 28, 32],
     "salary": [50000, 60000, 70000, 55000, 65000],
     "dept": ["Engineering", "Marketing", "Engineering", "Sales", "Marketing"],
 })
 
-hf = HybridFrame.from_pandas(df)
 
 # Chained operations — routed to the best engine per step
 result = (
-    hf.filter("age > 28")
+    df.filter("age > 28")
       .sort_values("salary", ascending=False)
       .select(["name", "salary", "dept"])
 )

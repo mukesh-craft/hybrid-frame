@@ -18,7 +18,7 @@ state transparently — no user-facing .compute() calls needed.
 
 from __future__ import annotations
 
-__all__ = ["HybridFrame", "HybridFrameError"]
+__all__ = ["HybridFrame", "DataFrame", "HybridFrameError"]
 
 try:
     from importlib.metadata import version as _pkg_version
@@ -80,4 +80,7 @@ from .core import (
     _pack_numeric_matrix,  # noqa: F401 (re-export)
 )
 
-__all__ = ["HybridFrame", "HybridFrameError"]
+# pandas-style alias: import hybrid_frame as hf; hf.DataFrame({...})
+DataFrame = HybridFrame
+
+__all__ = ["HybridFrame", "DataFrame", "HybridFrameError"]
