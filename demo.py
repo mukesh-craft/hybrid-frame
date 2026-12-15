@@ -1,120 +1,150 @@
 #!/usr/bin/env python3
 """
-HybridFrame Demo - Quick showcase of key features.
+HybridFrame demo — a quick tour of the current API.
 
-Run: python demo.py
+Run:  python demo.py
+
+Shows: chained filter/sort/head, groupby aggregation, outer merge,
+resample with a DatetimeIndex result, SQL passthrough, writing Parquet
+through the native Rust writer, and a small timing comparison.
+No network or credentials needed; Parquet output goes to a temp file.
 """
-from hybrid_frame import HybridFrame
-import pandas as pd
-import numpy as np
-import time
 
-def print_header(title):
-    print(f"\n{'='*60}")
-    print(f"  {title}")
-    print(f"{'='*60}\n")
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from hybrid_frame import HybridFrame
+
+
+def header(title):
+    print(f"\n{'=' * 60}\n  {title}\n{'=' * 60}\n")
+
+
+def bench(fn, runs=5):
+    """Median wall time of fn() over `runs` calls, in milliseconds."""
+    times = []
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        fn()
+        times.append((time.perf_counter() - t0) * 1000)
+    return float(np.median(times))
+
 
 def main():
-    # Create sample data
-    print_header("1. Creating Sample Data")
-    np.random.seed(42)
-    n = 100000
-    df = pd.DataFrame({
-        'id': range(n),
-        'name': np.random.choice(['Alice', 'Bob', 'Charlie', 'Diana', 'Eve'], n),
-        'age': np.random.randint(18, 65, n),
-        'salary': np.random.uniform(30000, 120000, n),
-        'dept': np.random.choice(['Engineering', 'Marketing', 'Sales', 'HR'], n)
-    })
-    print(f"Created DataFrame with {len(df):,} rows")
-    print(df.head())
-
-    # Create HybridFrame
-    print_header("2. Creating HybridFrame")
-    hf = HybridFrame.from_pandas(df)
-    print(f"HybridFrame shape: {hf.shape}")
-    print(f"Engine: {hf._engine}")
-
-    # Filter operation
-    print_header("3. Filter Operation (DuckDB)")
-    hf.filter("age > 30")
-    print(f"After filter - Shape: {hf.shape}")
-    print(f"Engine: {hf._engine}")
-
-    # Sort operation
-    print_header("4. Sort Operation (DuckDB)")
-    hf.sort_values('salary', ascending=False)
-    print(f"After sort - Shape: {hf.shape}")
-
-    # Head operation
-    print_header("5. Head Operation (Pandas)")
-    result = hf.head(10)
-    print(f"After head - Shape: {result.shape}")
-    print(f"Engine: {result._engine}")
-    print(result.to_pandas())
-
-    # Aggregation
-    print_header("6. GroupBy Aggregation")
-    agg_result = (
-        HybridFrame.from_pandas(df)
-        .groupby_agg(['dept'], {'salary': ['sum', 'mean', 'max']})
+    rng = np.random.default_rng(42)
+    n = 100_000
+    df = pd.DataFrame(
+        {
+            "id": np.arange(n),
+            "name": rng.choice(["Alice", "Bob", "Charlie", "Diana", "Eve"], n),
+            "age": rng.integers(18, 65, n),
+            "salary": rng.uniform(30_000, 120_000, n),
+            "dept": rng.choice(["Engineering", "Marketing", "Sales", "HR"], n),
+        }
     )
-    print(agg_result.to_pandas())
-
-    # SQL Query
-    print_header("7. SQL Query")
-    sql_result = (
-        HybridFrame.from_pandas(df)
-        .sql("""
-            SELECT dept, 
-                   COUNT(*) as count,
-                   ROUND(AVG(salary), 2) as avg_salary
-            FROM self
-            WHERE age > 25
-            GROUP BY dept
-            ORDER BY avg_salary DESC
-        """)
+    ts_index = pd.date_range("2024-01-01", periods=200, freq="h")
+    ts_df = pd.DataFrame(
+        {"v": rng.normal(loc=100, scale=15, size=200)}, index=ts_index
     )
-    print(sql_result.to_pandas())
 
-    # Performance comparison
-    print_header("8. Performance Comparison")
-    def benchmark_pandas():
-        return df[df['age'] > 30].sort_values('salary', ascending=False).head(10)
+    # 1. Chained operations (fused pending-plan on large frames)
+    header("1. Chained filter -> sort -> head")
+    top = (
+        HybridFrame.from_pandas(df.copy())
+        .filter("age > 30")
+        .sort_values("salary", ascending=False)
+        .head(10)
+    )
+    print(top.to_pandas(copy=False).to_string(index=False))
 
-    def benchmark_hybrid():
-        return (
-            HybridFrame.from_pandas(df)
-            .filter('age > 30')
-            .sort_values('salary', ascending=False)
-            .head(10)
-            .to_pandas()
-        )
+    # 2. GroupBy aggregation
+    header("2. GroupBy aggregation")
+    agg = HybridFrame.from_pandas(df.copy()).groupby_agg(
+        ["dept"], {"salary": ["sum", "mean", "max"]}
+    )
+    print(agg.to_pandas(copy=False).to_string(index=False))
 
-    # Warm up
-    _ = benchmark_pandas()
-    _ = benchmark_hybrid()
+    # 3. Outer merge (sorted keys, NA last — pandas semantics)
+    header("3. Outer merge")
+    left = pd.DataFrame({"k": pd.array([1, 2, None], dtype="Int64"), "a": [1.0, 2.0, 3.0]})
+    right = pd.DataFrame({"k": pd.array([2, 3], dtype="Int64"), "b": [4.0, 5.0]})
+    merged = HybridFrame.from_pandas(left.copy()).merge(
+        HybridFrame.from_pandas(right.copy()), on="k", how="outer"
+    )
+    print(merged.to_pandas(copy=False).to_string(index=False))
 
-    # Benchmark
-    n_runs = 5
-    start = time.time()
-    for _ in range(n_runs):
-        _ = benchmark_pandas()
-    pandas_time = (time.time() - start) / n_runs
+    # 4. Resample (DatetimeIndex result, like pandas)
+    header("4. Resample")
+    daily = HybridFrame.from_pandas(ts_df.copy()).resample("D").mean()
+    print(daily.to_pandas(copy=False).round(2).head(3).to_string())
 
-    start = time.time()
-    for _ in range(n_runs):
-        _ = benchmark_hybrid()
-    hybrid_time = (time.time() - start) / n_runs
+    # 5. SQL passthrough (frame registered as `self`)
+    header("5. SQL passthrough")
+    sql_result = HybridFrame.from_pandas(df.copy()).sql(
+        """
+        SELECT dept, COUNT(*) AS n, ROUND(AVG(salary), 2) AS avg_salary
+        FROM self
+        WHERE age > 25
+        GROUP BY dept
+        ORDER BY avg_salary DESC
+        """
+    )
+    print(sql_result.to_pandas(copy=False).to_string(index=False))
 
-    print(f"Pandas: {pandas_time*1000:.2f}ms")
-    print(f"HybridFrame: {hybrid_time*1000:.2f}ms")
-    print(f"Speedup: {pandas_time/hybrid_time:.2f}x")
+    # 6. Native Rust Parquet writer
+    header("6. Write Parquet (native Rust writer)")
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "demo.parquet"
+        HybridFrame.from_pandas(df.copy()).to_parquet(path, compression="zstd")
+        back = pd.read_parquet(path)
+        try:
+            import pyarrow.parquet as pq
 
-    print_header("Demo Complete!")
-    print("HybridFrame: The fastest way to work with data in Python")
-    print("GitHub: https://github.com/shell-bay/hybrid-frame")
-    print("PyPI: https://pypi.org/project/hybrid-frame/")
+            creator = pq.read_metadata(path).created_by
+        except Exception:
+            creator = "(pyarrow not available to inspect)"
+        print(f"wrote {len(back):,} rows to demo.parquet")
+        print(f"writer: {creator}")
+
+    # 7. Timing spot-checks (median of 5, 100k rows)
+    header("7. Timing spot-checks (median of 5 runs)")
+    checks = [
+        (
+            "clip",
+            lambda d: d[["salary"]].clip(lower=-1, upper=1),
+            lambda: HybridFrame.from_pandas(df.copy())["salary"].clip(lower=-1, upper=1),
+        ),
+        (
+            "cumsum",
+            lambda d: d[["salary"]].cumsum(),
+            lambda: HybridFrame.from_pandas(df.copy())[["salary"]].cumsum(),
+        ),
+    ]
+    for name, pandas_fn, hybrid_fn in checks:
+        t_pd = bench(lambda: pandas_fn(df))
+        t_hf = bench(hybrid_fn)
+        print(f"{name:8s} pandas {t_pd:8.2f} ms   HybridFrame {t_hf:8.2f} ms")
+
+    chain_pd = bench(
+        lambda: df[df["age"] > 30].sort_values("salary", ascending=False).head(10)
+    )
+    chain_hf = bench(
+        lambda: HybridFrame.from_pandas(df)
+        .filter("age > 30")
+        .sort_values("salary", ascending=False)
+        .head(10)
+        .to_pandas(copy=False)
+    )
+    print(f"{'chain':8s} pandas {chain_pd:8.2f} ms   HybridFrame {chain_hf:8.2f} ms")
+
+    header("Demo complete")
+    print("GitHub: https://github.com/mukesh-craft/hybrid-frame")
+    print("PyPI:   https://pypi.org/project/hybrid-frame/")
+
 
 if __name__ == "__main__":
     main()
