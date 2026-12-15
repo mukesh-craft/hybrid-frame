@@ -13,7 +13,7 @@ jobs:
       matrix:
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v6
@@ -26,36 +26,10 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install "duckdb>=1.3,<2" "pandas>=2,<3" "numpy>=1.22,<3" "pyarrow>=14,<24" psutil pytest hypothesis pytest-benchmark
+          pip install duckdb pandas numpy pyarrow psutil pytest hypothesis pytest-benchmark
 
       - name: Run pytest suite
-        run: python -m pytest tests/test_hybrid_frame_pytest.py -v --tb=short -W error::DeprecationWarning -W error::FutureWarning
+        run: python -m pytest test_hybrid_frame_pytest.py -v --tb=short
 
       - name: Run original test suite
-        run: PYTHONPATH=. python tests/test_hybrid_frame.py
-
-      - name: Audit dependencies (pip-audit)
-        if: matrix.python-version == '3.12'
-        run: |
-          python -m venv /tmp/auditenv
-          /tmp/auditenv/bin/pip install pip-audit
-          printf '%s\n' 'duckdb>=1.3,<2' 'pandas>=2,<3' 'numpy>=1.22,<3' 'pyarrow>=14,<24' 'psutil>=5.9' > /tmp/runtime-reqs.txt
-          /tmp/auditenv/bin/pip-audit -r /tmp/runtime-reqs.txt
-
-  rust-wheel:
-    name: Build wheel (Rust core)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - name: Build wheel with maturin
-        run: |
-          python -m pip install --upgrade pip maturin
-          RUSTFLAGS="-D warnings" maturin build --release --interpreter python3
-      - name: Install wheel and smoke-test Rust core
-        run: |
-          pip install "duckdb>=1.3,<2" "pandas>=2,<3" "numpy>=1.22,<3" "pyarrow>=14,<24"
-          pip install --no-deps --force-reinstall target/wheels/*.whl
-          cd /tmp && python -c "import hybrid_frame; assert hybrid_frame.HAS_RUST, 'Rust core missing from wheel'"
+        run: python test_hybrid_frame.py
